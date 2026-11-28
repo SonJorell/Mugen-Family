@@ -9,7 +9,7 @@ import { AnimationDefinition } from '../animation/AnimationDefinition';
 import { SpriteSheetLoader } from '../animation/SpriteSheetLoader';
 import { CombatState } from '../combat/CombatState';
 import { Hitbox, Hurtbox, DEFAULT_HURTBOX } from '../combat/Hitbox';
-import { AttackDefinition, ATTACK_DEFINITIONS, COMMAND_MOVES, DRIVE_GRAB_ATTACK, GuardHeight, JORELL_STOMACH_ATTACK, TATA_SHOVE_ATTACK } from '../combat/AttackDefinition';
+import { AttackDefinition, ATTACK_DEFINITIONS, COMMAND_MOVES, CONTACT_SUPERS, GuardHeight, STAGE_THROW } from '../combat/AttackDefinition';
 import { SonicWave } from '../combat/SonicWave';
 import { DEFAULT_STATS, FighterStats } from '../config/roster';
 
@@ -40,6 +40,7 @@ export class Fighter {
   velocityY: number = 0;
   isGrounded: boolean = true;
   private jumpsUsed = 0;
+  private jumpPeakY: number = GAME_CONFIG.FLOOR_Y;
   /** Number of jumps taken since leaving the floor (read-only for presentation effects). */
   get jumpCount(): number { return this.jumpsUsed; }
 
@@ -75,6 +76,7 @@ export class Fighter {
   grabbedBy: Fighter | null = null;
   /** Optional presentation callback when this fighter breaks a throw. */
   onThrowTech?: (breaker: Fighter, thrower: Fighter) => void;
+  tryStageProp?: () => boolean;
 
   /** Can a throw take this fighter now? Not in the air, nor while stunned, guarding a hit or down. */
   get throwable(): boolean {
@@ -237,8 +239,9 @@ export class Fighter {
 
     const phaserKey = this.loader.getPhaserAnimKey(animName);
 
-    if (!forceRestart && this.currentAnimKey === phaserKey) return;
+    if (!forceRestart && this.currentAnimKey === phaserKey && this.risingFrom === null) return;
 
+    this.risingFrom = null;
     this.currentAnimKey = phaserKey;
     this.animationFrame = 0;
     this.startAnimationLoop(animName);
@@ -248,6 +251,21 @@ export class Fighter {
   private animFrameIdx: number = 0;
   private animDef: AnimationDefinition | null = null;
   private animationComplete = false;
+  private risingFrom: number | null = null;
+
+  protected standFromCrouch(): void {
+    this.combatState.setState('IDLE');
+    this.hurtbox.rect = this.standingHurtbox;
+    if (this.animDef?.name !== 'CROUCH' || !this.animFrameIdx) { this.playAnimation('IDLE'); return; }
+    this.risingFrom = this.animFrameIdx;
+    this.animTimer = 0;
+    this.animationComplete = false;
+  }
+
+  private showPose(frame: number): void {
+    this.animFrameIdx = this.animationFrame = frame;
+    this.updateSpriteFrame();
+  }
 
   private startAnimationLoop(animName: string): void {
     const def = this.registry.get(animName);
@@ -264,22 +282,45 @@ export class Fighter {
     if (!this.animDef || this.animDef.frames.length === 0 || this.animationComplete) return;
 
     const attack = this.currentAttackDef;
+    const count = this.animDef.frames.length;
+    if (this.risingFrom !== null) {
+      this.animTimer += delta;
+      const phase = Math.min(1, this.animTimer / 150);
+      if (phase === 1) { this.playAnimation('IDLE'); return; }
+      const hasRise = this.animDef.holdFrame !== undefined && this.risingFrom >= this.animDef.holdFrame;
+      this.showPose(hasRise ? this.risingFrom + Math.floor(phase * (count - this.risingFrom))
+        : Math.round(this.risingFrom * (1 - phase)));
+      return;
+    }
+    if (this.combatState.state === 'CROUCHING' && this.animDef.holdFrame !== undefined) {
+      this.showPose(Math.min(this.animDef.holdFrame, Math.floor(this.combatState.stateTimer * this.animDef.frameRate / 1000)));
+      return;
+    }
+    if (this.combatState.state === 'JUMPING' && !this.isGrounded &&
+        (this.animDef.name === 'JUMP' || this.animDef.name === 'DOUBLE_JUMP')) {
+      const takeoff = Math.abs(this.jumpsUsed === 2 ? GAME_CONFIG.DOUBLE_JUMP_VELOCITY : GAME_CONFIG.JUMP_VELOCITY) * this.stats.jumpPower;
+      const landing = Math.sqrt(2 * GAME_CONFIG.GRAVITY * Math.max(1, GAME_CONFIG.FLOOR_Y - this.jumpPeakY));
+      const phase = 0.5 + 0.5 * this.velocityY / (this.velocityY < 0 ? takeoff : landing);
+      this.showPose(Phaser.Math.Clamp(Math.floor(phase * count), 0, count - 1));
+      return;
+    }
     if (attack && this.animDef.impactStart !== undefined && this.animDef.impactEnd !== undefined) {
       const frameTime = this.combatState.stateTimer * 60 / 1000;
-      const start = this.animDef.impactStart, end = this.animDef.impactEnd, count = this.animDef.frames.length;
+      const start = this.animDef.impactStart, end = this.animDef.impactEnd;
       const position = frameTime < attack.startup
         ? frameTime / attack.startup * start
         : frameTime < attack.startup + attack.active
           ? start + (frameTime - attack.startup) / attack.active * (end - start)
           : end + (frameTime - attack.startup - attack.active) / attack.recovery * (count - end);
-      this.animFrameIdx = Math.min(count - 1, Math.floor(position + 1e-6));
-      this.animationFrame = this.animFrameIdx;
-      this.updateSpriteFrame();
+      this.showPose(Math.min(count - 1, Math.floor(position + 1e-6)));
       return;
     }
-    const frameDuration = attack
-      ? ((attack.startup + attack.active + attack.recovery) * 1000 / 60) / this.animDef.frames.length
-      : 1000 / this.animDef.frameRate;
+    let frameDuration = 1000 / this.animDef.frameRate;
+    if (attack) frameDuration = ((attack.startup + attack.active + attack.recovery) * 1000 / 60) / this.animDef.frames.length;
+    if (this.combatState.state === 'DASHING' && (this.animDef.name === 'BACK_DASH' || this.animDef.name === 'DASH')) {
+      const dash = this.dashBack ? GAME_CONFIG.DASH.BACK : GAME_CONFIG.DASH.FORWARD;
+      frameDuration = (dash.ACTIVE_MS + dash.RECOVERY_MS) / this.animDef.frames.length;
+    }
     this.animTimer += delta;
 
     while (this.animTimer >= frameDuration && !this.animationComplete) {
@@ -349,15 +390,15 @@ export class Fighter {
     if (!this.combatState.canAct() && !this.canCancelInto(attackName)) return;
     if (attackName === 'SPECIAL_ATTACK' && (!this.superReady || !this.isGrounded)) return;
 
-    const driveGrab = attackName === 'SPECIAL_ATTACK' && this.stats.special === 'drive';
-    const stomachPunch = attackName === 'SPECIAL_ATTACK' && this.stats.special === 'kame';
-    const bicycleShove = attackName === 'SPECIAL_ATTACK' && this.stats.special === 'bike';
+    const contactSuper = attackName === 'SPECIAL_ATTACK' ? CONTACT_SUPERS[this.stats.special] : undefined;
     const command = attackName === 'COMMAND_SPECIAL';
     if (command && !this.isGrounded) return;
     // Punches and kicks in the air use the jump-attack data.
     const airborne = !this.isGrounded && ['LIGHT_PUNCH', 'HEAVY_PUNCH', 'LIGHT_KICK', 'HEAVY_KICK'].includes(attackName);
-    const baseDef = driveGrab ? DRIVE_GRAB_ATTACK : stomachPunch ? JORELL_STOMACH_ATTACK : bicycleShove ? TATA_SHOVE_ATTACK : command ? COMMAND_MOVES[this.stats.commandMove]
-      : airborne ? ATTACK_DEFINITIONS[attackName.includes('KICK') ? 'AIR_KICK' : 'AIR_PUNCH'] : ATTACK_DEFINITIONS[attackName];
+    const stageThrow = attackName === 'THROW' && this.isGrounded && this.tryStageProp?.();
+    if (stageThrow) attackName = STAGE_THROW.name;
+    const baseDef = stageThrow ? STAGE_THROW : contactSuper ?? (command ? COMMAND_MOVES[this.stats.commandMove]
+      : airborne ? ATTACK_DEFINITIONS[attackName.includes('KICK') ? 'AIR_KICK' : 'AIR_PUNCH'] : ATTACK_DEFINITIONS[attackName]);
     if (!baseDef) return;
     if (baseDef.crouch && !this.isGrounded) return;
     const attackDef = this.scaleAttack(baseDef);
@@ -371,11 +412,11 @@ export class Fighter {
     if (attackName === 'SPECIAL_ATTACK') this.energyValue = 0;
 
     this.combatState.setState('ATTACKING', command ? attackDef.name : attackName);
-    const aerial = driveGrab ? 'HEAVY_PUNCH' : attackDef.animation ?? (!this.isGrounded && attackName !== 'SPECIAL_ATTACK'
+    const moveAnimation = baseDef.crouch && this.registry.has(attackName) ? attackName : attackDef.animation ?? (!this.isGrounded && attackName !== 'SPECIAL_ATTACK'
       ? (attackName.includes('KICK') ? 'AIR_KICK' : 'AIR_PUNCH') : attackName);
-    this.playAnimation(this.registry.has(aerial) ? aerial : attackName, true);
+    this.playAnimation(this.registry.has(moveAnimation) ? moveAnimation : attackName, true);
 
-    if (attackName === 'SPECIAL_ATTACK' && !driveGrab && !stomachPunch && !bicycleShove) { this.hitbox = null; return; }
+    if (stageThrow || (attackName === 'SPECIAL_ATTACK' && !contactSuper)) { this.hitbox = null; return; }
 
     // Create hitbox (Hitbox.getWorldRect handles facing direction cleanly without double inversion)
     this.hitbox = new Hitbox(this.characterId, {
@@ -423,8 +464,22 @@ export class Fighter {
   endAttack(): void {
     this.cancelAttack();
     this.hurtbox.rect = this.standingHurtbox;
+    this.resumeNeutralPose();
+  }
+
+  private get jumpAnimation(): string {
+    return this.jumpsUsed === 2 && this.registry.has('DOUBLE_JUMP') ? 'DOUBLE_JUMP' : 'JUMP';
+  }
+
+  private resumeNeutralPose(): void {
     this.combatState.setState(this.isGrounded ? 'IDLE' : 'JUMPING');
-    this.playAnimation(this.isGrounded ? 'IDLE' : 'JUMP');
+    this.playAnimation(this.isGrounded ? 'IDLE' : this.jumpAnimation);
+    if (!this.isGrounded) this.advanceAnimation(0);
+  }
+
+  protected playGuardPose(): void {
+    if (this.crouchGuarding && this.registry.has('CROUCH_BLOCK')) this.playAnimation('CROUCH_BLOCK');
+    else this.playAnimation(this.crouchGuarding && this.registry.has('CROUCH') ? 'CROUCH' : 'BLOCK');
   }
 
   /** True while the fighter guards: holding block or still locked in blockstun. */
@@ -450,7 +505,8 @@ export class Fighter {
     this.dashSign = (this.facingRight ? 1 : -1) * (back ? -1 : 1);
     this.hurtbox.rect = this.standingHurtbox;
     this.combatState.setState('DASHING');
-    this.playAnimation(back ? 'WALK_BACKWARD' : 'DASH', true);
+    const retreat = this.registry.has('BACK_DASH') ? 'BACK_DASH' : 'WALK_BACKWARD';
+    this.playAnimation(back ? retreat : 'DASH', true);
     return true;
   }
 
@@ -479,7 +535,7 @@ export class Fighter {
         // The guard holds for the blockstun and the defender slides away from the attacker.
         this.combatState.setState('BLOCKSTUN');
         this.hurtbox.rect = this.crouchGuarding ? this.crouchHurtbox : this.standingHurtbox;
-        this.playAnimation(this.crouchGuarding && this.registry.has('CROUCH') ? 'CROUCH' : 'BLOCK');
+        this.playGuardPose();
         this.stunDuration = blockstun * (1000 / 60);
         this.velocityX = (fromRight ? -1 : 1) * blockPushback / this.stats.weight;
       }
@@ -663,10 +719,11 @@ export class Fighter {
   jump(): void {
     if (!this.combatState.canAct() || this.jumpsUsed >= GAME_CONFIG.MAX_JUMPS) return;
     this.velocityY = (this.isGrounded ? GAME_CONFIG.JUMP_VELOCITY : GAME_CONFIG.DOUBLE_JUMP_VELOCITY) * this.stats.jumpPower;
+    this.jumpPeakY = this.y - this.velocityY * this.velocityY / (2 * GAME_CONFIG.GRAVITY);
     this.jumpsUsed++;
     this.isGrounded = false;
     this.combatState.setState('JUMPING');
-    this.playAnimation(this.jumpsUsed === 2 && this.registry.has('DOUBLE_JUMP') ? 'DOUBLE_JUMP' : 'JUMP', true);
+    this.playAnimation(this.jumpAnimation, true);
   }
 
   // ── Facing ───────────────────────────────────────────────
@@ -690,8 +747,7 @@ export class Fighter {
     if (['HIT', 'STUNNED', 'BLOCKSTUN'].includes(this.combatState.state) && this.combatState.stateTimer >= this.stunDuration) {
       this.crouchGuarding = false;
       this.hurtbox.rect = this.standingHurtbox;
-      this.combatState.setState(this.isGrounded ? 'IDLE' : 'JUMPING');
-      this.playAnimation(this.isGrounded ? 'IDLE' : 'JUMP');
+      this.resumeNeutralPose();
     } else if (this.combatState.state === 'KNOCKED_DOWN' && this.combatState.stateTimer >= this.knockdownDuration) {
       this.getUp();
     }

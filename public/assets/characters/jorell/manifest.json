@@ -302,6 +302,54 @@
         "sourceBodyHeight": 242,
         "groundY": 252,
         "alignFeet": true
+      },
+      "BACK_DASH": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 275,
+        "groundY": 282,
+        "sourceAnchorX": 109,
+        "alignFeet": false
+      },
+      "CROUCH_BLOCK": {
+        "frameRate": 18,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 275,
+        "groundY": 220,
+        "sourceAnchorX": 106,
+        "alignFeet": true
+      },
+      "CROUCH_LIGHT": {
+        "frameRate": 18,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 275,
+        "groundY": 250,
+        "sourceAnchorX": 139,
+        "alignFeet": true
+      },
+      "SWEEP": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 275,
+        "groundY": 205,
+        "sourceAnchorX": 144,
+        "alignFeet": true
       }
     }
   },
@@ -389,8 +437,20 @@
     ],
     "LANDING": [
       "/assets/characters/jorell-unified/LANDING.webp"
+    ],
+    "BACK_DASH": [
+      "/assets/characters/jorell-unified/BACK_DASH.webp"
+    ],
+    "CROUCH_BLOCK": [
+      "/assets/characters/jorell-unified/CROUCH_BLOCK.webp"
+    ],
+    "CROUCH_LIGHT": [
+      "/assets/characters/jorell-unified/CROUCH_LIGHT.webp"
+    ],
+    "SWEEP": [
+      "/assets/characters/jorell-unified/SWEEP.webp"
     ]
   },
   "visualStyle": "painted-arcade-2026",
-  "version": 4
+  "version": 5
 }

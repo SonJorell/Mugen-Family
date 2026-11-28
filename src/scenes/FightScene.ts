@@ -19,6 +19,8 @@ import { FighterController, ImpactEvent } from '../systems/FighterController';
 import { ImpactEffects } from '../ui/ImpactEffects';
 import { CombatJuice } from '../ui/CombatJuice';
 import { StageAtmosphere } from '../ui/StageAtmosphere';
+import { StageProps } from '../systems/StageProps';
+import { StageTravel } from '../systems/StageTravel';
 import { HitEffects } from '../systems/HitEffects';
 import { TouchControls, isTouchDevice } from '../ui/TouchControls';
 import { ComboTracker } from '../systems/ComboTracker';
@@ -76,6 +78,8 @@ export class FightScene extends Phaser.Scene {
   private impacts!: ImpactEffects | HitEffects;
   private juice!: CombatJuice;
   private atmosphere!: StageAtmosphere;
+  private props!: StageProps;
+  private travel!: StageTravel;
   private combos = new ComboTracker();
   private comboDisplay!: ComboDisplay;
   /** Remaining freeze after a hit connects (ms). Fighters stand still; the clock runs. */
@@ -117,6 +121,7 @@ export class FightScene extends Phaser.Scene {
 
   create(): void {
     isolateSceneKeyboard(this);
+    this.hitstopMs = this.koSlowMs = 0;
     const audio = GameAudio.for(this);
     audio.play('music-fight');
     this.events.on(Phaser.Scenes.Events.PAUSE, audio.pause, audio);
@@ -150,7 +155,7 @@ export class FightScene extends Phaser.Scene {
       GAME_CONFIG.DEBUG_MODE = !GAME_CONFIG.DEBUG_MODE;
       GAME_CONFIG.SHOW_DEBUG_TEXT = GAME_CONFIG.DEBUG_MODE;
     });
-    this.input.keyboard!.on('keydown-F2', () => { if (!this.arcade) this.cycleStage(); });
+    this.input.keyboard!.on('keydown-F2', () => { if (!this.arcade && !this.travel.active && !this.superMove.active) this.cycleStage(); });
     this.input.keyboard!.on('keydown-F11', () => {
       if (!this.scale.isFullscreen) this.scale.startFullscreen();
       else this.scale.stopFullscreen();
@@ -179,7 +184,8 @@ export class FightScene extends Phaser.Scene {
 
     // Background image
     if (this.textures.exists(currentStage.textureKey)) {
-      this.stageBgImage = this.add.image(W / 2, H / 2, currentStage.textureKey).setDepth(0);
+      this.stageBgImage = this.add.image(W / 2 - (W - GAME_CONFIG.WIDTH) * .05, H / 2, currentStage.textureKey)
+        .setDepth(0).setScrollFactor(.90, 1);
       this.stageBgImage.setDisplaySize(W, H);
     } else {
       this.drawCityBackground(W, H);
@@ -213,15 +219,18 @@ export class FightScene extends Phaser.Scene {
   }
 
   private cycleStage(): void {
-    const total = GAME_CONFIG.STAGES.length;
-    this.stageIndex = (this.stageIndex + 1) % total;
+    this.enterStage((this.stageIndex + 1) % GAME_CONFIG.STAGES.length);
+  }
+
+  private enterStage(index: number): void {
+    this.stageIndex = index;
     const currentStage = GAME_CONFIG.STAGES[this.stageIndex];
     if (this.stageBgImage && this.textures.exists(currentStage.textureKey)) {
       this.stageBgImage.setTexture(currentStage.textureKey);
       this.stageBgImage.setDisplaySize(GAME_CONFIG.STAGE_WIDTH, GAME_CONFIG.STAGE_HEIGHT);
     }
     this.atmosphere?.setStage(this.stageIndex);
-    console.log(`[FightScene] Switched stage to: ${currentStage.name}`);
+    this.props.setStage(index);
   }
 
   private drawCityBackground(W: number, _H: number): void {
@@ -337,10 +346,17 @@ export class FightScene extends Phaser.Scene {
   // ── Systems ───────────────────────────────────────────────
 
   private createSystems(): void {
+    this.props = new StageProps(this, event => this.onImpact(event), (a,d,damage) => this.scaleComboHit(a,d,damage), this.mode === 'versus');
+    this.props.resetRound(this.stageIndex);
+    this.travel = new StageTravel(this, index => this.enterStage(index));
+    this.player.tryStageProp = () => this.props.reserve(this.player, this.opponent);
+    this.opponent.tryStageProp = () => this.props.reserve(this.opponent, this.player);
+    if (this.opponent instanceof ComputerOpponent) this.opponent.nearStageProp = () => !!this.props.nearby(this.opponent, this.player);
     this.superMove = new SuperMove(this, fighter =>
       rosterEntry(fighter === this.player ? this.playerChoice.characterId : this.opponentChoice.characterId),
       () => GAME_CONFIG.STAGES[this.stageIndex].textureKey);
     this.fighterController.onSuperHit = (attacker, defender) => {
+      this.props.endAction();
       this.hitstopMs = 0; this.combos.reset(); this.comboDisplay.clear();
       this.juice.clearFlashes([this.player, this.opponent]);
       this.superMove.start(attacker, defender);
@@ -441,6 +457,11 @@ export class FightScene extends Phaser.Scene {
       const shake = feel.SHAKE[strength];
       this.cameras.main.shake(shake.duration, shake.intensity);
     }
+    if (this.roundSystem.phase === 'FIGHT' && this.travel.begin(this.stageIndex, event)) {
+      this.props.endAction();
+      this.hitstopMs = 0;
+      this.fighterShadows.forEach(shadow => shadow.setVisible(false));
+    }
   }
 
   /** Damage scaling and limits for the next hit of a combo (GAME_CONFIG.COMBO). */
@@ -489,6 +510,7 @@ export class FightScene extends Phaser.Scene {
   // ── Round callbacks ───────────────────────────────────────
 
   private onRoundEnd(winner: RoundWinner, reason: RoundEndReason): void {
+    this.props.endAction();
     this.superMove.cancel();
     this.hitstopMs = 0;
     this.juice.clearFlashes([this.player, this.opponent]);
@@ -535,6 +557,7 @@ export class FightScene extends Phaser.Scene {
 
   /** Puts both fighters back on their marks with full health and plays the next round's intro. */
   private startNextRound(): void {
+    this.props.resetRound(this.stageIndex);
     this.player.resetForRound(PLAYER_START_X);
     this.opponent.resetForRound(OPPONENT_START_X);
     this.facingSystem.update(this.player, this.opponent);
@@ -544,6 +567,7 @@ export class FightScene extends Phaser.Scene {
 
   /** Resets both fighters and round counters in place so practice mode continues indefinitely. */
   private resetPracticeRound(): void {
+    this.props.resetRound(this.stageIndex);
     this.player.resetForRound(PLAYER_START_X);
     this.opponent.resetForRound(OPPONENT_START_X);
     this.facingSystem.update(this.player, this.opponent);
@@ -574,6 +598,17 @@ export class FightScene extends Phaser.Scene {
     delta = Math.min(Math.max(delta, 0), 50);
     // Pixel sparks keep playing through hitstop, supers and the round end.
     if (this.impacts instanceof HitEffects) this.impacts.update(delta);
+    if (this.travel.active) {
+      this.travel.update(delta);
+      this.atmosphere.update(delta);
+      this.juice.update(delta, [this.player, this.opponent]);
+      this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft);
+      if (!this.travel.active) {
+        this.fighterShadows.forEach(shadow => shadow.setVisible(true));
+        this.updateCamera();
+      }
+      return;
+    }
     if (this.superMove.active) {
       this.superMove.update(delta);
       this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft);
@@ -634,8 +669,9 @@ export class FightScene extends Phaser.Scene {
 
     // Collision detection (both directions)
     this.fighterController.checkCollisions(this.player, this.opponent);
-    if (!this.superMove.active) this.fighterController.checkCollisions(this.opponent, this.player);
-    if (this.superMove.active) { this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft); return; }
+    if (!this.superMove.active && !this.travel.active) this.fighterController.checkCollisions(this.opponent, this.player);
+    if (this.superMove.active || this.travel.active) { this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft); return; }
+    this.props.update(delta, this.player, this.opponent);
     this.combos.update();
     this.updateTraining(delta);
 

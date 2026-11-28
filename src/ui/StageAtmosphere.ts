@@ -4,6 +4,7 @@
 
 import Phaser from 'phaser';
 import { GAME_CONFIG } from '../config/gameConfig';
+import { AricaScenery } from './AricaScenery';
 
 interface Mote {
   x: number;
@@ -46,34 +47,42 @@ const THEMES: readonly StageTheme[] = [
 export class StageAtmosphere {
   private readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly tint: Phaser.GameObjects.Rectangle;
-  private readonly floorShade: Phaser.GameObjects.Graphics;
-  private readonly vignette: Phaser.GameObjects.Graphics;
+  private readonly floorShade: Phaser.GameObjects.Image;
+  private readonly vignette: Phaser.GameObjects.Image;
   private readonly particles: Phaser.GameObjects.Graphics;
   private theme: StageTheme = THEMES[0];
   private motes: Mote[] = [];
   private clock = 0;
   private drawCooldown = 0;
+  private readonly scenery: AricaScenery;
 
   constructor(private readonly scene: Phaser.Scene, stageIndex: number) {
+    this.scenery = new AricaScenery(scene);
     const W = GAME_CONFIG.STAGE_WIDTH, H = GAME_CONFIG.STAGE_HEIGHT;
     this.tint = scene.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0).setDepth(0.4);
-    this.floorShade = scene.add.graphics().setDepth(0.6);
+    this.prepareShading();
+    const floorStart = GAME_CONFIG.FLOOR_Y - 30;
+    this.floorShade = scene.add.image(0, floorStart, 'stage-floor-gradient').setOrigin(0)
+      .setDisplaySize(W, H - floorStart).setDepth(0.6);
     this.particles = scene.add.graphics().setDepth(2).setBlendMode(Phaser.BlendModes.ADD);
     // Soft edge vignette pinned to the viewport keeps focus on the center of the fight.
-    this.vignette = scene.add.graphics().setDepth(42).setScrollFactor(0);
-    this.drawVignette();
+    this.vignette = scene.add.image(0, 0, 'stage-edge-gradient').setOrigin(0)
+      .setDisplaySize(GAME_CONFIG.WIDTH, GAME_CONFIG.HEIGHT).setDepth(42).setScrollFactor(0);
     this.setStage(stageIndex);
   }
 
   setStage(stageIndex: number): void {
-    this.theme = THEMES[stageIndex % THEMES.length] ?? THEMES[0];
+    const themeIndex = { arica_muelle: 0, arica_estacion: 0, arica_sanjose: 1 }[GAME_CONFIG.STAGES[stageIndex].id];
+    this.theme = THEMES[themeIndex ?? stageIndex] ?? THEMES[0];
+    this.scenery.setStage(stageIndex);
     this.tint.setFillStyle(this.theme.tintOverlay, this.theme.overlayAlpha);
-    this.drawFloorGrounding();
+    this.floorShade.setTint(this.theme.floorTint);
     this.seedMotes();
     this.drawMotes();
   }
 
   update(delta: number): void {
+    this.scenery.update(delta);
     if (this.motion.matches) return;
     const dt = delta / 1000;
     this.clock += dt;
@@ -94,21 +103,23 @@ export class StageAtmosphere {
     }
   }
 
-  private drawFloorGrounding(): void {
-    const g = this.floorShade.clear(), W = GAME_CONFIG.STAGE_WIDTH, floor = GAME_CONFIG.FLOOR_Y;
-    // Layered translucent bands anchor fighters onto the stage floor cleanly.
-    g.fillStyle(this.theme.floorTint, 0.14).fillRect(0, floor - 14, W, 18);
-    g.fillStyle(this.theme.floorTint, 0.28).fillRect(0, floor + 4, W, GAME_CONFIG.STAGE_HEIGHT - floor);
-    g.lineStyle(2, 0xffe4b5, 0.14).lineBetween(40, floor + 2, W - 40, floor + 2);
-  }
-
-  private drawVignette(): void {
-    const g = this.vignette.clear(), W = GAME_CONFIG.WIDTH, H = GAME_CONFIG.HEIGHT;
-    for (let i = 0; i < 4; i++) {
-      const a = 0.055 * (4 - i), edge = 18 + i * 26;
-      g.fillStyle(0x040b18, a).fillRect(0, 0, edge, H).fillRect(W - edge, 0, edge, H);
+  private prepareShading(): void {
+    const textures = this.scene.textures;
+    if (!textures.exists('stage-floor-gradient')) {
+      const floor = textures.createCanvas('stage-floor-gradient', 4, 128)!;
+      const ctx = floor.getContext(), shade = ctx.createLinearGradient(0, 0, 0, 128);
+      shade.addColorStop(0, 'rgba(255,255,255,0)');
+      shade.addColorStop(.4, 'rgba(255,255,255,.09)');
+      shade.addColorStop(1, 'rgba(255,255,255,.26)');
+      ctx.fillStyle = shade; ctx.fillRect(0, 0, 4, 128); floor.refresh();
     }
-    g.fillStyle(0x040b18, 0.26).fillRect(0, H - 56, W, 56);
+    if (!textures.exists('stage-edge-gradient')) {
+      const edge = textures.createCanvas('stage-edge-gradient', 256, 144)!;
+      const ctx = edge.getContext(), shade = ctx.createLinearGradient(0, 0, 256, 0);
+      shade.addColorStop(0, 'rgba(4,11,24,.33)'); shade.addColorStop(.16, 'rgba(4,11,24,0)');
+      shade.addColorStop(.84, 'rgba(4,11,24,0)'); shade.addColorStop(1, 'rgba(4,11,24,.33)');
+      ctx.fillStyle = shade; ctx.fillRect(0, 0, 256, 144); edge.refresh();
+    }
   }
 
   private seedMotes(): void {
@@ -139,6 +150,7 @@ export class StageAtmosphere {
   }
 
   destroy(): void {
+    this.scenery.destroy();
     this.tint.destroy();
     this.floorShade.destroy();
     this.vignette.destroy();

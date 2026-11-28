@@ -28,7 +28,7 @@ test('keyboard selects both fighters and a stage before starting the match', asy
   // Different fighters need no tint to be told apart.
   expect(match.data.playerChoice).toEqual({ characterId: 'cesar', paletteId: 'original' });
   expect(match.data.opponentChoice).toEqual({ characterId: 'tilin', paletteId: 'original' });
-  expect(match.data.stageIndex).toBe(5);
+  expect(match.data.stageIndex).toBe(8);
   expect(match.playerTint).toBe(0xffffff); expect(match.opponentTint).toBe(0xffffff);
 });
 

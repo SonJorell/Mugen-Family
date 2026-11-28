@@ -100,6 +100,8 @@ export class CesarDriveSequence implements SuperSequence {
     const { attacker, defender, fromRight, casterOrigin } = ctx;
     attacker.x = casterOrigin.x;
     attacker.y = casterOrigin.y;
+    attacker.velocityX = 0;
+    attacker.velocityY = 0;
     // Keep the defender within PhysicsSystem's max separation so there is no snap on the next frame.
     const maxDist = GAME_CONFIG.WIDTH - 200;
     defender.x = fromRight
@@ -107,6 +109,7 @@ export class CesarDriveSequence implements SuperSequence {
       : Math.min(GAME_CONFIG.STAGE_WIDTH - 180, attacker.x + maxDist);
     defender.y = GAME_CONFIG.FLOOR_Y;
     defender.isGrounded = true;
+    defender.velocityX = 0;
     defender.velocityY = 0;
   }
 
@@ -156,7 +159,9 @@ export class CesarDriveSequence implements SuperSequence {
       const settle = span(t, 1450, 1850);
       const bounce = reduced ? 0 : Math.sin(settle * Math.PI) * (1 - settle);
       if (t < 2100) this.poseVictim('KNOCKDOWN', 0.7 + span(t, 1450, 2100) * 0.3);
-      else this.poseVictim(this.defender.currentHealth <= 0 ? 'DEFEAT' : 'GET_UP', span(t, 2100, 3250));
+      else if (this.defender.currentHealth <= 0) this.poseVictim('DEFEAT', span(t, 2100, 3300));
+      else if (t < 2920) this.poseVictim('GET_UP', span(t, 2100, 2920));
+      else this.poseVictim('STUN', span(t, 2920, 3300));
       this.victim.setOrigin(0.5, 0.975).setPosition(this.x(1040), floor - bounce * 20).setAngle(0);
     } else if (t < 4250) {
       const q = span(t, 3300, 4250);

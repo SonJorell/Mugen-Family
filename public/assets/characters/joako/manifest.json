@@ -273,6 +273,54 @@
         "frameRate": 22,
         "repeat": 0,
         "alignFeet": false
+      },
+      "BACK_DASH": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 258,
+        "groundY": 267,
+        "sourceAnchorX": 108,
+        "alignFeet": false
+      },
+      "CROUCH_BLOCK": {
+        "frameRate": 18,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 258,
+        "groundY": 203,
+        "sourceAnchorX": 88,
+        "alignFeet": true
+      },
+      "CROUCH_LIGHT": {
+        "frameRate": 18,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 258,
+        "groundY": 232,
+        "sourceAnchorX": 127,
+        "alignFeet": true
+      },
+      "SWEEP": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 258,
+        "groundY": 216,
+        "sourceAnchorX": 139,
+        "alignFeet": true
       }
     }
   },
@@ -351,8 +399,20 @@
     ],
     "DOUBLE_JUMP": [
       "/assets/characters/joako-unified/DOUBLE_JUMP.webp"
+    ],
+    "BACK_DASH": [
+      "/assets/characters/joako-unified/BACK_DASH.webp"
+    ],
+    "CROUCH_BLOCK": [
+      "/assets/characters/joako-unified/CROUCH_BLOCK.webp"
+    ],
+    "CROUCH_LIGHT": [
+      "/assets/characters/joako-unified/CROUCH_LIGHT.webp"
+    ],
+    "SWEEP": [
+      "/assets/characters/joako-unified/SWEEP.webp"
     ]
   },
   "visualStyle": "painted-arcade-2026",
-  "version": 4
+  "version": 5
 }

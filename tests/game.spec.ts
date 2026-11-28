@@ -372,15 +372,17 @@ test('grid extraction finds gutters when a pose crosses the nominal row boundary
   expect(result.green).toBeGreaterThan(1000);
 });
 
-test('all twenty-three animations have twelve frames including singing and aerial moves', async ({ page }) => {
+test('Tilin and her mirror load the complete original and expanded movement sets', async ({ page }) => {
   await fight(page);
   const result = await page.evaluate(() => {
     const s = (window as any).__game.scene.getScene('FightScene');
     return s.registry2.getAll().map((a: any) => ({ name: a.name, count: a.frames.length, available: a.available,
       shared: s.opponentRegistry.get(a.name)?.frames.join(',') === a.frames.join(',') }));
   });
-  expect(result).toHaveLength(23);
-  expect(result.every((a: any) => a.available && a.count === 12 && a.shared)).toBe(true);
+  const newActions = ['BACK_DASH', 'CROUCH_BLOCK', 'CROUCH_LIGHT', 'SWEEP'];
+  expect(result).toHaveLength(27);
+  expect(result.map((a: any) => a.name)).toEqual(expect.arrayContaining(newActions));
+  expect(result.every((a: any) => a.available && a.count === (newActions.includes(a.name) ? 6 : 12) && a.shared)).toBe(true);
 });
 
 test('the first active jab tick already displays an extended punch pose', async ({ page }) => {
@@ -400,6 +402,8 @@ test('a second jump boosts upward once and landing restores both jumps', async (
   await fight(page);
   const result = await page.evaluate(() => {
     const f = (window as any).__game.scene.getScene('FightScene').opponent;
+    // The CPU can start moving before the browser pauses the live fight.
+    f.resetForRound(f.x);
     const cycle = () => {
       f.jump();
       for (let i = 0; i < 24; i++) f.update(1000 / 60);

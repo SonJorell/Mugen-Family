@@ -9,3 +9,5 @@ Imágenes creadas/editadas con ImageGen integrado (sin CLI). Los prompts y refer
 El alpha original se conserva. `scripts/pack-super-art.mjs` codifica a WebP; no dibuja, elimina fondos ni modifica píxeles. `scripts/audit-super-art.mjs` mide transparencias, siluetas y separaciones entre cuadros. Los cortes de las hojas de reacción están registrados en `DriveSpriteAtlas.ts`.
 
 El IDLE fuente también se guarda en `art/roster-unified/jorell/idle.png` para que `scripts/pack-roster.mjs --characters=jorell` reproduzca el resultado. Se conserva la calibración anterior del resto de animaciones.
+
+Las capturas de producción, los reportes de los dos recorridos y la inspección de transparencia están en `artifacts/super-unified/`. El canto conserva el escenario elegido y 60 de daño; el i30 alcanza 60 de daño en ambos sentidos y vuelve al combate con el rival en posición estable.

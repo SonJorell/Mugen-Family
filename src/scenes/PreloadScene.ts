@@ -4,6 +4,7 @@
 
 import Phaser from 'phaser';
 import { GAME_CONFIG } from '../config/gameConfig';
+import { SCENERY_ASSETS } from '../config/stageRoute';
 import { LoadingScreen } from '../ui/LoadingScreen';
 import { ANNOUNCER_LINES, announcerKey } from '../systems/Announcer';
 import { FIGHTER_ROSTER } from '../config/roster';
@@ -54,14 +55,16 @@ export class PreloadScene extends Phaser.Scene {
     GAME_CONFIG.STAGES.forEach(stage => {
       this.load.image(stage.textureKey, stage.imagePath);
     });
+    for (const part of SCENERY_ASSETS) this.load.image('arica-' + part, '/assets/stages/arica/layers/' + part + '.webp');
     this.load.image('menu_arica_coast', '/assets/menu/arica-coast.webp');
     this.load.image('joako_rifle', '/assets/characters/joako/rifle.webp');
+    this.load.image('pai-tank', '/assets/characters/pai-unified/tank.webp');
     for (const fighter of FIGHTER_ROSTER) {
       this.load.image(menuArtKey(fighter.id), fighter.menuArtPath);
       this.load.image(superPortraitKey(fighter.id), fighter.superPortraitPath);
     }
     for (const [key, path] of Object.entries(DRIVE_ASSETS)) this.load.image(key, path);
-    for (const key of ['hit-light', 'hit-heavy', 'hit-special', 'hit-block', 'voice-canto', 'super-canto', 'super-drive', 'super-build', 'super-kame', 'super-bike', 'music-menu', 'music-fight', ...UI_SOUNDS, ...ANNOUNCER_LINES.map(announcerKey)]) {
+    for (const key of ['hit-light', 'hit-heavy', 'hit-special', 'hit-block', 'voice-canto', 'super-canto', 'super-drive', 'super-build', 'super-kame', 'super-bike', 'super-tank', 'super-broom', 'music-menu', 'music-fight', ...UI_SOUNDS, ...ANNOUNCER_LINES.map(announcerKey)]) {
       this.load.audio(key, `/assets/audio/${key}.wav`);
     }
     // The native HTML video owns loading and playback; avoid downloading it twice.
@@ -75,7 +78,7 @@ export class PreloadScene extends Phaser.Scene {
         this.showLoadError();
         return;
       }
-      for (const key of ['menu_arica_coast', 'joako_rifle', ...Object.keys(DRIVE_ASSETS), ...FIGHTER_ROSTER.flatMap(f => [menuArtKey(f.id), superPortraitKey(f.id)]), ...GAME_CONFIG.STAGES.map(stage => stage.textureKey)]) {
+      for (const key of ['menu_arica_coast', 'joako_rifle', 'pai-tank', ...Object.keys(DRIVE_ASSETS), ...FIGHTER_ROSTER.flatMap(f => [menuArtKey(f.id), superPortraitKey(f.id)]), ...GAME_CONFIG.STAGES.map(stage => stage.textureKey)]) {
         this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
       }
       this.scene.start('MenuScene', { manifest: this.manifests[0] });

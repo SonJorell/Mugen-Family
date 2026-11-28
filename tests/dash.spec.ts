@@ -85,15 +85,15 @@ test('the dash key dashes toward the held direction, for both players and the ga
   }, who);
   await page.keyboard.press('Space', { delay: 60 });
   await expect.poll(() => dashed('player')).toBe('forward');
-  await page.waitForTimeout(450);
+  await expect.poll(() => dashed('player')).toBeNull();
   await page.keyboard.down('a');
   await page.keyboard.press('Space', { delay: 60 });
   await expect.poll(() => dashed('player')).toBe('back');
   await page.keyboard.up('a');
-  await page.waitForTimeout(450);
+  await expect.poll(() => dashed('player')).toBeNull();
   await page.keyboard.press('Backspace', { delay: 60 });
   await expect.poll(() => dashed('opponent')).toBe('forward');
-  await page.waitForTimeout(450);
+  await expect.poll(() => dashed('opponent')).toBeNull();
   await page.evaluate(() => { const pad = (window as any).__pad; pad.buttons[4] = { pressed: true, touched: true, value: 1 }; pad.timestamp = performance.now(); });
   await expect.poll(() => dashed('player')).toBe('forward');
 });

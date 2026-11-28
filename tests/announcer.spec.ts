@@ -40,7 +40,7 @@ test('every announcer line is loaded and is a short, audible clip', async ({ pag
 });
 
 test('the announcer calls the round, the fight, the K.O. and the verdict, and the winner says their line', async ({ page }) => {
-  await startFight(page, 'tilin', 'cesar', { mode: 'training' });
+  await startFight(page, 'tilin', 'cesar', { mode: 'cpu', difficulty: 'easy' });
   await spy(page);
   await page.evaluate(() => { (window as any).__game.loop.start((window as any).__game.loop.callback); });
   for (let round = 0; round < 2; round++) {

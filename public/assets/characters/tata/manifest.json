@@ -292,6 +292,54 @@
         "sourceBodyHeight": 475.92436974789916,
         "groundY": 507,
         "alignFeet": false
+      },
+      "BACK_DASH": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 243,
+        "groundY": 253,
+        "sourceAnchorX": 108,
+        "alignFeet": false
+      },
+      "CROUCH_BLOCK": {
+        "frameRate": 18,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 243,
+        "groundY": 211,
+        "sourceAnchorX": 98,
+        "alignFeet": true
+      },
+      "CROUCH_LIGHT": {
+        "frameRate": 18,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 243,
+        "groundY": 219,
+        "sourceAnchorX": 133,
+        "alignFeet": true
+      },
+      "SWEEP": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 243,
+        "groundY": 217,
+        "sourceAnchorX": 137,
+        "alignFeet": true
       }
     }
   },
@@ -376,8 +424,20 @@
     ],
     "MOUNT_BIKE": [
       "/assets/characters/tata-unified/MOUNT_BIKE.webp"
+    ],
+    "BACK_DASH": [
+      "/assets/characters/tata-unified/BACK_DASH.webp"
+    ],
+    "CROUCH_BLOCK": [
+      "/assets/characters/tata-unified/CROUCH_BLOCK.webp"
+    ],
+    "CROUCH_LIGHT": [
+      "/assets/characters/tata-unified/CROUCH_LIGHT.webp"
+    ],
+    "SWEEP": [
+      "/assets/characters/tata-unified/SWEEP.webp"
     ]
   },
   "visualStyle": "painted-arcade-2026",
-  "version": 4
+  "version": 5
 }

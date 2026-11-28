@@ -2,7 +2,7 @@
   "characterId": "cesar",
   "name": "César",
   "assetPath": "/assets/characters/cesar-unified/",
-  "version": 4,
+  "version": 5,
   "spriteSheet": {
     "columns": 6,
     "rows": 1,
@@ -276,6 +276,54 @@
         "groundY": 335,
         "alignFeet": true,
         "sourceAnchorX": 203
+      },
+      "BACK_DASH": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 277,
+        "groundY": 290,
+        "sourceAnchorX": 93,
+        "alignFeet": false
+      },
+      "CROUCH_BLOCK": {
+        "frameRate": 18,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 277,
+        "groundY": 205,
+        "sourceAnchorX": 99,
+        "alignFeet": true
+      },
+      "CROUCH_LIGHT": {
+        "frameRate": 18,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 277,
+        "groundY": 234,
+        "sourceAnchorX": 130,
+        "alignFeet": true
+      },
+      "SWEEP": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 277,
+        "groundY": 195,
+        "sourceAnchorX": 140,
+        "alignFeet": true
       }
     }
   },
@@ -348,6 +396,18 @@
     ],
     "LANDING": [
       "/assets/characters/cesar-unified/LANDING.webp"
+    ],
+    "BACK_DASH": [
+      "/assets/characters/cesar-unified/BACK_DASH.webp"
+    ],
+    "CROUCH_BLOCK": [
+      "/assets/characters/cesar-unified/CROUCH_BLOCK.webp"
+    ],
+    "CROUCH_LIGHT": [
+      "/assets/characters/cesar-unified/CROUCH_LIGHT.webp"
+    ],
+    "SWEEP": [
+      "/assets/characters/cesar-unified/SWEEP.webp"
     ]
   },
   "visualStyle": "painted-arcade-2026"

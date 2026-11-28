@@ -37,8 +37,8 @@ test('Tata is selectable as the fifth fighter with complete transparent animatio
       }) };
     });
   });
-  expect(animations).toHaveLength(27);
-  expect(animations.reduce((n: number, a: any) => n + a.count, 0)).toBe(168);
+  expect(animations).toHaveLength(31);
+  expect(animations.reduce((n: number, a: any) => n + a.count, 0)).toBe(192);
   expect(animations.every((a: any) => a.valid)).toBe(true);
   expect(errors).toEqual([]);
 });

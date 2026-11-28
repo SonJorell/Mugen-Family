@@ -1,6 +1,6 @@
 # Fighter Family
 
-Juego de pelea 2D para navegador con Phaser 3, TypeScript y Vite. Cinco luchadores de Arica (Tilin, César, Joako, Jorell y Tata), modo arcade con escalera de rivales, combates contra la CPU en tres dificultades, dos jugadores en el mismo teclado o con mandos, modo práctica con herramientas de entrenamiento, combos, súpers cinemáticos y música original. Los recursos originales se conservan como respaldo.
+Juego de pelea 2D para navegador con Phaser 3, TypeScript y Vite. Siete luchadores de Arica (Tilin, César, Joako, Jorell, Tata, Pai y Mai), modo arcade con escalera de rivales, combates contra la CPU en tres dificultades, dos jugadores en el mismo teclado o con mandos, modo práctica con herramientas de entrenamiento, combos, súpers cinemáticos y música original.
 
 ## Ejecutar
 
@@ -15,19 +15,21 @@ Abrir http://localhost:3000. Se juega con teclado, mando (hasta dos) o controles
 
 ## Modos y escenarios
 
-**Elegir luchadores** abre el selector arcade con los cinco luchadores del plantel (en combates espejo, el rival toma automáticamente un tono alternativo; en **Modo arcade** también puedes elegir entre cuatro colores: Original, Amatista, Menta y Coral):
+**Elegir luchadores** abre el selector con los siete personajes. En combates espejo, el rival toma un tono alternativo. **Modo arcade** ofrece los colores Original, Amatista, Menta y Coral.
 
 - **Tilin:** ágil, con canto sónico.
-- **César:** grande y pesado. Tiene 125 de vida y pega un 20 % más fuerte, pero camina, salta y ataca más lento, y casi no retrocede al recibir golpes. Su súper, *Furia del i30*, comienza con un agarre cercano: lanza al rival al extremo opuesto, sube a su Hyundai i30, lo atropella en una secuencia arcade y vuelve a su posición con una Monster. Sus 23 animaciones usan 276 cuadros redibujados; dirección visual, prompts y procedencia en `art/cesar-v2/`. Los recursos de la cinemática están documentados en `art/cesar-drive/`.
+- **César:** grande y pesado. Tiene 125 de vida y pega un 20 % más fuerte, pero camina, salta y ataca más lento, y casi no retrocede al recibir golpes. Su súper, *Furia del i30*, comienza con un agarre cercano: lanza al rival al extremo opuesto, sube a su Hyundai i30, lo atropella en una secuencia arcade y vuelve a su posición con una Monster. La serie inicial aportó 276 cuadros redibujados. La dirección visual y las referencias están en `art/cesar-v2/`. Los recursos de la cinemática están documentados en `art/cesar-drive/`.
 
 - **Joako:** rápido y ágil. Su súper conecta un pelotazo, construye pared y escalera y dispara desde la estructura.
 - **Jorell:** movimientos equilibrados; golpe al estómago, teletransporte, transformación dorada y Kamehameha.
 - **Tata:** 165 cm, 110 de vida y movimiento tranquilo. Su súper, *Brindis a pedales*, requiere energía completa y un empujón inicial que puede bloquearse o esquivarse: bebe cerveza, monta su bicicleta, arrolla al rival y vuelve para brindar. Son 60 de daño en una secuencia de 6 segundos con sonidos originales de botella, campanilla, pedales e impacto.
+- **Pai:** 170 cm, con estadísticas equilibradas. Su súper, *Barrida blindada*, empieza con una barrida baja que debe conectar; el rival cae y Pai cruza la arena en un tanque, dispara y provoca una explosión. La secuencia dura 6,2 segundos y causa 68 de daño.
+- **Mai** mide 180 cm. Con la barra llena, **O** inicia *Barrida impecable*. Si el primer escobazo conecta, encadena dos giros y un remate ascendente. Los cuatro impactos suman 60 de daño en 4,5 segundos. El rival puede bloquear de frente, alejarse o saltar el barrido inicial.
 
 Q / E cambia de luchador en el lado activo. Los colores no cambian las estadísticas. Para sumar un luchador: crea su carpeta en `public/assets/characters/<id>/` con `manifest.json` y agrega una entrada en `src/config/roster.ts`, con su ilustración de portada (`menuArtPath`, PNG transparente 2:3) y su lema (`motto`).
 
 1. Elige luchador con ← / → (o Q / E) o haciendo clic en los retratos centrales. Tab o ↑ / ↓ cambia entre jugador y rival. El botón central alterna el rival: **CPU**, **Práctica** o **Jugador 2**. Contra la CPU, **X** o el botón inferior cambian la dificultad: **Fácil**, **Normal** o **Difícil**.
-2. Confirma con Enter o **Continuar**. Hay seis arenas en dos filas: las miniaturas y ← / → cambian de escenario; ↑ / ↓ o W / S cambian de fila.
+2. Confirma con Enter o **Continuar**. Elige uno de los seis sectores de Arica o pulsa **Tab** para ver las tres arenas clásicas. Las flechas recorren las miniaturas.
 3. Pulsa **¡A pelear!** o Enter: se muestra el versus y comienza el combate. Esc permite volver atrás, incluso durante el versus.
 
 Las elecciones se conservan al volver al menú y reiniciar. **Cambiar selección**, en el menú de pausa, permite modificar el enfrentamiento. El menú principal tiene cinco opciones: **Elegir luchadores**, **Modo arcade**, **Galería de movimientos**, **Configuración** y **Estadísticas**. El escenario, el rival y la dificultad se eligen en el selector.
@@ -40,8 +42,9 @@ En **Configuración → Teclas de J1 y J2** se reasigna cada acción de cada jug
 - **Modo arcade:** eliges luchador y color y subes una escalera: cada rival del plantel, el combate espejo y un jefe final, de Fácil a Difícil y en escenarios distintos. Al perder puedes continuar desde ese combate o volver al menú. Al ganar el último combate se muestran el final de tu luchador y los créditos.
 - **Jugador 2:** dos personas en el mismo teclado, o con dos mandos. Los carteles anuncian «¡GANA J1!» o «¡GANA J2!».
 - **Muñeco de práctica:** rival pasivo en sesión continua (al vaciar la vida se reinicia el asalto sin salir al menú) para practicar movimiento, alcance y combos. En la pausa del modo práctica se activan tres herramientas: **visor de entradas** (últimas 12 entradas con su duración en frames), **datos de frames** del último golpe (inicio, activo, recuperación y ventaja al golpear y al bloquear) y **vida que se recupera** un segundo después de terminar el combo.
-- **Galería de movimientos:** previsualización de todas las animaciones de los cinco luchadores (Q / E o Tab para cambiar de luchador, 1–0 y ← / → para animaciones, F2 para cambiar escenario).
-- **Escenarios de Arica:** Costanera del Morro al atardecer, Playa Chinchorro y Catedral San Marcos en Plaza Colón al anochecer.
+- **Galería de movimientos.** Q / E o Tab cambian de luchador. Las flechas recorren sus animaciones y F2 cambia el fondo.
+- **Circuito de Arica.** Hacia la derecha se recorre Costanera del Morro → Catedral San Marcos → Estación Arica–La Paz → Desembocadura del San José → Playa Chinchorro → Muelle de pescadores → Costanera del Morro. Por la izquierda se vuelve al sector anterior. Un golpe fuerte o barrido que empuje al rival hacia el borde conecta ambos sectores dentro del mismo asalto.
+- **Objetos del escenario.** Junto a una boya, pelota o cajón, pulsa los dos ataques suaves a la vez (**J + U** para J1). El personaje recoge el objeto y lo lanza. Se puede bloquear o esquivar. Si el rival está al alcance de la mano, el mismo gesto hace un agarre. Los objetos gastados vuelven en el siguiente asalto.
 - **Escenarios originales:** Arena Urbana Nocturna, Templo Antiguo y Azotea de Rascacielos.
 
 La portada es una escena animada con efecto 3D sobre la costa de Arica. Al abrirse reproduce una entrada cinemática de 1,6 s: la cámara retrocede, las dos líneas del título caen desde la pantalla con sacudida, el luchador gira en perspectiva hasta su guardia y las opciones se despliegan como cartas. Después quedan vivos los rayos del sol, chispas en perspectiva real (las cercanas se mueven más con el puntero), ondas en el suelo y un título extruido cuyo relieve cambia con el punto de vista. El luchador gira hacia el puntero; la opción elegida se adelanta con un barrido de luz, y al confirmar la cámara se zambulle en la pantalla. Las opciones nunca se desplazan de lado. La preferencia del navegador **Reducir movimiento** muestra el menú terminado al instante y desactiva la entrada, la transición, los efectos ambientales y la respuesta al puntero, incluso si cambia con el menú abierto.
@@ -90,7 +93,7 @@ El mando 1 controla al jugador 1 y el mando 2 al jugador 2. Las teclas de J1 y J
 | Cambiar escenario | F2 |
 | Pantalla completa | F11 o Configuración |
 
-En el menú: flechas o W/S para elegir, Enter para confirmar. En el selector: A/D o ←/→ para cambiar color o escenario, Tab para cambiar de lado, X para la dificultad de la CPU, Enter para avanzar y Esc para retroceder. En el arcade: ←/→ luchador, ↑/↓ color, Enter para pelear y Esc para volver. En la galería: flechas para recorrer animaciones, 1–0 para selección directa, A para girar, F2 para cambiar fondo y Esc para volver.
+En el menú: flechas o W/S para elegir, Enter para confirmar. En el selector: A/D o ←/→ para cambiar color o escenario, Tab para cambiar de lado al elegir luchador o alternar entre Arica y los escenarios clásicos al elegir escenario, X para la dificultad de la CPU, Enter para avanzar y Esc para retroceder. En el arcade: ←/→ luchador, ↑/↓ color, Enter para pelear y Esc para volver. En la galería: flechas para recorrer animaciones, 1–0 para selección directa, A para girar, F2 para cambiar fondo y Esc para volver.
 
 El segundo salto permite superar la altura del rival y cambiar de lado manteniendo A/D o las flechas. Hay un máximo de dos saltos por vuelo; se recuperan al aterrizar. Mantener la tecla pulsada no activa saltos adicionales. La CPU también puede usar el doble salto; el muñeco de práctica sigue siendo pasivo.
 
@@ -165,9 +168,9 @@ BASE_PATH=/Mugen-Family/ npm run build
 
 ## Recursos y animaciones
 
-César usa las 23 hojas transparentes nuevas de `public/assets/characters/cesar-v2/`, enlazadas desde su manifiesto estable en `public/assets/characters/cesar/manifest.json`. El levantamiento toma como referencia la pose final de pie; los puños, patadas y pisotón muestran su contacto durante la ventana activa del ataque. `node scripts/inspect-cesar.mjs` genera las hojas de contacto y una galería animada con pausa en `artifacts/cesar-v2/preview.html`, además de revisar los 276 cuadros cargados por el juego.
+Las 23 hojas originales de César están en `public/assets/characters/cesar-v2/`, enlazadas desde su manifiesto estable en `public/assets/characters/cesar/manifest.json`. El levantamiento toma como referencia la pose final de pie; los puños, patadas y pisotón muestran su contacto durante la ventana activa del ataque. `node scripts/inspect-cesar.mjs` genera las hojas de contacto y una galería animada con pausa en `artifacts/cesar-v2/preview.html`, y permite revisar los 276 cuadros de aquella serie.
 
-El manifiesto activo contiene **23 animaciones de 12 cuadros: 276 cuadros**. A las hojas de `public/assets/characters/tilin-v2/` se suman seis hojas en `public/assets/characters/tilin-v3/`: canto (sustituye el antiguo especial), aturdimiento, puño aéreo, patada aérea, segundo salto y aterrizaje. Las animaciones aéreas se activan con los mismos botones de ataque mientras se salta; aterrizar reproduce una recuperación breve que se puede cancelar moviéndose o saltando.
+La serie inicial de Tilin reunió **276 cuadros en 23 animaciones**. A las hojas de `public/assets/characters/tilin-v2/` se suman seis hojas en `public/assets/characters/tilin-v3/`: canto (sustituye el antiguo especial), aturdimiento, puño aéreo, patada aérea, segundo salto y aterrizaje. Las animaciones aéreas se activan con los mismos botones de ataque mientras se salta; aterrizar reproduce una recuperación breve que se puede cancelar moviéndose o saltando.
 
 Las hojas se generaron mediante ImageGen integrado usando a Tilin como referencia. Los prompts completos, la procedencia y la dirección visual están en `art/tilin-v2/` y `art/tilin-v3/`. La nueva tanda contiene 72 cuadros, de los cuales 60 amplían la biblioteca y 12 sustituyen el especial anterior.
 
@@ -179,8 +182,8 @@ Los JPG originales permanecen intactos. El manifiesto anterior está respaldado 
 
 ## Plantel unificado y estaturas
 
-La revisión de noviembre de 2026 unifica el acabado pintado de los cinco luchadores con 1080 poses en 126 animaciones. Las escalas de combate y los retratos del selector usan las estaturas indicadas: Tata 165 cm, Tilin 167 cm, Joako 181 cm, Jorell 182 cm y César 183 cm. Jorell conserva lentes negros, un torso más ancho que Joako, brazos y piernas más delgados, una panza moderada y visible y ambos tatuajes de dragón en el brazo del reloj, incluyendo su transformación y retratos.
+Los siete luchadores tienen 1572 poses en 205 animaciones. El combate y los retratos del selector usan las estaturas de Tata (165 cm), Tilin (167 cm), Pai (170 cm), Mai (180 cm), Joako (181 cm), Jorell (182 cm) y César (183 cm). Jorell conserva sus proporciones, lentes y dos tatuajes de dragón en el brazo del reloj. Las 192 poses de Mai incluyen su enterito floral y cuatro movimientos con la escoba plana de cerdas verdes.
 
 Los PNG, prompts y registros de ImageGen están en `art/roster-unified/`; los activos del juego en `public/assets/characters/*-unified/`. Para reconstruir esta revisión se usa `node scripts/pack-roster.mjs`. La auditoría y capturas del plantel se generan con `node scripts/inspect-roster.mjs` y Vite en el puerto 3018.
 
-El reposo de Jorell usa 12 cuadros registrados para mantener los pies en su sitio. Las cinemáticas de César y Sofía/Tilin usan el mismo acabado pintado: entrada al i30, regreso con Monster, canto y reacciones. El canto conserva el escenario elegido. Fuentes y prompts: `art/super-unified/`; inspección de ambos sentidos y el reposo: `node scripts/inspect-super-style.mjs` (preview en 4173 o `GAME_URL`).
+El reposo de Jorell usa 12 cuadros registrados para mantener los pies en su sitio. Las cinemáticas de César y Sofía/Tilin usan el mismo acabado pintado: entrada al i30, regreso con Monster, canto y reacciones. El canto conserva el escenario elegido. Fuentes y prompts: `art/super-unified/`. Las capturas de los dos sentidos se generan con `node scripts/inspect-drive.mjs` y `node scripts/inspect-super.mjs` (preview en 4173 o `GAME_URL`); esta revisión está guardada en `artifacts/super-unified/production/`.

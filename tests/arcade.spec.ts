@@ -30,7 +30,7 @@ async function finishFight(page: Page, winner: 'player' | 'opponent') {
 }
 
 test('arcade: pick a fighter, climb a ladder of rising difficulty, continue after a loss, and reach the ending and credits', async ({ page }) => {
-  test.setTimeout(150000); // Six fights plus a continue with the expanded roster.
+  test.setTimeout(240000); // Every rival, the mirror, the boss and one continue.
   await openArcade(page);
   expect((await arcade(page)).view).toBe('pick');
   await page.keyboard.press('ArrowDown');            // colour: Amatista
@@ -43,6 +43,8 @@ test('arcade: pick a fighter, climb a ladder of rising difficulty, continue afte
     { id: 'joako', difficulty: 'easy', boss: false },
     { id: 'jorell', difficulty: 'normal', boss: false },
     { id: 'tata', difficulty: 'normal', boss: false },
+    { id: 'pai', difficulty: 'normal', boss: false },
+    { id: 'mai', difficulty: 'normal', boss: false },
     { id: 'tilin', difficulty: 'hard', boss: false },
     { id: 'cesar', difficulty: 'hard', boss: true },
   ]);
@@ -65,19 +67,12 @@ test('arcade: pick a fighter, climb a ladder of rising difficulty, continue afte
   expect(await fightData(page)).toMatchObject({ opponent: 'joako', difficulty: 'easy', arcade: { step: 1, continues: 1 } });
   await finishFight(page, 'player');
 
-  // Jorell joins the ladder before the mirror match.
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT');
-  expect(await fightData(page)).toMatchObject({ opponent: 'jorell', difficulty: 'normal', arcade: { step: 2 } });
-  await finishFight(page, 'player');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT');
-  expect(await fightData(page)).toMatchObject({ opponent: 'tata', difficulty: 'normal', arcade: { step: 3 } });
-  await finishFight(page, 'player');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT');
-  expect(await fightData(page)).toMatchObject({ opponent: 'tilin', difficulty: 'hard', arcade: { step: 4 } });
-  await finishFight(page, 'player');
+  for (let step = 2; step < ladder.ladder.length - 1; step++) {
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT');
+    expect(await fightData(page)).toMatchObject({ opponent: ladder.ladder[step].id, difficulty: ladder.ladder[step].difficulty, arcade: { step } });
+    await finishFight(page, 'player');
+  }
 
   // Final boss on hard, then the ending and the credits.
   await page.keyboard.press('Enter');
@@ -100,13 +95,13 @@ test('arcade: pick a fighter, climb a ladder of rising difficulty, continue afte
   await page.waitForFunction(() => (window as any).__game.scene.isActive('MenuScene'));
 });
 
-test('arcade keeps all five fighter cards and the six-fight start button within the playable screen', async ({ page }) => {
+test('arcade keeps all fighter cards and the ladder start button within the playable screen', async ({ page }) => {
   await openArcade(page);
   const bounds = () => page.evaluate(() => (window as any).__game.scene.getScene('ArcadeScene').content.list
     .filter((c: any) => c.input?.enabled).map((c: any) => {
       const b = c.getBounds(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
     }));
-  const cards = await bounds(); expect(cards).toHaveLength(5);
+  const cards = await bounds(); expect(cards).toHaveLength(7);
   for (const b of cards) { expect(b.left).toBeGreaterThanOrEqual(24); expect(b.right).toBeLessThanOrEqual(1256); }
   // Portraits and power descriptions stay inside their own fighter cards without overlapping neighbours.
   const pickFit = await page.evaluate(() => {

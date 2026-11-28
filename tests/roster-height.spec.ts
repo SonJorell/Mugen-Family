@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-// This suite processes all five fighters in a fresh browser context.
+const heights: Record<string, number> = { tilin: 167, cesar: 183, joako: 181, jorell: 182, tata: 165, pai: 170, mai: 180 };
 test.setTimeout(90000);
 
 async function select(page: Page) {
@@ -15,7 +15,7 @@ async function select(page: Page) {
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
 }
 
-test('all five fighters use the supplied heights for uniform body scale and collision reach', async ({ page }) => {
+test('all fighters use the supplied heights for uniform body scale and collision reach', async ({ page }) => {
   await select(page);
   const rows = await page.evaluate(async () => {
     const { FIGHTER_ROSTER } = await import('/src/config/roster.ts');
@@ -30,20 +30,20 @@ test('all five fighters use the supplied heights for uniform body scale and coll
         sx: f.sprite.scaleX, sy: f.sprite.scaleY, reach: f.getActiveAttackDef().hitbox.width };
     });
   });
-  const expected: Record<string, number> = { tilin: 167, cesar: 183, joako: 181, jorell: 182, tata: 165 };
+  expect(rows.map(r => r.id).sort()).toEqual(Object.keys(heights).sort());
   const baseline = rows.find((r: any) => r.id === 'tilin')!;
   for (const r of rows) {
-    expect(r.cm).toBe(expected[r.id]);
+    expect(r.cm).toBe(heights[r.id]);
     expect(r.sx).toBe(r.sy);
-    expect(r.height / baseline.height).toBeCloseTo(expected[r.id] / 167, 5);
-    expect(r.reach / baseline.reach).toBeCloseTo(expected[r.id] / 167, 5);
+    expect(r.height / baseline.height).toBeCloseTo(heights[r.id] / 167, 5);
+    expect(r.reach / baseline.reach).toBeCloseTo(heights[r.id] / 167, 5);
   }
 });
 
 test('selection shows centimetres for every fighter and scales portraits by their height', async ({ page }) => {
   await select(page);
   const rows = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < Object.keys(heights).length; i++) {
     rows.push(await page.evaluate(() => {
       const s = (window as any).__game.scene.getScene('SelectionScene');
       const p = s.content.getByName('selection-portrait-player');
@@ -52,9 +52,9 @@ test('selection shows centimetres for every fighter and scales portraits by thei
     }));
     await page.keyboard.press('KeyE');
   }
-  const expected: Record<string, number> = { tilin: 167, cesar: 183, joako: 181, jorell: 182, tata: 165 };
+  expect(rows.map(r => r.id).sort()).toEqual(Object.keys(heights).sort());
   for (const r of rows) {
-    expect(r.label).toBe(`${expected[r.id]} cm`);
-    expect(r.height / rows[0].height).toBeCloseTo(expected[r.id] / 167, 5);
+    expect(r.label).toBe(`${heights[r.id]} cm`);
+    expect(r.height / rows[0].height).toBeCloseTo(heights[r.id] / 167, 5);
   }
 });

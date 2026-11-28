@@ -1,0 +1,405 @@
+{
+  "identity": "Image 1 is the APPROVED (bag-free) character master: reproduce exactly Mai's face, adult seven-head proportions, natural build, warm medium tan complexion, expressive dark eyes, high dark-brown ponytail with loose strand, teardrop earrings, sky-blue right wristband, cream sleeveless palazzo jumpsuit with tied shoulders, large navy/pale blue daisy on bust and cuffs, plain cream cloth waist, beige flat strappy sandals. Both legs wear full wide trousers. Waist and hips are uninterrupted cream fabric; absolutely NO fanny pack, purse, belt, dark band, apron or black straps on the torso. Match the same polished hand-painted 2D arcade-game look as image 1: clean restrained dark contour, warm soft highlights, three-value painterly shading, natural facial likeness and consistent anatomy. The character faces screen RIGHT in three-quarter fighting view unless briefly rotating in the specified action. Fixed camera. Full body and toes visible in every cell.",
+  "atlas": " Production sequential animation atlas on a true transparent RGBA background. Full-color smooth-painted sprites. Exactly the specified number of separated figures, row-major with no skipped slots. All figures same anatomical scale across rows even when crouching or horizontal. Keep poses in individual slots with clear transparent gutters all around; at least 10 px between any two opaque drawings, no touching. No ground line, shadows, reflections, lettering, numbering, arrows, grid, background, VFX, motion trails, speed lines or photographic/pixel styles. Crouches must lower the head naturally, never shrink the body. Animate knees, shoulders, chin, ponytail and fabric with believable overlap; keep hands anatomically clear. Each row performs its named action with distinct consecutive keyframes, no flip-flopping left/right. ",
+  "grid6": "Landscape 1536 x 1024, exactly SIX evenly spaced COLUMNS and FOUR ROWS (24 drawings). Each action is SIX consecutive drawings read left to right in a single row. Allow the last drawing to transition cleanly.",
+  "broomSpec": "Image 2 is the exact TYPE of modern household floor broom: use ONLY the GREEN one. One slim straight medium honey-orange wooden handle with a small blue band high on the handle, compact straight horizontal BLACK plastic rectangular head, and dense bright mint/grass-green synthetic bristles which flare slightly out at the sides in a short trapezoid with a FLAT sweeping edge. Keep this black head, green bristles and wooden handle identical throughout. Never draw a gold straw/duster/witch broom or ornamental bindings. Draw hand grips and broom as one illustrated action; one broom only in each pose. No words or logos, debris or detached effects.",
+  "references": {
+    "portrait": "mai MAIN.png and mai.png, art direction from the painted roster",
+    "broom": "user supplied a flat synthetic household broom; green bristles and black plastic head"
+  },
+  "jobs": [
+    {
+      "key": "movement",
+      "names": [
+        "IDLE",
+        "WALK_FORWARD",
+        "WALK_BACKWARD",
+        "DASH"
+      ],
+      "rows": 4,
+      "columns": 6,
+      "reference": 0,
+      "act": "Row 1 neutral guard breathing loop, plant BOTH sandals at the same marks throughout and keep skull, shoulders and waist the same size; small chest rise and settling, endpoints are neighbors. Row 2 advancing guarded footwork, contact / down / passing / up / opposite contact / passing. Row 3 backing up while still looking right with reversed feet, guard held. Row 4 quick forward dash, crouch load, push off, long stride, gather, braking step, guard."
+    },
+    {
+      "key": "air",
+      "names": [
+        "CROUCH",
+        "JUMP",
+        "AIR_PUNCH",
+        "AIR_KICK"
+      ],
+      "rows": 4,
+      "columns": 6,
+      "reference": 0,
+      "act": "Row 1 descend from full standing guard to deep stable crouching guard in six increasingly lowered poses; final pose stays low. Row 2 jump, dip, rising extension, knees tuck at apex, legs extend, descend, ready to land. Row 3 airborne punch with knees tucked, coil, chamber, EXTENDED rightward fist at column 4, recoil and descent. Row 4 jumping side kick: chamber, lift, twist, EXTENDED kick facing right at column 4, knee folds, descent. Only Mai with empty hands."
+    },
+    {
+      "key": "attacks",
+      "names": [
+        "LIGHT_PUNCH",
+        "HEAVY_PUNCH",
+        "LIGHT_KICK",
+        "HEAVY_KICK"
+      ],
+      "rows": 4,
+      "columns": 6,
+      "reference": 0,
+      "act": "Start each row in the same canonical ready stance. Row 1 quick straight jab. Row 2 heavier step-in cross and shoulder turn. Row 3 snappy front kick at waist height, fabric follows shin. Row 4 stronger turning side kick. Each goes guard, anticipation, drive, unmistakable fully EXTENDED contact IN COLUMN FOUR, retraction, guard. Silhouettes read clearly at small size; feet support balance. Empty hands."
+    },
+    {
+      "key": "defense",
+      "names": [
+        "BLOCK",
+        "HIT_REACTION",
+        "STUN",
+        "GET_UP"
+      ],
+      "rows": 4,
+      "columns": 6,
+      "reference": 0,
+      "act": "Row 1 upright guard raising forearms, brace then hold protected; first image is upright, elbows tucked. Row 2 recoiling from imaginary contact then gradually steadying. Row 3 dizzy stagger loop, unfocused eyes, wavering arms, closed snaking motion without symbols. Row 4 smooth get-up after fall: begin lying on side with head facing RIGHT, roll to elbow, sit up, one knee under, rise, upright guard. No opponent. Both pant legs covered."
+    },
+    {
+      "key": "recovery",
+      "names": [
+        "KNOCKDOWN",
+        "DEFEAT",
+        "VICTORY",
+        "TAUNT"
+      ],
+      "rows": 4,
+      "columns": 6,
+      "reference": 0,
+      "act": "Row 1 fall from upright guard to the floor: tipping back with head oriented toward opponent at right, catching balance, hips drop, shoulder contacts, roll, resting on her side looking right. Row 2 defeat: hurt, knees give, seated, roll to side, head settles, final natural prone resting pose with both shoes visible. Row 3 victory: exhales, straightens, sweeps a hand over a shoulder, smile and a confident hand on hip. Row 4 playful challenge: guard, open palm, beckoning fingers toward screen right, eyebrow lift, retract hand, relaxed guard. No props."
+    },
+    {
+      "key": "motion",
+      "names": [
+        "BACK_DASH",
+        "CROUCH_BLOCK",
+        "CROUCH_LIGHT",
+        "SWEEP"
+      ],
+      "rows": 4,
+      "columns": 6,
+      "reference": 0,
+      "act": "Row 1 backward evasive hop: start in full upright guard, load, push backward while still facing right, both sandals just airborne, land, return to guard. Row 2 low guard: lower, tuck elbow, both arms protect head/torso, three subtly different braced low poses, last stays low. Row 3 crouching quick low kick, planted support, chamber, kick to the RIGHT with full extension in column FOUR, retract, stay crouched. Row 4 heavier ground sweep with one palm supporting her and one low leg fully extended to the RIGHT in column FOUR, follow through and gather. No tools or props."
+    },
+    {
+      "key": "flight",
+      "names": [
+        "DOUBLE_JUMP",
+        "LANDING"
+      ],
+      "rows": 4,
+      "columns": 4,
+      "reference": 15,
+      "act": "Landscape 1536x1024, FOUR evenly spaced COLUMNS by FOUR ROWS, 16 separated figures. FIRST EIGHT sequential drawings (rows 1 and 2): second aerial jump, gathers knees, springs up, turns shoulders, ponytail arcs behind, floats at the apex, unfolds smoothly toward descent. NEXT EIGHT (rows 3 and 4): landing in place, sandals touch, compress knees, deep cushion, gradually rebound and stand; the final frame is the fully upright guard from image1 and both sandals level. Eight distinct frames per action, empty hands."
+    },
+    {
+      "key": "broom-sweep",
+      "names": [
+        "SPECIAL_ATTACK",
+        "BROOM_SPIN"
+      ],
+      "rows": 4,
+      "columns": 4,
+      "reference": 0,
+      "prop": true,
+      "act": "Landscape 1536x1024. FOUR evenly-spaced columns by FOUR rows = 16. The broom suits her height and fits fully in each frame, long enough to pass forward beyond her toes. FIRST EIGHT frames (rows 1 and 2) the opening household sweep: first stands in guard holding broom close upright at side; dips shoulders, gathers both hands on the handle, draws back; frame 5 (row 2 col 1) brings the flat green brush into the foreground sweeping rightward just over floor; frame 6 the broadest reach, then follows through, recovers holding it ready. SECOND EIGHT frames (rows 3 and 4) windmill cleaning flourish: starts from low side grip, lifts, rotates hips, pivots through middle, bristles arc at waist level to the RIGHT in frames 5-6, eases out and draws back into guard. Keep the broom shaft moderately foreshortened to fit. Every figure has the same SINGLE green household broom. Full head and both sandals in each pose, no opponents.",
+      "roots": [
+        [
+          182,
+          252
+        ],
+        [
+          564,
+          252
+        ],
+        [
+          946,
+          252
+        ],
+        [
+          1332,
+          251
+        ],
+        [
+          176,
+          507
+        ],
+        [
+          545,
+          506
+        ],
+        [
+          929,
+          507
+        ],
+        [
+          1306,
+          507
+        ],
+        [
+          171,
+          762
+        ],
+        [
+          552,
+          762
+        ],
+        [
+          938,
+          762
+        ],
+        [
+          1322,
+          762
+        ],
+        [
+          171,
+          1018
+        ],
+        [
+          559,
+          1018
+        ],
+        [
+          940,
+          1019
+        ],
+        [
+          1330,
+          1020
+        ]
+      ],
+      "bodyHeight": 247
+    },
+    {
+      "key": "broom-finish",
+      "names": [
+        "BROOM_FINISH",
+        "BROOM_RETURN"
+      ],
+      "rows": 4,
+      "columns": 4,
+      "reference": 15,
+      "prop": true,
+      "act": "Landscape 1536x1024. FOUR columns and FOUR rows = 16 fully isolated poses. FIRST EIGHT (rows 1 and 2): Mai begins crouched with flat green bristles low in front, sets her rear sandal, leads from hips, snaps the broom upward and to screen RIGHT in a powerful joyful finishing stroke; frames 5 and 6 tower with the handle diagonally forward and bristles around head height, then settle from follow-through. SECOND EIGHT (rows 3 and 4): smoothly lowers broom, brushes a final small imaginary speck off the floor, lifts it alongside her shoulder, rests it upright next to her at ease with one hand on her hip and a knowing warm smile. Final frame fully standing on floor, looking toward the right. No second broom or effects.",
+      "roots": [
+        [
+          174,
+          244
+        ],
+        [
+          550,
+          244
+        ],
+        [
+          930,
+          243
+        ],
+        [
+          1312,
+          243
+        ],
+        [
+          188,
+          500
+        ],
+        [
+          571,
+          500
+        ],
+        [
+          954,
+          500
+        ],
+        [
+          1333,
+          500
+        ],
+        [
+          190,
+          756
+        ],
+        [
+          566,
+          755
+        ],
+        [
+          938,
+          757
+        ],
+        [
+          1321,
+          758
+        ],
+        [
+          190,
+          1016
+        ],
+        [
+          575,
+          1018
+        ],
+        [
+          948,
+          1018
+        ],
+        [
+          1337,
+          1018
+        ]
+      ],
+      "bodyHeight": 246
+    },
+    {
+      "key": "cutin",
+      "prop": true,
+      "portrait": true,
+      "act": "Create ONE premium hand-painted arcade cut-in for Mai, from upper thigh to top of ponytail, facing RIGHT. Wide 3:2 canvas. Sweep the modern green synthetic floor broom dynamically diagonally across the image, gripping the wooden shaft with two hands. Clearly visible straight black rectangular head and flared GREEN bristles at the right of the image. Relaxed but determined, smiling. Motion in her ponytail, earrings and shoulder bow. Saturated teal reflected light on cream cloth, warm highlights on her cheek. Keep both eyes and both hands clearly visible. Entire broom head inside safe margin at right, transparent surroundings. The waist is continuous cream cloth. No background, text, particles or frame."
+    }
+  ],
+  "timing": {
+    "IDLE": {
+      "frameRate": 8,
+      "repeat": -1
+    },
+    "WALK_FORWARD": {
+      "frameRate": 12,
+      "repeat": -1
+    },
+    "WALK_BACKWARD": {
+      "frameRate": 11,
+      "repeat": -1
+    },
+    "DASH": {
+      "frameRate": 20,
+      "repeat": 0
+    },
+    "CROUCH": {
+      "frameRate": 30,
+      "repeat": 0
+    },
+    "JUMP": {
+      "frameRate": 10,
+      "repeat": 0
+    },
+    "AIR_PUNCH": {
+      "frameRate": 22,
+      "repeat": 0,
+      "impactStart": 3,
+      "impactEnd": 4
+    },
+    "AIR_KICK": {
+      "frameRate": 22,
+      "repeat": 0,
+      "impactStart": 3,
+      "impactEnd": 4
+    },
+    "LIGHT_PUNCH": {
+      "frameRate": 22,
+      "repeat": 0,
+      "impactStart": 3,
+      "impactEnd": 4
+    },
+    "HEAVY_PUNCH": {
+      "frameRate": 22,
+      "repeat": 0,
+      "impactStart": 3,
+      "impactEnd": 4
+    },
+    "LIGHT_KICK": {
+      "frameRate": 22,
+      "repeat": 0,
+      "impactStart": 3,
+      "impactEnd": 4
+    },
+    "HEAVY_KICK": {
+      "frameRate": 22,
+      "repeat": 0,
+      "impactStart": 3,
+      "impactEnd": 4
+    },
+    "BLOCK": {
+      "frameRate": 30,
+      "repeat": 0
+    },
+    "HIT_REACTION": {
+      "frameRate": 22,
+      "repeat": 0
+    },
+    "STUN": {
+      "frameRate": 10,
+      "repeat": -1
+    },
+    "GET_UP": {
+      "frameRate": 12,
+      "repeat": 0
+    },
+    "KNOCKDOWN": {
+      "frameRate": 14,
+      "repeat": 0
+    },
+    "DEFEAT": {
+      "frameRate": 12,
+      "repeat": 0
+    },
+    "VICTORY": {
+      "frameRate": 10,
+      "repeat": 0
+    },
+    "TAUNT": {
+      "frameRate": 10,
+      "repeat": 0
+    },
+    "BACK_DASH": {
+      "frameRate": 16,
+      "repeat": 0
+    },
+    "CROUCH_BLOCK": {
+      "frameRate": 18,
+      "repeat": 0
+    },
+    "CROUCH_LIGHT": {
+      "frameRate": 18,
+      "repeat": 0,
+      "impactStart": 3,
+      "impactEnd": 4
+    },
+    "SWEEP": {
+      "frameRate": 15,
+      "repeat": 0,
+      "impactStart": 3,
+      "impactEnd": 4
+    },
+    "DOUBLE_JUMP": {
+      "frameRate": 16,
+      "repeat": 0
+    },
+    "LANDING": {
+      "frameRate": 36,
+      "repeat": 0
+    },
+    "SPECIAL_ATTACK": {
+      "frameRate": 15,
+      "repeat": 0,
+      "impactStart": 4,
+      "impactEnd": 6
+    },
+    "BROOM_SPIN": {
+      "frameRate": 16,
+      "repeat": 0
+    },
+    "BROOM_FINISH": {
+      "frameRate": 16,
+      "repeat": 0
+    },
+    "BROOM_RETURN": {
+      "frameRate": 16,
+      "repeat": 0
+    }
+  }
+}

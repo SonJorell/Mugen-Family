@@ -2,7 +2,7 @@
   "characterId": "tilin",
   "name": "Tilin",
   "assetPath": "/assets/characters/tilin-unified/",
-  "version": 4,
+  "version": 5,
   "spriteSheet": {
     "columns": 6,
     "rows": 1,
@@ -276,6 +276,54 @@
         "groundY": 341,
         "alignFeet": true,
         "sourceAnchorX": 202
+      },
+      "BACK_DASH": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 269,
+        "groundY": 275,
+        "sourceAnchorX": 92,
+        "alignFeet": false
+      },
+      "CROUCH_BLOCK": {
+        "frameRate": 18,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 269,
+        "groundY": 207,
+        "sourceAnchorX": 99,
+        "alignFeet": true
+      },
+      "CROUCH_LIGHT": {
+        "frameRate": 18,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 269,
+        "groundY": 246,
+        "sourceAnchorX": 120,
+        "alignFeet": true
+      },
+      "SWEEP": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 269,
+        "groundY": 234,
+        "sourceAnchorX": 159,
+        "alignFeet": true
       }
     }
   },
@@ -348,6 +396,18 @@
     ],
     "LANDING": [
       "/assets/characters/tilin-unified/LANDING.webp"
+    ],
+    "BACK_DASH": [
+      "/assets/characters/tilin-unified/BACK_DASH.webp"
+    ],
+    "CROUCH_BLOCK": [
+      "/assets/characters/tilin-unified/CROUCH_BLOCK.webp"
+    ],
+    "CROUCH_LIGHT": [
+      "/assets/characters/tilin-unified/CROUCH_LIGHT.webp"
+    ],
+    "SWEEP": [
+      "/assets/characters/tilin-unified/SWEEP.webp"
     ]
   },
   "visualStyle": "painted-arcade-2026"

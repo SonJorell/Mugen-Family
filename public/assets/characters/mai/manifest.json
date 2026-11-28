@@ -1,0 +1,464 @@
+{
+  "characterId": "mai",
+  "name": "Mai",
+  "spriteSheet": {
+    "columns": 6,
+    "rows": 1,
+    "frameCount": 6,
+    "sourceBodyHeight": 238,
+    "groundY": 248,
+    "animations": {
+      "IDLE": {
+        "frameRate": 8,
+        "repeat": -1,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 233,
+        "groundY": 241,
+        "alignFeet": true,
+        "sourceAnchorX": 81
+      },
+      "WALK_FORWARD": {
+        "frameRate": 12,
+        "repeat": -1,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 233,
+        "groundY": 234,
+        "alignFeet": true,
+        "sourceAnchorX": 87
+      },
+      "WALK_BACKWARD": {
+        "frameRate": 11,
+        "repeat": -1,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 233,
+        "groundY": 235,
+        "alignFeet": true,
+        "sourceAnchorX": 90
+      },
+      "DASH": {
+        "frameRate": 20,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 233,
+        "groundY": 237,
+        "alignFeet": true,
+        "sourceAnchorX": 160
+      },
+      "CROUCH": {
+        "frameRate": 30,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 246,
+        "groundY": 251,
+        "alignFeet": true,
+        "sourceAnchorX": 79
+      },
+      "JUMP": {
+        "frameRate": 10,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 246,
+        "groundY": 254,
+        "alignFeet": false,
+        "sourceAnchorX": 78
+      },
+      "AIR_PUNCH": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 246,
+        "groundY": 251,
+        "alignFeet": false,
+        "sourceAnchorX": 110
+      },
+      "AIR_KICK": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 246,
+        "groundY": 254,
+        "alignFeet": false,
+        "sourceAnchorX": 125
+      },
+      "LIGHT_PUNCH": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 237,
+        "groundY": 242,
+        "alignFeet": true,
+        "sourceAnchorX": 117
+      },
+      "HEAVY_PUNCH": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 237,
+        "groundY": 243,
+        "alignFeet": true,
+        "sourceAnchorX": 118
+      },
+      "LIGHT_KICK": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 237,
+        "groundY": 246,
+        "alignFeet": true,
+        "sourceAnchorX": 114
+      },
+      "HEAVY_KICK": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 237,
+        "groundY": 244,
+        "alignFeet": true,
+        "sourceAnchorX": 122
+      },
+      "BLOCK": {
+        "frameRate": 30,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 250,
+        "groundY": 255,
+        "alignFeet": true,
+        "sourceAnchorX": 82
+      },
+      "HIT_REACTION": {
+        "frameRate": 22,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 250,
+        "groundY": 255,
+        "alignFeet": true,
+        "sourceAnchorX": 87
+      },
+      "STUN": {
+        "frameRate": 10,
+        "repeat": -1,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 250,
+        "groundY": 256,
+        "alignFeet": true,
+        "sourceAnchorX": 100
+      },
+      "GET_UP": {
+        "frameRate": 12,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 250,
+        "groundY": 255,
+        "alignFeet": true,
+        "sourceAnchorX": 136
+      },
+      "KNOCKDOWN": {
+        "frameRate": 14,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 235,
+        "groundY": 240,
+        "alignFeet": true,
+        "sourceAnchorX": 148
+      },
+      "DEFEAT": {
+        "frameRate": 12,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 235,
+        "groundY": 226,
+        "alignFeet": true,
+        "sourceAnchorX": 175
+      },
+      "VICTORY": {
+        "frameRate": 10,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 235,
+        "groundY": 259,
+        "alignFeet": false,
+        "sourceAnchorX": 99
+      },
+      "TAUNT": {
+        "frameRate": 10,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 235,
+        "groundY": 245,
+        "alignFeet": false,
+        "sourceAnchorX": 105
+      },
+      "BACK_DASH": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 248,
+        "groundY": 255,
+        "alignFeet": false,
+        "sourceAnchorX": 83
+      },
+      "CROUCH_BLOCK": {
+        "frameRate": 18,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 248,
+        "groundY": 255,
+        "alignFeet": true,
+        "sourceAnchorX": 83
+      },
+      "CROUCH_LIGHT": {
+        "frameRate": 18,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 248,
+        "groundY": 188,
+        "alignFeet": true,
+        "sourceAnchorX": 142
+      },
+      "SWEEP": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 248,
+        "groundY": 190,
+        "alignFeet": true,
+        "sourceAnchorX": 143
+      },
+      "DOUBLE_JUMP": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 4,
+        "rows": 2,
+        "frameCount": 8,
+        "sourceBodyHeight": 246,
+        "groundY": 261,
+        "alignFeet": false,
+        "sourceAnchorX": 76
+      },
+      "LANDING": {
+        "frameRate": 36,
+        "repeat": 0,
+        "columns": 4,
+        "rows": 2,
+        "frameCount": 8,
+        "sourceBodyHeight": 246,
+        "groundY": 251,
+        "alignFeet": true,
+        "sourceAnchorX": 80
+      },
+      "SPECIAL_ATTACK": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 4,
+        "impactEnd": 6,
+        "columns": 4,
+        "rows": 2,
+        "frameCount": 8,
+        "sourceBodyHeight": 247,
+        "groundY": 252,
+        "alignFeet": false,
+        "canvasWidth": 768,
+        "canvasHeight": 550,
+        "sourceAnchorX": 223
+      },
+      "BROOM_SPIN": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 4,
+        "rows": 2,
+        "frameCount": 8,
+        "sourceBodyHeight": 247,
+        "groundY": 253,
+        "alignFeet": false,
+        "canvasWidth": 768,
+        "canvasHeight": 550,
+        "sourceAnchorX": 197
+      },
+      "BROOM_FINISH": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 4,
+        "rows": 2,
+        "frameCount": 8,
+        "sourceBodyHeight": 246,
+        "groundY": 262,
+        "alignFeet": false,
+        "canvasWidth": 768,
+        "canvasHeight": 550,
+        "sourceAnchorX": 166
+      },
+      "BROOM_RETURN": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 4,
+        "rows": 2,
+        "frameCount": 8,
+        "sourceBodyHeight": 246,
+        "groundY": 251,
+        "alignFeet": false,
+        "canvasWidth": 768,
+        "canvasHeight": 550,
+        "sourceAnchorX": 125
+      }
+    }
+  },
+  "assetPath": "/assets/characters/mai-unified/",
+  "visualStyle": "painted-arcade-2026",
+  "version": 5,
+  "animations": {
+    "IDLE": [
+      "/assets/characters/mai-unified/IDLE.webp"
+    ],
+    "WALK_FORWARD": [
+      "/assets/characters/mai-unified/WALK_FORWARD.webp"
+    ],
+    "WALK_BACKWARD": [
+      "/assets/characters/mai-unified/WALK_BACKWARD.webp"
+    ],
+    "DASH": [
+      "/assets/characters/mai-unified/DASH.webp"
+    ],
+    "CROUCH": [
+      "/assets/characters/mai-unified/CROUCH.webp"
+    ],
+    "JUMP": [
+      "/assets/characters/mai-unified/JUMP.webp"
+    ],
+    "AIR_PUNCH": [
+      "/assets/characters/mai-unified/AIR_PUNCH.webp"
+    ],
+    "AIR_KICK": [
+      "/assets/characters/mai-unified/AIR_KICK.webp"
+    ],
+    "LIGHT_PUNCH": [
+      "/assets/characters/mai-unified/LIGHT_PUNCH.webp"
+    ],
+    "HEAVY_PUNCH": [
+      "/assets/characters/mai-unified/HEAVY_PUNCH.webp"
+    ],
+    "LIGHT_KICK": [
+      "/assets/characters/mai-unified/LIGHT_KICK.webp"
+    ],
+    "HEAVY_KICK": [
+      "/assets/characters/mai-unified/HEAVY_KICK.webp"
+    ],
+    "BLOCK": [
+      "/assets/characters/mai-unified/BLOCK.webp"
+    ],
+    "HIT_REACTION": [
+      "/assets/characters/mai-unified/HIT_REACTION.webp"
+    ],
+    "STUN": [
+      "/assets/characters/mai-unified/STUN.webp"
+    ],
+    "GET_UP": [
+      "/assets/characters/mai-unified/GET_UP.webp"
+    ],
+    "KNOCKDOWN": [
+      "/assets/characters/mai-unified/KNOCKDOWN.webp"
+    ],
+    "DEFEAT": [
+      "/assets/characters/mai-unified/DEFEAT.webp"
+    ],
+    "VICTORY": [
+      "/assets/characters/mai-unified/VICTORY.webp"
+    ],
+    "TAUNT": [
+      "/assets/characters/mai-unified/TAUNT.webp"
+    ],
+    "BACK_DASH": [
+      "/assets/characters/mai-unified/BACK_DASH.webp"
+    ],
+    "CROUCH_BLOCK": [
+      "/assets/characters/mai-unified/CROUCH_BLOCK.webp"
+    ],
+    "CROUCH_LIGHT": [
+      "/assets/characters/mai-unified/CROUCH_LIGHT.webp"
+    ],
+    "SWEEP": [
+      "/assets/characters/mai-unified/SWEEP.webp"
+    ],
+    "DOUBLE_JUMP": [
+      "/assets/characters/mai-unified/DOUBLE_JUMP.webp"
+    ],
+    "LANDING": [
+      "/assets/characters/mai-unified/LANDING.webp"
+    ],
+    "SPECIAL_ATTACK": [
+      "/assets/characters/mai-unified/SPECIAL_ATTACK.webp"
+    ],
+    "BROOM_SPIN": [
+      "/assets/characters/mai-unified/BROOM_SPIN.webp"
+    ],
+    "BROOM_FINISH": [
+      "/assets/characters/mai-unified/BROOM_FINISH.webp"
+    ],
+    "BROOM_RETURN": [
+      "/assets/characters/mai-unified/BROOM_RETURN.webp"
+    ]
+  }
+}

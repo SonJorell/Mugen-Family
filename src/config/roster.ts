@@ -2,7 +2,7 @@ import type { CommandMoveId } from '../combat/AttackDefinition';
 export interface FighterChoice { characterId: string; paletteId: string; }
 
 /** Supplied real heights. Tilin defines the existing game's reference scale. */
-export const FIGHTER_HEIGHT_CM = { tilin: 167, cesar: 183, joako: 181, jorell: 182, tata: 165 } as const;
+export const FIGHTER_HEIGHT_CM = { tilin: 167, cesar: 183, joako: 181, jorell: 182, tata: 165, pai: 170, mai: 180 } as const;
 export const heightScale = (heightCm: number) => heightCm / FIGHTER_HEIGHT_CM.tilin;
 
 /**
@@ -21,8 +21,8 @@ export interface FighterStats {
   damage: number;
   /** Knockback received is divided by it. */
   weight: number;
-  /** Opener for the super with O: a sonic wave or a close-range grab. */
-  special: 'sonic' | 'drive' | 'build' | 'kame' | 'bike';
+  /** Identifies the full-meter opener and its cinematic. */
+  special: 'sonic' | 'drive' | 'build' | 'kame' | 'bike' | 'tank' | 'broom';
   /** Command special (↓ ↘ → + punch), from `COMMAND_MOVES` in AttackDefinition.ts. */
   commandMove: CommandMoveId;
 }
@@ -126,6 +126,30 @@ export const FIGHTER_ROSTER: readonly RosterEntry[] = [
     ending: 'Tata dejó la bicicleta junto al mar y levantó su cerveza.\nLa costanera volvía a estar tranquila.\n\nDespués de tantas vueltas, había demostrado\nque la experiencia también gana carreras.',
     stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.tata), maxHealth: 110,
       walkSpeed: 0.9, jumpPower: 0.94, attackSpeed: 0.95, damage: 1.04, weight: 1.15, special: 'bike' },
+  },
+  {
+    id: 'pai', name: 'Pai', power: 'Barrida blindada',
+    heightCm: FIGHTER_HEIGHT_CM.pai,
+    description: 'Conecta la barrida y llama al tanque.\nO · Energía al máximo',
+    manifestPath: '/assets/characters/pai/manifest.json',
+    superPortraitPath: '/assets/characters/pai-unified/portrait.webp',
+    menuArtPath: '/assets/characters/pai-unified/portrait.webp',
+    motto: 'Primero la barrida.\nDespués el tanque.', superName: 'BARRIDA\nBLINDADA',
+    victoryQuote: '¡Barrida limpia! El tanque era por si acaso.',
+    ending: 'Pai cruzó la meta con la camiseta azul intacta.\nEl tanque quedó estacionado junto al Morro.\n\nNadie volvió a dejar el área tan abierta.',
+    stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.pai), maxHealth: 108,
+      walkSpeed: 1.05, jumpPower: 1.02, attackSpeed: 1.05, damage: 1.02, weight: 1.06, special: 'tank' },
+  },
+  {
+    id: 'mai', name: 'Mai', heightCm: FIGHTER_HEIGHT_CM.mai, power: 'Barrida impecable',
+    description: 'Acierta el primer escobazo.\nO · Energía al máximo',
+    manifestPath: '/assets/characters/mai/manifest.json',
+    superPortraitPath: '/assets/characters/mai-unified/super-cutin.webp',
+    menuArtPath: '/assets/characters/mai-unified/portrait.webp',
+    motto: 'Por aquí\npaso yo.', superName: 'BARRIDA\nIMPECABLE',
+    victoryQuote: 'Ahora sí quedó impecable.',
+    ending: 'Mai dejó la escoba junto a la puerta y volvió a la costanera.\nCon el último giro había levantado hasta la arena de sus sandalias.\n\nPor fin se sentó a mirar el mar.',
+    stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.mai), special: 'broom' },
   },
 ];
 

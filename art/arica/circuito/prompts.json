@@ -1,0 +1,83 @@
+{
+  "generator": "ImageGen",
+  "type": "Arcade scenery and props",
+  "sources": [
+    "https://transparencia.municipalidaddearica.cl/uploads/file/LEY20285/2018/pladetur.pdf",
+    "https://www.muniarica.cl/noticias/publicacion/los-operativos-de-limpieza-en-el-lecho-seco-del-rio-valieron-la-pena-las-aguas-de-playa-chinchorro-siguen-aptas-para-el-bano"
+  ],
+  "shared_panorama_prompt": "Create an original polished highly detailed painted 2.5D side scrolling fighting game stage background. Ultra-wide panoramic landscape composition about 2.67:1. A SINGLE wide consistent panorama. Eye-level view across lane, NOT down a street, flat uninterrupted traversable foreground spanning edge-to-edge. The characters' feet will be placed on a level horizontal baseline 81% down the picture. Depth with sky/horizon, landmark middle ground, broad uncluttered foreground paving covering lowest 27 percent. Sharp richly illustrated landmark environmental art with atmospheric lighting, painterly brushwork, subtle lived-in details and distinct silhouette, harmonious with an arcade family fighting game. No text, no typography, no HUD/frame, no foreground people or objects overlapping the fighter lane.",
+  "panoramas": [
+    {
+      "source": "muelle.png",
+      "prompt": "Muelle de pescadores del puerto de Arica (Chile): looking side-on from a wide ochre concrete quay with the calm Pacific harbor behind, cobalt and turquoise fishing boats at moorings in far middle right, rust and turquoise gantries beyond, distant silhouette of barren Morro on left, pelicans on a very distant railing, overcast peach and pale lavender early morning sky. Foreground dry flat stone waterfront promenade with engraved expansion seams. Occupied port berths far from foreground."
+    },
+    {
+      "source": "estacion.png",
+      "prompt": "Antigua estación del ferrocarril Arica–La Paz and Plaza del Tren, northern Chile, near Customs / port in Arica. A long single-story restrained town heritage station facade, muted ochre and pale stone with wooden eaves and a shaded arcade, an old compact black steam locomotive with red running gear on a display track in the middle distance on the LEFT, a few desert palms, warm teal shadow and amber afternoon sky, Arica low hills. Flat broad pale stone pedestrian plaza in foreground. No big train on the fighting track."
+    },
+    {
+      "source": "san-jose.png",
+      "prompt": "Desembocadura del río San José by Playa Chinchorro, Arica Chile. A low modern multi-span costanera road bridge above the narrow shallow channel crossing the sandy shore to the sea, coastal reeds, a few distant wader birds, the Pacific and tiny coastal city along horizon, dry ochre hills, pale aqua coastal haze. Warm beige seafront walking path in foreground, low pale retaining curb between trail and wetland, turquoise silver inlet at middle depth on left and center. Quiet late morning."
+    }
+  ],
+  "atlas": {
+    "source": "elementos.png",
+    "prompt": "ASSET ATLAS FORMAT OVERRIDES LANDSCAPE. A single wide transparent game prop atlas 1536x1024, EXACTLY 3 COLUMNS x 3 ROWS of nine isolated full illustrations in spacious equal cells. REAL alpha-transparent background all across. No shadows outside the silhouettes. Each object totally inside its own cell, centered with generous transparent gutters, no lettering or gridlines. Same richly illustrated arcade scenery, crisp silhouettes, strong value separation. TOP ROW left: a single handheld orange-and-ivory striped round fishing float with rope eye and short attached loop, center: a single light inflated blue/coral/ivory striped beach ball, right: a single small slatted wood produce crate with a few colorful oranges inside suitable to throw. MIDDLE ROW left: side profile tiny blue and ochre Chilean wooden fishing panga, empty, bow right, entire hull, center: one slightly sagging long string of jewel-coloured triangular market pennants end to end, right: a lush spray of green palm fronds emerging from the upper-left corner of its own cell, cropped narrowly at common stem and extending down/right with long curving tapered fingers. BOTTOM ROW three animation poses of the same gull in strict side-on profile flying towards screen RIGHT, all at equal scale, white silver feathers and dark tips: wings raised, wings level, wings down. Real alpha, zero background.",
+    "bounds": {
+      "buoy": [
+        111,
+        22,
+        455,
+        328
+      ],
+      "ball": [
+        599,
+        16,
+        932,
+        341
+      ],
+      "crate": [
+        1080,
+        22,
+        1479,
+        339
+      ],
+      "boat": [
+        14,
+        429,
+        497,
+        596
+      ],
+      "pennants": [
+        521,
+        425,
+        1017,
+        584
+      ],
+      "palm": [
+        1042,
+        352,
+        1518,
+        669
+      ],
+      "gull-up": [
+        88,
+        674,
+        416,
+        968
+      ],
+      "gull-level": [
+        524,
+        806,
+        1015,
+        930
+      ],
+      "gull-down": [
+        1097,
+        780,
+        1488,
+        1004
+      ]
+    }
+  }
+}

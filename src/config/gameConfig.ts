@@ -90,6 +90,9 @@ export const GAME_CONFIG = {
       imagePath: '/assets/stages/AZOTEA DE RASCACIELOS/AZOTEA DE RASCACIELOS.webp',
       floorY: 580,
     },
+    { id: 'arica_muelle', name: 'Muelle de pescadores', textureKey: 'stage_arica_muelle', imagePath: '/assets/stages/arica/muelle.webp', floorY: 580 },
+    { id: 'arica_estacion', name: 'Estación Arica–La Paz', textureKey: 'stage_arica_estacion', imagePath: '/assets/stages/arica/estacion.webp', floorY: 580 },
+    { id: 'arica_sanjose', name: 'Desembocadura del San José', textureKey: 'stage_arica_sanjose', imagePath: '/assets/stages/arica/san-jose.webp', floorY: 580 },
   ],
 
   // Physics
@@ -156,7 +159,7 @@ export const GAME_CONFIG = {
   COMMAND: { WINDOW_MS: 450, PRESS_MS: 260 },
 
   /** Arcade ladder: fewest fights, and the arenas used in order. */
-  ARCADE: { MIN_FIGHTS: 3, STAGE_ORDER: [0, 1, 2, 3, 4, 5] },
+  ARCADE: { MIN_FIGHTS: 3, STAGE_ORDER: [0, 2, 7, 8, 1, 6, 3, 4, 5] },
 
   /** Practice mode: inputs kept in the viewer, and the calm needed before health refills (ms). */
   TRAINING: { INPUT_HISTORY: 12, REFILL_DELAY_MS: 1000 },

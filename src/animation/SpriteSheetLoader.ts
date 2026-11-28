@@ -33,10 +33,12 @@ export interface SpriteGridLayout {
   groundY?: number;
   /** Optional headroom for raised arms, preserving the same body scale and foot origin. */
   canvasHeight?: number;
+  /** Extra sideways space for extended props, without moving the fighter's root. */
+  canvasWidth?: number;
 }
 
 export interface SpriteSheetOptions extends SpriteGridLayout {
-  animations?: Record<string, Partial<SpriteGridLayout> & { frameRate?: number; repeat?: number; impactStart?: number; impactEnd?: number }>;
+  animations?: Record<string, Partial<SpriteGridLayout> & { frameRate?: number; repeat?: number; impactStart?: number; impactEnd?: number; holdFrame?: number }>;
 }
 
 export interface AnimationManifestEntry {
@@ -165,6 +167,7 @@ export class SpriteSheetLoader {
       available: true,
       impactStart: this.sheetOptions?.animations?.[animName]?.impactStart,
       impactEnd: this.sheetOptions?.animations?.[animName]?.impactEnd,
+      holdFrame: this.sheetOptions?.animations?.[animName]?.holdFrame,
     });
   }
 
@@ -172,6 +175,8 @@ export class SpriteSheetLoader {
     const layout = { ...this.sheetOptions!, ...this.sheetOptions?.animations?.[animName] };
     const src = this.scene.textures.get(rawKey).getSourceImage() as HTMLImageElement;
     const count = Math.min(layout.frameCount, layout.columns * layout.rows);
+    const frameKeys = Array.from({ length: count }, (_, i) => `${this.characterId}_${animName}_${imgIdx * count + i}`);
+    if (frameKeys.every(key => this.scene.textures.exists(key))) return frameKeys;
     const sourceCanvas = document.createElement('canvas'); sourceCanvas.width = src.width; sourceCanvas.height = src.height;
     const sourceCtx = sourceCanvas.getContext('2d', { willReadFrequently: true })!;
     sourceCtx.drawImage(src, 0, 0);
@@ -225,16 +230,16 @@ export class SpriteSheetLoader {
     const scale = 330 / (fixed ? layout.sourceBodyHeight! : referenceHeight);
     const anchorX = fixed ? (layout.sourceAnchorX ?? src.width / layout.columns / 2) : (reference.left + reference.right) / 2 + reference.offsetX;
     return frames.map((frame, i) => {
-      const key = `${this.characterId}_${animName}_${imgIdx * count + i}`;
+      const key = frameKeys[i];
       if (!this.scene.textures.exists(key)) {
         // Large fixed canvases preserve limbs, alpha, and one consistent foot origin.
-        const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = layout.canvasHeight ?? 384;
+        const canvas = document.createElement('canvas'); canvas.width = layout.canvasWidth ?? 512; canvas.height = layout.canvasHeight ?? 384;
         const ctx = canvas.getContext('2d')!;
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         const baseline = fixed ? (layout.alignFeet === true ? frame.bottom + 1 : (layout.groundY ?? src.height / layout.rows) - frame.offsetY)
           : layout.alignFeet === false ? reference.bottom + reference.offsetY - frame.offsetY + 1 : frame.bottom + 1;
-        ctx.drawImage(frame.canvas, 256 + (frame.offsetX - anchorX) * scale, canvas.height * 0.975 + 0.1 - baseline * scale,
+        ctx.drawImage(frame.canvas, canvas.width / 2 + (frame.offsetX - anchorX) * scale, canvas.height * 0.975 + 0.1 - baseline * scale,
           frame.canvas.width * scale, frame.canvas.height * scale);
         this.scene.textures.addCanvas(key, canvas);
       }
@@ -567,6 +572,7 @@ export class SpriteSheetLoader {
       available: true,
       impactStart: this.sheetOptions?.animations?.[animName]?.impactStart,
       impactEnd: this.sheetOptions?.animations?.[animName]?.impactEnd,
+      holdFrame: this.sheetOptions?.animations?.[animName]?.holdFrame,
     });
   }
 }

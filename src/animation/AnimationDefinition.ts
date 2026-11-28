@@ -16,4 +16,6 @@ export interface AnimationDefinition {
   /** Pose range matching the active combat window (end exclusive). */
   impactStart?: number;
   impactEnd?: number;
+  /** Last entry drawing to play while crouch is held, before its authored rise. */
+  holdFrame?: number;
 }

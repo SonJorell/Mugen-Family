@@ -1,0 +1,210 @@
+import Phaser from 'phaser';
+import { GAME_CONFIG } from '../config/gameConfig';
+import { superPortraitKey } from '../config/characters';
+import { FONT_IMPACT, FONT_UI } from '../ui/fonts';
+import type { SuperContext, SuperSequence } from './SuperSequence';
+
+export const PAI_TANK_DURATION = 6200;
+export const PAI_TANK_BEATS = [
+  { at: 0, damage: 5 }, { at: 1180, damage: 8 },
+  { at: 3230, damage: 20 }, { at: 3540, damage: 35 },
+] as const;
+
+const span = (t: number, a: number, b: number) => Phaser.Math.Clamp((t - a) / (b - a), 0, 1);
+const mix = Phaser.Math.Linear;
+const ease = Phaser.Math.Easing.Cubic.Out;
+
+/** Barrida confirmada, llegada del tanque, disparo y explosión sobre un único reloj de combate. */
+export class PaiTankSequence implements SuperSequence {
+  readonly layer: Phaser.GameObjects.Container;
+  readonly duration = PAI_TANK_DURATION;
+  readonly beats = PAI_TANK_BEATS;
+  readonly soundKey = 'super-tank';
+  private world: Phaser.GameObjects.Container;
+  private caster: Phaser.GameObjects.Image;
+  private victim: Phaser.GameObjects.Image;
+  private tank: Phaser.GameObjects.Image;
+  private portrait: Phaser.GameObjects.Image;
+  private title: Phaser.GameObjects.Text;
+  private phase: Phaser.GameObjects.Text;
+  private counter: Phaser.GameObjects.Text;
+  private progress: Phaser.GameObjects.Rectangle;
+  private shadows: Phaser.GameObjects.Graphics;
+  private effects: Phaser.GameObjects.Graphics;
+  private readonly floor = 590;
+  private readonly direction: number;
+
+  constructor(private readonly ctx: SuperContext) {
+    const { scene, attacker, defender, stageTexture, fromRight } = ctx;
+    this.direction = fromRight ? -1 : 1;
+    this.layer = scene.add.container(0, 0).setDepth(45).setScrollFactor(0).setName('super-cinematic');
+    this.world = scene.add.container(0, 0).setName('pai-tank-world');
+    this.layer.add(this.world);
+    this.world.add(scene.add.image(640, 360, stageTexture).setDisplaySize(1500, 844).setTint(0xa6a9b5));
+    this.world.add(scene.add.rectangle(640, 360, 1500, 844, 0x07111b, 0.34));
+    this.world.add(scene.add.rectangle(640, 602, 1500, 120, 0x101c25, 0.48));
+    this.shadows = scene.add.graphics();
+    this.caster = scene.add.image(this.x(245), this.floor, attacker.sprite.texture.key)
+      .setOrigin(0.5, 0.975).setScale(0.9 * attacker.stats.size).setFlipX(fromRight)
+      .setTint(attacker.sprite.tintTopLeft).setName('pai-caster');
+    this.victim = scene.add.image(this.x(990), this.floor, defender.sprite.texture.key)
+      .setOrigin(0.5, 0.975).setScale(0.9 * defender.stats.size).setFlipX(!fromRight)
+      .setTint(defender.sprite.tintTopLeft).setName('pai-victim');
+    this.tank = scene.add.image(this.x(-360), this.floor, 'pai-tank')
+      .setOrigin(0.5, 0.91).setDisplaySize(650, 350).setFlipX(fromRight).setVisible(false).setName('pai-tank');
+    this.effects = scene.add.graphics().setName('pai-tank-effects');
+    this.world.add([this.shadows, this.victim, this.caster, this.tank, this.effects]);
+
+    this.portrait = scene.add.image(this.x(300), 372, superPortraitKey('pai'))
+      .setDisplaySize(500, 660).setFlipX(fromRight).setTint(attacker.sprite.tintTopLeft);
+    this.title = scene.add.text(this.x(865), 270, 'BARRIDA\nBLINDADA', {
+      fontFamily: FONT_IMPACT, fontSize: '58px', color: '#b9e5ff',
+      stroke: '#091522', strokeThickness: 7, align: 'center',
+    }).setOrigin(0.5);
+    this.layer.add([this.portrait, this.title]);
+    this.layer.add(scene.add.rectangle(640, 53, 1280, 106, 0x07111b, 0.96));
+    this.layer.add(scene.add.rectangle(640, 669, 1280, 102, 0x07111b, 0.96));
+    this.layer.add(scene.add.text(640, 169, 'PAI · BARRIDA BLINDADA', {
+      fontFamily: FONT_IMPACT, fontSize: '29px', color: '#c3eaff', stroke: '#091522', strokeThickness: 4,
+    }).setOrigin(0.5));
+    this.phase = scene.add.text(48, 646, '', {
+      fontFamily: FONT_IMPACT, fontSize: '27px', color: '#eff7ff', stroke: '#091522', strokeThickness: 4,
+    }).setOrigin(0, 0.5).setName('pai-phase');
+    this.counter = scene.add.text(1232, 646, '', {
+      fontFamily: FONT_UI, fontSize: '21px', color: '#d8edff', stroke: '#091522', strokeThickness: 4,
+    }).setOrigin(1, 0.5);
+    this.layer.add(scene.add.rectangle(280, 679, 720, 4, 0x304455).setOrigin(0, 0.5));
+    this.progress = scene.add.rectangle(280, 679, 1, 4, 0x6ec6ff).setOrigin(0, 0.5);
+    this.layer.add([this.phase, this.counter, this.progress]);
+    this.layer.add(scene.add.text(640, 699, 'Súper confirmado · Esc para pausar', {
+      fontFamily: FONT_UI, fontSize: '14px', color: '#c7d5df',
+    }).setOrigin(0.5));
+    this.render(0, 0, false);
+  }
+
+  private x(value: number): number { return this.ctx.fromRight ? 1280 - value : value; }
+
+  private pose(actor: Phaser.GameObjects.Image, id: string, name: string, p: number): void {
+    const frames = this.ctx.scene.anims.get(id + '_anim_' + name)?.frames ?? [];
+    const frame = frames[Phaser.Math.Clamp(Math.floor(p * frames.length), 0, Math.max(0, frames.length - 1))];
+    if (frame?.textureKey && this.ctx.scene.textures.exists(frame.textureKey)) actor.setTexture(frame.textureKey);
+  }
+
+  commitPosition({ attacker, defender, fromRight, casterOrigin }: SuperContext): void {
+    attacker.x = casterOrigin.x; attacker.y = casterOrigin.y;
+    attacker.velocityX = 0; attacker.velocityY = 0;
+    const separation = GAME_CONFIG.WIDTH - 220;
+    defender.x = fromRight ? Math.max(180, attacker.x - separation)
+      : Math.min(GAME_CONFIG.STAGE_WIDTH - 180, attacker.x + separation);
+    defender.y = GAME_CONFIG.FLOOR_Y; defender.isGrounded = true;
+    defender.velocityX = 0; defender.velocityY = 0;
+  }
+
+  render(t: number, damage: number, reduced: boolean): void {
+    const slide = span(t, 720, 1280), approach = span(t, 1650, 2630);
+    const exit = span(t, 4070, 5030), shell = span(t, 2850, 3230);
+    const blast = span(t, 3230, 4030), intro = 1 - span(t, 440, 720);
+    const startX = 245, targetX = 990, slideX = mix(startX, targetX - 98, ease(slide));
+    this.progress.setDisplaySize(720 * t / PAI_TANK_DURATION, 4);
+    this.counter.setText(PAI_TANK_BEATS.filter(b => b.at <= t).length + ' impactos · ' + damage + ' de daño');
+    this.phase.setText(t < 1180 ? '¡BARRIDA AL LÍMITE!' : t < 1650 ? 'RIVAL EN EL SUELO'
+      : t < 2630 ? '¡LLEGA EL TANQUE!' : t < 3230 ? 'OBJETIVO FIJADO'
+        : t < 4070 ? '¡EXPLOSIÓN!' : t < 5300 ? 'FIN DEL ATAQUE' : 'PAI · ¡VICTORIA!');
+    this.portrait.setVisible(intro > 0).setAlpha(intro);
+    this.title.setVisible(intro > 0).setAlpha(intro);
+
+    const casterVisible = t >= 700 && t < 1600 || t >= 5150;
+    this.caster.setVisible(casterVisible).setAlpha(t >= 5150 ? span(t, 5150, 5310) : 1);
+    if (t < 1280) {
+      this.pose(this.caster, 'pai', 'SUPER_SLIDE', slide);
+      this.caster.setPosition(this.x(slideX), this.floor - Math.sin(slide * Math.PI) * 10).setFlipX(this.ctx.fromRight);
+    } else if (t < 1600) {
+      this.pose(this.caster, 'pai', 'LANDING', span(t, 1280, 1580));
+      this.caster.setPosition(this.x(mix(slideX, startX, ease(span(t, 1280, 1580)))), this.floor);
+    } else if (t >= 5150) {
+      this.pose(this.caster, 'pai', 'CELEBRATE', span(t, 5150, 6199));
+      this.caster.setPosition(this.x(startX), this.floor).setFlipX(this.ctx.fromRight);
+    }
+
+    const tankX = mix(-360, 770, ease(approach));
+    const tankPosition = t < 4070 ? tankX : mix(770, 1500, ease(exit));
+    this.tank.setVisible(t >= 1550 && t < 5200).setAlpha(t >= 4070 ? 1 - span(t, 4800, 5190) : 1)
+      .setPosition(this.x(tankPosition), this.floor)
+      .setFlipX(this.ctx.fromRight);
+    if (t >= 2630 && t < 4080) this.tank.y = this.floor - (reduced ? 0 : Math.sin(t / 50) * 2);
+
+    let victimX = targetX, victimY = this.floor;
+    if (t < 720) victimY -= Math.sin(slide * Math.PI) * 38;
+    if (t >= 3230 && t < 3880) {
+      const flight = span(t, 3230, 3880);
+      victimX = mix(targetX, targetX + (this.ctx.fromRight ? -125 : 125), flight);
+      victimY = this.floor - Math.sin(flight * Math.PI) * 175;
+    }
+    this.victim.setPosition(this.x(victimX), victimY).setFlipX(!this.ctx.fromRight);
+    if (t < 1080) this.pose(this.victim, this.ctx.defenderId, 'HIT_REACTION', span(t, 0, 1080));
+    else if (t < 3230) this.pose(this.victim, this.ctx.defenderId, 'KNOCKDOWN', 0.85);
+    else if (t < 3880) this.pose(this.victim, this.ctx.defenderId, 'HIT_REACTION', span(t, 3230, 3880));
+    else if (t < 5350) this.pose(this.victim, this.ctx.defenderId, 'KNOCKDOWN', 1);
+    else this.pose(this.victim, this.ctx.defenderId,
+      this.ctx.defender.currentHealth <= 0 ? 'DEFEAT' : 'GET_UP', span(t, 5350, 6199));
+
+    this.world.setPosition(0, reduced ? 0 : blast > 0 && blast < 1 ? Math.sin(t / 13) * (1 - blast) * 9 : 0);
+    const casterShadowX = t < 1280 ? slideX : t < 1600
+      ? mix(slideX, startX, ease(span(t, 1280, 1580))) : startX;
+    this.shadows.clear().fillStyle(0x050b10, 0.32).fillEllipse(this.x(victimX), this.floor, 165, 21);
+    if (casterVisible) this.shadows.fillEllipse(this.x(casterShadowX), this.floor, 150, 22);
+    if (t >= 1550 && t < 5200) this.shadows.fillStyle(0x050b10, 0.32)
+      .fillEllipse(this.x(tankPosition), this.floor + 3, 560, 26);
+
+    const g = this.effects.clear();
+    if (t > 800 && t < 1360) {
+      const impact = Math.max(0, 1 - Math.abs(t - 1080) / 280);
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4, r = 45 + (1 - impact) * 70;
+        g.lineStyle(3, i % 2 ? 0xbfe9ff : 0xffffff, impact)
+          .lineBetween(this.x(targetX) + Math.cos(a) * 18, this.floor - 65 + Math.sin(a) * 12,
+            this.x(targetX) + Math.cos(a) * r, this.floor - 65 + Math.sin(a) * 30);
+      }
+      for (let i = 0; i < 7; i++) {
+        const p = reduced ? i / 7 : (t / 500 + i / 7) % 1;
+        g.fillStyle(0xc2cad0, (1 - p) * impact * 0.42)
+          .fillCircle(this.x(slideX) - this.direction * p * 115, this.floor - p * 35, 4 + p * 12);
+      }
+    }
+
+    if (t >= 2630 && t < 3350) {
+      const muzzleX = this.x(tankX + this.direction * 268), muzzleY = this.floor - 217;
+      g.lineStyle(3, 0xe7f6ff, 0.48).lineBetween(muzzleX, muzzleY, this.x(targetX), this.floor - 115);
+      const sx = mix(tankX + this.direction * 275, targetX, ease(shell));
+      const sy = mix(this.floor - 215, this.floor - 115, shell) - Math.sin(shell * Math.PI) * 50;
+      if (t < 3230) {
+        g.fillStyle(0xbde8ff).fillCircle(this.x(sx), sy, 12);
+        g.fillStyle(0xffffff).fillCircle(this.x(sx - this.direction * 8), sy, 6);
+        g.fillStyle(0x97c9e7, 0.45).fillCircle(this.x(sx - this.direction * 26), sy, 18);
+      }
+    }
+
+    if (blast > 0 && blast < 1) {
+      const x = this.x(targetX), y = this.floor - 122, fade = 1 - blast;
+      const r = (34 + blast * 250) * (reduced ? 0.72 : 1);
+      g.fillStyle(0xffd37c, fade * 0.75).fillCircle(x, y, Math.max(3, (110 - blast * 78) * fade));
+      g.fillStyle(0xff794b, fade * 0.62).fillCircle(x - this.direction * 15, y + 12, Math.max(3, (62 - blast * 34) * fade));
+      g.lineStyle(reduced ? 4 : 7, 0xfff0c7, fade).strokeCircle(x, y, r);
+      g.lineStyle(4, 0xffb35b, fade * 0.85).strokeCircle(x, y, r * 0.73);
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6 + (reduced ? 0 : t * 0.0006);
+        g.lineStyle(3, i % 2 ? 0xffd991 : 0xfff7d9, fade)
+          .lineBetween(x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.45,
+            x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7);
+      }
+    }
+    // Green victory can appears in Pai's hand at the end of the sequence.
+    if (t >= 5480) {
+      const x = this.x(startX + this.direction * 50), y = this.floor - 180;
+      g.fillStyle(0x78d844).fillRoundedRect(x - 9, y - 19, 19, 35, 4);
+      g.fillStyle(0x192c20).fillRect(x - 9, y - 12, 19, 6);
+      g.lineStyle(2, 0xc5ff9d, 0.9).strokeRoundedRect(x - 9, y - 19, 19, 35, 4);
+      g.fillStyle(0xd9ffc4).fillCircle(x, y + 4, 3);
+    }
+  }
+}

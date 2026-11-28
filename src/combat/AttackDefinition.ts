@@ -2,6 +2,8 @@
 // AttackDefinition — Data for each attack move
 // ============================================================
 
+import type { FighterStats } from '../config/roster';
+
 /** Which guard posture blocks the attack: mid (any), low (crouching), overhead (standing). */
 export type GuardHeight = 'mid' | 'low' | 'overhead';
 
@@ -51,7 +53,7 @@ export interface AttackDefinition {
 
 /** César's telegraphed grounded grab. Damage is owned by the confirmed cinematic. */
 export const DRIVE_GRAB_ATTACK: AttackDefinition = {
-  name: 'SPECIAL_ATTACK', startup: 18, active: 7, recovery: 40,
+  name: 'SPECIAL_ATTACK', animation: 'HEAVY_PUNCH', startup: 18, active: 7, recovery: 40,
   damage: 0, hitstun: 0, knockback: 0, causesKnockdown: false, blockstun: 0, blockPushback: 0,
   hitbox: { x: 28, y: -230, width: 95, height: 170 },
 };
@@ -68,6 +70,34 @@ export const TATA_SHOVE_ATTACK: AttackDefinition = {
   name: 'SPECIAL_ATTACK', startup: 22, active: 6, recovery: 36,
   damage: 0, hitstun: 0, knockback: 0, causesKnockdown: false, blockstun: 12, blockPushback: 100,
   hitbox: { x: 25, y: -235, width: 95, height: 105 },
+};
+
+/** Pai's low slide must connect against a grounded opponent before the tank cinematic starts. */
+export const PAI_SLIDE_ATTACK: AttackDefinition = {
+  name: 'SPECIAL_ATTACK', label: 'Barrida blindada', animation: 'SUPER_SLIDE',
+  startup: 12, active: 9, recovery: 38, damage: 0, hitstun: 0, knockback: 0,
+  causesKnockdown: false, blockstun: 15, blockPushback: 130, guard: 'low', forwardSpeed: 500,
+  hitbox: { x: 58, y: -74, width: 165, height: 72 },
+};
+
+/** A grounded opener starts its sequence only after unguarded contact. */
+export const CONTACT_SUPERS: Partial<Record<FighterStats['special'], AttackDefinition>> = {
+  drive: DRIVE_GRAB_ATTACK,
+  kame: JORELL_STOMACH_ATTACK,
+  bike: TATA_SHOVE_ATTACK,
+  tank: PAI_SLIDE_ATTACK,
+  broom: {
+    name: 'SPECIAL_ATTACK', label: 'Barrida impecable', startup: 18, active: 6, recovery: 32,
+    damage: 0, hitstun: 0, knockback: 0, causesKnockdown: false, blockstun: 12, blockPushback: 95,
+    hitbox: { x: 30, y: -66, width: 130, height: 60 },
+  },
+};
+
+export const STAGE_THROW: AttackDefinition = {
+  name: 'STAGE_THROW', label: 'Lanzar objeto', animation: 'HEAVY_PUNCH',
+  startup: 11, active: 1, recovery: 18, damage: 8, hitstun: 15, knockback: 145,
+  causesKnockdown: false, blockstun: 10, blockPushback: 125,
+  hitbox: { x: 0, y: 0, width: 0, height: 0 },
 };
 
 /** Command specials (↓ ↘ → + punch). Each fighter names one in `FighterStats.commandMove`. */

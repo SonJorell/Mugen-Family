@@ -32,7 +32,7 @@ try {
     panel.add(s.add.rectangle(640,360,1280,720,0x101a2b));
     panel.add(s.add.text(640,65,'ARICA FIGHTERS · ESTILO UNIFICADO',{fontFamily:'Impact',fontSize:'35px',color:'#fff2ce'}).setOrigin(.5));
     panel.add(s.add.text(640,111,'Estatura real · proporciones propias · mismo suelo',{fontFamily:'Arial',fontSize:'20px',color:'#b2c5db'}).setOrigin(.5));
-    const ids=['tata','tilin','joako','jorell','cesar'], rows=[];
+    const ids=['tata','tilin','joako','jorell','cesar','pai'], rows=[];
     window.qaActors=[];
     for (const [i,id] of ids.entries()) {
       const r=FIGHTER_ROSTER.find(r=>r.id===id),m=getManifest(s,id);

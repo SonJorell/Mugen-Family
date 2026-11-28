@@ -1,0 +1,441 @@
+{
+  "characterId": "pai",
+  "name": "Pai",
+  "assetPath": "/assets/characters/pai-unified/",
+  "spriteSheet": {
+    "columns": 6,
+    "rows": 1,
+    "frameCount": 6,
+    "sourceBodyHeight": 238,
+    "groundY": 248,
+    "animations": {
+      "IDLE": {
+        "frameRate": 8,
+        "repeat": -1,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 255,
+        "sourceAnchorX": 75,
+        "alignFeet": true
+      },
+      "WALK_FORWARD": {
+        "frameRate": 12,
+        "repeat": -1,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 253,
+        "sourceAnchorX": 92,
+        "alignFeet": true
+      },
+      "WALK_BACKWARD": {
+        "frameRate": 11,
+        "repeat": -1,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 252,
+        "sourceAnchorX": 77,
+        "alignFeet": true
+      },
+      "DASH": {
+        "frameRate": 20,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 238,
+        "sourceAnchorX": 146,
+        "alignFeet": true
+      },
+      "CROUCH": {
+        "frameRate": 30,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 254,
+        "sourceAnchorX": 83,
+        "holdFrame": 3,
+        "alignFeet": true
+      },
+      "JUMP": {
+        "frameRate": 10,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 262,
+        "sourceAnchorX": 76,
+        "alignFeet": false
+      },
+      "AIR_PUNCH": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 260,
+        "sourceAnchorX": 109,
+        "alignFeet": false
+      },
+      "AIR_KICK": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 260,
+        "sourceAnchorX": 119,
+        "alignFeet": false
+      },
+      "LIGHT_PUNCH": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 247,
+        "sourceAnchorX": 112,
+        "alignFeet": true
+      },
+      "HEAVY_PUNCH": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 250,
+        "sourceAnchorX": 112,
+        "alignFeet": true
+      },
+      "LIGHT_KICK": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 250,
+        "sourceAnchorX": 103,
+        "alignFeet": true
+      },
+      "HEAVY_KICK": {
+        "frameRate": 22,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 251,
+        "sourceAnchorX": 121,
+        "alignFeet": true
+      },
+      "BLOCK": {
+        "frameRate": 30,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 257,
+        "sourceAnchorX": 91,
+        "alignFeet": true
+      },
+      "HIT_REACTION": {
+        "frameRate": 22,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 245,
+        "sourceAnchorX": 109,
+        "alignFeet": true
+      },
+      "STUN": {
+        "frameRate": 10,
+        "repeat": -1,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 260,
+        "sourceAnchorX": 105,
+        "alignFeet": true
+      },
+      "GET_UP": {
+        "frameRate": 12,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 241,
+        "sourceAnchorX": 129,
+        "alignFeet": true
+      },
+      "KNOCKDOWN": {
+        "frameRate": 14,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 248,
+        "sourceAnchorX": 118,
+        "alignFeet": true
+      },
+      "DEFEAT": {
+        "frameRate": 12,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 137,
+        "sourceAnchorX": 122,
+        "alignFeet": true
+      },
+      "VICTORY": {
+        "frameRate": 10,
+        "repeat": -1,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 254,
+        "sourceAnchorX": 115,
+        "alignFeet": false
+      },
+      "TAUNT": {
+        "frameRate": 10,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 251,
+        "sourceAnchorX": 88,
+        "alignFeet": false
+      },
+      "SPECIAL_ATTACK": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 260,
+        "sourceAnchorX": 141,
+        "alignFeet": false
+      },
+      "SUPER_SLIDE": {
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 228,
+        "sourceAnchorX": 164,
+        "alignFeet": false
+      },
+      "CELEBRATE": {
+        "frameRate": 10,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 259,
+        "sourceAnchorX": 141,
+        "alignFeet": true
+      },
+      "LANDING": {
+        "frameRate": 24,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 244.99999999999997,
+        "groundY": 248,
+        "sourceAnchorX": 88,
+        "alignFeet": true
+      },
+      "DOUBLE_JUMP": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 4,
+        "rows": 3,
+        "frameCount": 12,
+        "sourceBodyHeight": 327.35294117647055,
+        "groundY": 345,
+        "sourceAnchorX": 138,
+        "alignFeet": false
+      },
+      "BACK_DASH": {
+        "frameRate": 16,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 264,
+        "groundY": 270,
+        "sourceAnchorX": 113,
+        "alignFeet": false
+      },
+      "CROUCH_BLOCK": {
+        "frameRate": 18,
+        "repeat": 0,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 264,
+        "groundY": 211,
+        "sourceAnchorX": 95,
+        "alignFeet": true
+      },
+      "CROUCH_LIGHT": {
+        "frameRate": 18,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 264,
+        "groundY": 221,
+        "sourceAnchorX": 156,
+        "alignFeet": true
+      },
+      "SWEEP": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 3,
+        "impactEnd": 4,
+        "columns": 6,
+        "rows": 1,
+        "frameCount": 6,
+        "sourceBodyHeight": 264,
+        "groundY": 212,
+        "sourceAnchorX": 146,
+        "alignFeet": true
+      }
+    }
+  },
+  "animations": {
+    "IDLE": [
+      "/assets/characters/pai-unified/IDLE.webp"
+    ],
+    "WALK_FORWARD": [
+      "/assets/characters/pai-unified/WALK_FORWARD.webp"
+    ],
+    "WALK_BACKWARD": [
+      "/assets/characters/pai-unified/WALK_BACKWARD.webp"
+    ],
+    "DASH": [
+      "/assets/characters/pai-unified/DASH.webp"
+    ],
+    "CROUCH": [
+      "/assets/characters/pai-unified/CROUCH.webp"
+    ],
+    "JUMP": [
+      "/assets/characters/pai-unified/JUMP.webp"
+    ],
+    "AIR_PUNCH": [
+      "/assets/characters/pai-unified/AIR_PUNCH.webp"
+    ],
+    "AIR_KICK": [
+      "/assets/characters/pai-unified/AIR_KICK.webp"
+    ],
+    "LIGHT_PUNCH": [
+      "/assets/characters/pai-unified/LIGHT_PUNCH.webp"
+    ],
+    "HEAVY_PUNCH": [
+      "/assets/characters/pai-unified/HEAVY_PUNCH.webp"
+    ],
+    "LIGHT_KICK": [
+      "/assets/characters/pai-unified/LIGHT_KICK.webp"
+    ],
+    "HEAVY_KICK": [
+      "/assets/characters/pai-unified/HEAVY_KICK.webp"
+    ],
+    "BLOCK": [
+      "/assets/characters/pai-unified/BLOCK.webp"
+    ],
+    "HIT_REACTION": [
+      "/assets/characters/pai-unified/HIT_REACTION.webp"
+    ],
+    "STUN": [
+      "/assets/characters/pai-unified/STUN.webp"
+    ],
+    "GET_UP": [
+      "/assets/characters/pai-unified/GET_UP.webp"
+    ],
+    "KNOCKDOWN": [
+      "/assets/characters/pai-unified/KNOCKDOWN.webp"
+    ],
+    "DEFEAT": [
+      "/assets/characters/pai-unified/DEFEAT.webp"
+    ],
+    "VICTORY": [
+      "/assets/characters/pai-unified/VICTORY.webp"
+    ],
+    "TAUNT": [
+      "/assets/characters/pai-unified/TAUNT.webp"
+    ],
+    "SPECIAL_ATTACK": [
+      "/assets/characters/pai-unified/SPECIAL_ATTACK.webp"
+    ],
+    "SUPER_SLIDE": [
+      "/assets/characters/pai-unified/SUPER_SLIDE.webp"
+    ],
+    "CELEBRATE": [
+      "/assets/characters/pai-unified/CELEBRATE.webp"
+    ],
+    "LANDING": [
+      "/assets/characters/pai-unified/LANDING.webp"
+    ],
+    "DOUBLE_JUMP": [
+      "/assets/characters/pai-unified/DOUBLE_JUMP.webp"
+    ],
+    "BACK_DASH": [
+      "/assets/characters/pai-unified/BACK_DASH.webp"
+    ],
+    "CROUCH_BLOCK": [
+      "/assets/characters/pai-unified/CROUCH_BLOCK.webp"
+    ],
+    "CROUCH_LIGHT": [
+      "/assets/characters/pai-unified/CROUCH_LIGHT.webp"
+    ],
+    "SWEEP": [
+      "/assets/characters/pai-unified/SWEEP.webp"
+    ]
+  },
+  "visualStyle": "painted-arcade-2026",
+  "version": 5
+}

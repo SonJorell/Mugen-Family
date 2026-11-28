@@ -4,7 +4,7 @@
 
 import { Fighter } from '../characters/Fighter';
 import { rectsOverlap } from '../combat/CollisionSystem';
-import { AttackDefinition } from '../combat/AttackDefinition';
+import { AttackDefinition, CONTACT_SUPERS } from '../combat/AttackDefinition';
 
 /** A normal attack that touched the defender, with the centre of the overlap. */
 export interface ImpactEvent {
@@ -65,7 +65,7 @@ export class FighterController {
         if (defender.throwable) defender.grabbedFrom(attacker);
         return;
       }
-      if (attackDef.name === 'SPECIAL_ATTACK' && ['drive', 'kame', 'bike'].includes(attacker.stats.special)) {
+      if (attackDef.name === 'SPECIAL_ATTACK' && CONTACT_SUPERS[attacker.stats.special]) {
         // These close grounded openers must connect before starting their cinematic.
         if (!defender.isGrounded || !defender.canReceiveHit) return;
         attacker.hasHitThisSwing = true;

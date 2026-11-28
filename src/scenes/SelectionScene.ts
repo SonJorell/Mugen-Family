@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CLASSIC_STAGES, REGIONAL_STAGES, neighbouringStage } from '../config/stageRoute';
 import { ASSET_BASE } from '../config/assetBase';
 import { CPU_DIFFICULTIES, CpuDifficulty, GAME_CONFIG, GAME_MODES, GameMode, normalizeDifficulty, normalizeMode } from '../config/gameConfig';
 import { FighterChoice, FIGHTER_PALETTES, FIGHTER_ROSTER, fighterPalette, normalizeChoice, rosterEntry } from '../config/roster';
@@ -109,7 +110,7 @@ export class SelectionScene extends Phaser.Scene {
     });
     for (const k of ['LEFT', 'A']) key(k, () => this.navigate(-1));
     for (const k of ['RIGHT', 'D']) key(k, () => this.navigate(1));
-    key('TAB', () => this.changeSide());
+    key('TAB', () => this.phase === 'stage' ? this.switchStagePage() : this.changeSide());
     key('Q', () => this.cycleFighter(-1));
     key('E', () => this.cycleFighter(1));
     key('X', () => this.cycleDifficulty());
@@ -321,7 +322,8 @@ export class SelectionScene extends Phaser.Scene {
     }
     const activeChoice = this.activeSide === 'player' ? this.playerChoice : this.opponentChoice;
     // Small faces of the whole roster in one row at the top centre, with each side's cursor.
-    const TILE = 70, STEP = 80, TOP = 132;
+    const STEP = Math.min(80, 384 / Math.max(1, FIGHTER_ROSTER.length - 1));
+    const TILE = Math.min(70, STEP - 6), TOP = 132;
     FIGHTER_ROSTER.forEach((fighter, index) => {
       const x = 640 + (index - (FIGHTER_ROSTER.length - 1) / 2) * STEP, y = TOP;
       const p1 = this.playerChoice.characterId === fighter.id, p2 = this.opponentChoice.characterId === fighter.id;
@@ -373,8 +375,10 @@ export class SelectionScene extends Phaser.Scene {
   }
   private renderStages(fresh: boolean, changed: boolean): void {
     this.title.setText('ELIGE EL ESCENARIO');
-    this.steps.setText('Luchadores ✓   /   Escenario');
-    this.help.setText('Flechas / W A S D  Escenario     Enter  Confirmar combate     Esc  Volver a luchadores');
+    const regional = REGIONAL_STAGES.includes(this.stageIndex);
+    this.steps.setText(regional ? 'Arica y Parinacota  /  Circuito costero' : 'Arenas clásicas');
+    const controls = 'Flechas  Escenario     Tab  Cambiar circuito     Enter  Pelear     Esc  Volver';
+    this.help.setText(regional ? controls + '       Un golpe fuerte en el borde lleva al sector vecino' : controls);
     const stage = GAME_CONFIG.STAGES[this.stageIndex];
     // Wide window onto the arena: the camera pans slowly inside it instead of squashing the image.
     const source = this.textures.get(stage.textureKey).getSourceImage(), fit = 650 / source.width, band = 174 / fit;
@@ -389,7 +393,9 @@ export class SelectionScene extends Phaser.Scene {
       image.setScale(fit); pan(0.5);
       this.live.push(t => pan(0.5 + Math.sin(t * 0.35) * 0.3));
     } else image.setDisplaySize(650, 174);
-    const name = this.text(58, 137, stage.name, 35, CSS.ivory, false, true).setStroke(CSS.ink, 5).setWordWrapWidth(450);
+    const name = this.text(58, 137, stage.name, 35, CSS.ivory, false, true).setStroke(CSS.ink, 5);
+    const titleWidth = 470;
+    if (name.width > titleWidth) name.setFontSize(Math.floor(35 * titleWidth / name.width));
     // A new arena swings open like a door, around its vertical axis.
     if (fresh || changed) {
       this.enter([image, window], { scaleX: 0.04 }, { duration: 340, ease: 'Back.easeOut', delay: fresh ? 120 : 0 });
@@ -398,15 +404,20 @@ export class SelectionScene extends Phaser.Scene {
     this.text(60, 210, rosterEntry(this.playerChoice.characterId).name, 26, CSS.primary).setFontFamily(FONT_NAME).setStroke(CSS.ivory, 4);
     this.text(60, 245, 'vs. ' + rosterEntry(this.opponentChoice.characterId).name, 26, CSS.ivory).setFontFamily(FONT_NAME).setStroke(CSS.ink, 4);
     this.text(60, 280, this.mode === 'cpu' ? 'Combate contra CPU · ' + GAME_CONFIG.CPU_DIFFICULTY[this.difficulty].label : this.mode === 'versus' ? 'Dos jugadores' : 'Muñeco de práctica', 17, CSS.ivory).setFontStyle('bold').setStroke(CSS.ink, 3);
-    GAME_CONFIG.STAGES.forEach((entry, i) => {
-      const x = 230 + (i % 3) * 410, y = 386 + Math.floor(i / 3) * 142, selected = this.stageIndex === i;
+    if (regional) {
+      const left = neighbouringStage(this.stageIndex, -1)!, right = neighbouringStage(this.stageIndex, 1)!;
+      this.text(890, 298, '← ' + GAME_CONFIG.STAGES[left].name + '    ·    ' + GAME_CONFIG.STAGES[right].name + ' →', 14, CSS.ivory, true).setStroke(CSS.ink, 3);
+    }
+    (regional ? REGIONAL_STAGES : CLASSIC_STAGES).forEach((index, i) => {
+      const entry = GAME_CONFIG.STAGES[index];
+      const x = 230 + (i % 3) * 410, y = 386 + Math.floor(i / 3) * 142, selected = this.stageIndex === index;
       let thumb!: Phaser.GameObjects.Image, border!: Phaser.GameObjects.Rectangle;
       const tile = this.collect(() => {
         thumb = this.place(this.add.image(x, y - 13, entry.textureKey).setDisplaySize(360, 102));
         this.rectangle(x, y + 45, 360, 32, C.ink, 0.86);
         this.text(x, y + 33, entry.name, 18, selected ? CSS.gold : CSS.ivory, true);
         border = this.rectangle(x, y, 360, 124, 0x000000, 0).setStrokeStyle(selected ? 4 : 2, selected ? C.tertiary : C.ink);
-        this.clickable(border, () => { this.stageIndex = i; this.render(); });
+        this.clickable(border, () => { this.stageIndex = index; this.render(); });
         if (selected) {
           this.pulseBorder(border, 4, C.tertiary);
           this.text(x - 172, y - 54, 'Elegido', 14, CSS.ink).setFontStyle('bold').setBackgroundColor(CSS.gold).setPadding(7, 3);
@@ -417,6 +428,7 @@ export class SelectionScene extends Phaser.Scene {
       else if (selected && changed) this.enter([thumb, border], { scaleX: 0.9, scaleY: 0.9 }, { duration: 260, ease: 'Back.easeOut' });
     });
     this.button(164, 630, 216, 'Luchadores', () => this.back());
+    this.button(640, 630, 300, regional ? 'Ver arenas clásicas' : 'Ver circuito de Arica', () => this.switchStagePage());
     this.button(1072, 630, 288, '¡A pelear!', () => this.confirm(), true);
   }
   private renderVersus(): void {
@@ -457,8 +469,16 @@ export class SelectionScene extends Phaser.Scene {
   private navigate(delta: number): void {
     if (this.phase === 'versus') return;
     playUiSound(this, 'menu-move', 0.4);
-    if (this.phase === 'stage') this.stageIndex = (this.stageIndex + delta + GAME_CONFIG.STAGES.length) % GAME_CONFIG.STAGES.length;
+    if (this.phase === 'stage') {
+      const page = REGIONAL_STAGES.includes(this.stageIndex) ? REGIONAL_STAGES : CLASSIC_STAGES;
+      this.stageIndex = page[(page.indexOf(this.stageIndex) + delta + page.length) % page.length];
+    }
     else { this.cycleFighter(delta, false); return; }
+    this.render();
+  }
+  private switchStagePage(): void {
+    this.stageIndex = REGIONAL_STAGES.includes(this.stageIndex) ? CLASSIC_STAGES[0] : REGIONAL_STAGES[0];
+    playUiSound(this, 'menu-move', 0.4);
     this.render();
   }
   private cycleFighter(delta: number, sound = true): void {

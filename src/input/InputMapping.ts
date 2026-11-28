@@ -63,7 +63,7 @@ export const MOVE_LIST: readonly { binding: keyof KeyBindings; with?: keyof KeyB
   { binding: 'HEAVY_KICK', label: 'Patada fuerte', note: 'derriba' },
   { binding: 'BLOCK', label: 'Bloquear', note: 'solo de frente' },
   { binding: 'DASH', label: 'Dash', note: 'o doble toque → / ←' },
-  { binding: 'LIGHT_PUNCH', with: 'LIGHT_KICK', label: 'Agarre', note: 'de cerca; rompe la guardia' },
+  { binding: 'LIGHT_PUNCH', with: 'LIGHT_KICK', label: 'Agarre / lanzar', note: 'agarra al rival cercano o lanza un objeto de Arica' },
   { binding: 'CROUCH', label: 'Ataques bajos', note: '+ suave, + puño fuerte lanza, + patada fuerte barre' },
   { binding: 'TAUNT', label: 'Provocar' },
 ];

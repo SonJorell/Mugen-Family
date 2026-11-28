@@ -7,6 +7,8 @@ import { JoakoBuildSequence } from './JoakoBuildSequence';
 import { JorellKameSequence } from './JorellKameSequence';
 import { TataBikeSequence } from './TataBikeSequence';
 import { TilinCantoSequence } from './TilinCantoSequence';
+import { PaiTankSequence } from './PaiTankSequence';
+import { MaiBroomSequence } from './MaiBroomSequence';
 import type { SuperContext, SuperSequence } from './SuperSequence';
 
 type SuperSound = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound;
@@ -18,6 +20,8 @@ const SUPER_SEQUENCES: Record<FighterStats['special'], SequenceFactory> = {
   build: ctx => new JoakoBuildSequence(ctx.scene, ctx.attacker, ctx.defender, ctx.stageTexture, ctx.fromRight),
   kame: ctx => new JorellKameSequence(ctx.scene, ctx.attacker, ctx.defender, ctx.defenderId, ctx.stageTexture, ctx.fromRight),
   bike: ctx => new TataBikeSequence(ctx.scene, ctx.attacker, ctx.defender, ctx.defenderId, ctx.stageTexture, ctx.fromRight),
+  tank: ctx => new PaiTankSequence(ctx),
+  broom: ctx => new MaiBroomSequence(ctx),
 };
 
 /** One simulation-clock timeline owns visuals, damage and cleanup. No delayed damage callbacks. */

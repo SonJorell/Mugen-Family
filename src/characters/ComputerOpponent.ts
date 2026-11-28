@@ -26,6 +26,7 @@ export class ComputerOpponent extends Fighter {
   private judgedCombo = -1;
   /** A throw on this CPU was already judged (break it or not). */
   private judgedGrab = false;
+  nearStageProp?: () => boolean;
 
   constructor(opts: FighterOptions, cpu: CpuOptions = {}) {
     super(opts);
@@ -104,7 +105,7 @@ export class ComputerOpponent extends Fighter {
           this.crouchGuarding = targetAttack.guard === 'low';
           this.hurtbox.rect = this.crouchGuarding ? this.crouchHurtbox : this.standingHurtbox;
           this.combatState.setState('BLOCKING');
-          this.playAnimation(this.crouchGuarding && this.registry.has('CROUCH') ? 'CROUCH' : 'BLOCK');
+          this.playGuardPose();
           return;
         }
         // Otherwise it may slip out with a back dash (invulnerable at the start).
@@ -112,6 +113,10 @@ export class ComputerOpponent extends Fighter {
       } else if (this.combatState.state === 'BLOCKING') return;
     }
     // Command special when the rival stands in its range.
+    if (this.attackCooldown <= 0 && !busy && distance < 620 && this.nearStageProp?.()) {
+      this.strike('THROW');
+      return;
+    }
     const [near, far] = COMMAND_MOVES[this.stats.commandMove].cpuRange ?? [0, 0];
     if (this.attackCooldown <= 0 && !busy && distance >= near && distance <= far && this.chance(this.profile.commandChance)) {
       this.strike('COMMAND_SPECIAL');

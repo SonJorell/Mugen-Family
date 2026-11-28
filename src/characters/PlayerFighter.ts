@@ -54,7 +54,7 @@ export class PlayerFighter extends Fighter {
       this.crouchGuarding = !!state.crouch;
       this.hurtbox.rect = this.crouchGuarding ? this.crouchHurtbox : this.standingHurtbox;
       if (this.combatState.state !== 'BLOCKING') this.combatState.setState('BLOCKING');
-      this.playAnimation(this.crouchGuarding && this.registry.has('CROUCH') ? 'CROUCH' : 'BLOCK');
+      this.playGuardPose();
       return;
     }
     if (this.combatState.state === 'BLOCKING') {
@@ -81,9 +81,7 @@ export class PlayerFighter extends Fighter {
     }
 
     if (this.combatState.state === 'CROUCHING') {
-      this.combatState.setState('IDLE');
-      this.hurtbox.rect = this.standingHurtbox;
-      this.playAnimation('IDLE');
+      this.standFromCrouch();
     }
 
     this.hurtbox.rect = this.standingHurtbox;

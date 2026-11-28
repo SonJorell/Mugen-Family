@@ -53,7 +53,7 @@ try {
   assert.deepEqual(errors, []);
   for (const state of reports.filter(s => s.name === 'returned')) {
     assert.equal(state.active, false); assert.equal(state.health, 40); assert.equal(state.energy, 0);
-    assert.equal(state.opponentX, state.side === 'left' ? 1740 : 180);
+    assert.equal(state.opponentX, state.side === 'left' ? 1680 : 240);
   }
   await writeFile(`${output}/validation.json`, JSON.stringify({ errors, reports }, null, 2));
   console.log('i30 cinematic: both directions, grab, throw, entry, acceleration, impact, Monster and final positions verified.');

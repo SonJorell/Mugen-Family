@@ -9,26 +9,42 @@ async function menu(page: Page) {
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
 }
 
-test('six arenas are reachable by grid navigation and the selected Arica image is used in combat', async ({ page }) => {
+test('both arena pages are reachable and all nine backdrops can be used in combat', async ({ page }) => {
   await menu(page);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');
   const index = () => page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').stageIndex);
-  await page.keyboard.press('ArrowDown');
-  await expect.poll(index).toBe(3);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(index).toBe(8);
+  expect(await page.evaluate(() => {
+    const scene = (window as any).__game.scene.getScene('SelectionScene');
+    const objects = scene.content.list.filter((o: any) => o.type === 'Text');
+    const name = objects.find((o: any) => o.text === 'Desembocadura del San José' && o.y < 200).getBounds();
+    const fighter = objects.find((o: any) => o.y === 210).getBounds();
+    return name.bottom < fighter.top && name.right < 550 && scene.help.getBounds().right <= 1280;
+  })).toBe(true);
   await page.keyboard.press('ArrowRight');
-  await expect.poll(index).toBe(4);
+  await expect.poll(index).toBe(0);
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(index).toBe(6);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(index).toBe(7);
   await page.keyboard.press('ArrowUp');
   await expect.poll(index).toBe(1);
+  await page.keyboard.press('Tab');
+  await expect.poll(index).toBe(3);
+  await page.mouse.click(640, 630);
+  await expect.poll(index).toBe(0);
   await page.mouse.click(1050, 370);
   await expect.poll(index).toBe(2);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('FightScene'));
   const background = () => page.evaluate(() => (window as any).__game.scene.getScene('FightScene').stageBgImage.texture.key);
   await expect.poll(background).toBe('stage_arica_catedral');
-  for (const key of ['stage_arena_urbana', 'stage_templo_antiguo', 'stage_azotea', 'stage_arica_morro', 'stage_arica_chinchorro']) {
+  for (const key of ['stage_arena_urbana', 'stage_templo_antiguo', 'stage_azotea', 'stage_arica_muelle',
+    'stage_arica_estacion', 'stage_arica_sanjose', 'stage_arica_morro', 'stage_arica_chinchorro']) {
     await page.keyboard.press('F2');
     await expect.poll(background).toBe(key);
   }
