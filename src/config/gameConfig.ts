@@ -197,7 +197,19 @@ export const GAME_CONFIG = {
   QUALITY: { MENU_EMBERS_BACK: 0, MENU_EMBERS_FRONT: 8 },
 
   /**
-   * Fight music: «Hardline Beatdown» (supplied by Jorell, MP3). It downloads in the background
+   * Menu music. «Cinturão de Elite» (made by Jorell with AI, MP3) loads in the background after the
+   * first menu screen; until it arrives the menu stays quiet, and if it fails the original
+   * synthesized track plays. The loop skips the silence at both ends (seconds).
+   */
+  MENU_MUSIC: {
+    KEY: 'music-cinturao',
+    URL: '/assets/audio/cinturao-de-elite.mp3',
+    LOOP_START: 0.09,
+    LOOP_END: 174.9,
+  },
+
+  /**
+   * Fight music: «Hardline Beatdown» (made by Jorell with AI, MP3). It downloads in the background
    * once the menu song is in; if it fails, the original synthesized fight track plays.
    */
   FIGHT_MUSIC: {

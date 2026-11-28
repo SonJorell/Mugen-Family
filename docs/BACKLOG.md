@@ -240,11 +240,10 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   `sw.js`, `manifest.webmanifest` e íconos, y `precache.json` lista 79 archivos. `tests/pwa.spec.ts`
   sirve ese mismo build bajo `/Mugen-Family/`, instala el service worker y juega sin conexión.
 - **Falta antes de publicar (no se activó Pages ni se ejecutó el flujo):**
-  1. ~~Licencia de «Cinturão de Elite» y de Edo SZ~~: resuelto con reemplazos libres (CAL-07).
-  2. «Hardline Beatdown» (música de combate, MP3 aportado por Jorell) sigue con la licencia por
-     confirmar en los créditos: confirmarla o reemplazarla por la pista original igual que el menú.
-  3. Subir la rama (push) e integrarla, o publicar desde la rama.
-  4. Settings → Pages → Source: GitHub Actions y ejecutar «Publicar en GitHub Pages».
+  1. ~~Licencias~~: Edo SZ se reemplazó por Black Ops One (CAL-07); la música del menú y del combate
+     la creó Jorell con IA y se queda (decisión del 2026-11-28).
+  2. ~~Integrar la rama~~: `feature/movil` se integró en `main`.
+  3. Settings → Pages → Source: GitHub Actions y ejecutar «Publicar en GitHub Pages».
 
 ## Celular (MOB)
 
@@ -389,17 +388,15 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   `CHANGELOG.md`; versión 0.2.0.
 
 ### [x] CAL-07 · Recursos con licencia libre para publicar
-- **Hacer:** reemplazar la música del menú «Cinturão de Elite» y la fuente Edo SZ, cuyas licencias
-  de redistribución no están confirmadas, por recursos libres; sacarlas del build sin borrarlas.
-- **Terminado cuando:** ni la canción ni la fuente están en `dist/`, los créditos dan la licencia de
+- **Hacer:** reemplazar la fuente Edo SZ, cuya licencia de redistribución no está confirmada, por una
+  libre, sacarla del build sin borrarla, y dar en los créditos la procedencia de cada recurso.
+- **Terminado cuando:** la fuente no está en `dist/`, los créditos dan la licencia o procedencia de
   cada recurso y las pruebas de música y tipografías pasan.
-- **Hecho:** el menú usa la pista original sintetizada (`music-menu`); la fila «Música del menú» de
-  Configuración queda fija en «Original»; una partida guardada que elegía la canción vuelve sola a
-  la original. `FONT_NAME` y `FONT_IMPACT` usan Black Ops One (SIL OFL 1.1). `cinturao-de-elite.mp3`
-  y `edosz.ttf` pasaron a `art/legacy-public/assets/`. Créditos con «Tipografías» (Chivo, Anton,
-  Black Ops One, OFL). Mientras el menú suena, «Hardline Beatdown» se descarga para la primera
-  pelea, como antes. Pruebas en `tests/menu-music.spec.ts` (sin pedidos a la canción, fila fija,
-  créditos y fuentes) y ajustes en `settings`, `sonic` y `stats`.
+- **Hecho:** `FONT_NAME` y `FONT_IMPACT` usan Black Ops One (SIL OFL 1.1); `edosz.ttf` pasó a
+  `art/legacy-public/assets/fonts/`. Créditos con «Tipografías» (Chivo, Anton, Black Ops One, OFL) y
+  la música marcada como creada con IA por Jorell. La música del menú se reemplazó un momento por la
+  pista original y volvió a «Cinturão de Elite» cuando Jorell aclaró que ambas canciones las hizo
+  con IA. Pruebas en `tests/menu-music.spec.ts`.
 
 ## Trabajo futuro (no MVP)
 

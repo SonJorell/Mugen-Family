@@ -88,8 +88,8 @@ test('music switches with scenes, pauses with combat, and mute survives restart'
   await page.keyboard.press('ArrowDown');
   const currentMusic = () => page.evaluate(() => (window as any).__game.sound.sounds
     .filter((s: any) => s.key.startsWith('music-') && !s.pendingRemove).map((s: any) => ({ key: s.key, playing: s.isPlaying, paused: s.isPaused, mute: s.mute })));
-  // The menu plays its original track (CAL-07).
-  await expect.poll(currentMusic, { timeout: 15000 }).toEqual([{ key: 'music-menu', playing: true, paused: false, mute: false }]);
+  // The menu plays «Cinturão de Elite», loaded in the background (AUD-01).
+  await expect.poll(currentMusic, { timeout: 15000 }).toEqual([{ key: 'music-cinturao', playing: true, paused: false, mute: false }]);
   // Music is muted from Configuración (the only place with sound settings): Música → apagar.
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SettingsScene'));

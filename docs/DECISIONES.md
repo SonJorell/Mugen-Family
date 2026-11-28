@@ -311,15 +311,10 @@ Formato: fecha · contexto · decisión · motivo. Las más recientes van al fin
   navegación sin conexión) y Workbox sumaría dependencias y configuración; además la carga por
   luchador encaja mejor con «guardar al usar» que con precachear 60 MB.
 
-## 2026-11-28 · Reemplazos con licencia libre para publicar (CAL-07)
+## 2026-11-28 · Fuente libre para publicar; la música creada con IA se queda (CAL-07)
 - **Contexto:** para publicar en GitHub Pages, cada recurso del build debe poder redistribuirse.
-  «Cinturão de Elite» (MP3 aportado por Jorell) y Edo SZ (Vic Fieger, freeware sin términos de
-  redistribución escritos) no tenían una licencia confirmada.
-- **Decisión (Jorell):** publicar con reemplazos libres. El menú usa la pista original sintetizada
-  por `scripts/generate-music.mjs`; títulos y nombres pasan a Black Ops One (SIL OFL 1.1), que ya
-  era el respaldo. Los dos archivos se movieron a `art/legacy-public/assets/` (no se borraron), así
-  que no llegan a `dist/`. La fila «Música del menú» se mantiene fija en «Original» para no mover
-  el orden de Configuración.
-- **Pendiente:** «Hardline Beatdown» (música de combate, también aportada) sigue marcada con la
-  licencia por confirmar en los créditos.
-
+  Edo SZ (Vic Fieger) es freeware sin términos de redistribución escritos.
+- **Decisión:** títulos y nombres pasan a Black Ops One (SIL OFL 1.1), que ya era el respaldo;
+  `edosz.ttf` se movió a `art/legacy-public/assets/fonts/` (no se borró) y no llega a `dist/`.
+- **Música:** «Cinturão de Elite» y «Hardline Beatdown» las creó Jorell con IA, así que se quedan
+  en el juego; los créditos lo dicen y ya no figuran como «licencia por confirmar».

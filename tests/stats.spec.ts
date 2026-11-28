@@ -20,7 +20,7 @@ test('the effects volume scales hits and interface sounds, not the music, and is
     sound.play('menu-move', { volume: 0.4 });
     const playing = sound.getAllPlaying();
     const of = (key: string) => playing.filter((s: any) => s.key === key).pop()?.currentConfig.volume;
-    const music = playing.find((s: any) => s.key === 'music-menu');
+    const music = playing.find((s: any) => s.key === 'music-menu' || s.key === 'music-cinturao');
     return { hit: of('hit-light'), ui: of('menu-move'), music: music?.currentConfig.volume };
   });
   expect(volumes.hit).toBeCloseTo(0.4, 2);

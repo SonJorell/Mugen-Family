@@ -73,9 +73,9 @@ export const CREDITS: readonly { heading: string; lines: string[] }[] = [
     'Arena Urbana, Templo Antiguo y Azotea: escenarios originales del proyecto',
   ] },
   { heading: 'Música y sonido', lines: [
-    'Música del menú: pista original sintetizada por código (scripts/generate-music.mjs)',
-    'Música de combate: «Hardline Beatdown», aportada por Jorell (licencia por confirmar antes de publicar)',
-    'Pista de combate alternativa, golpes, voces y efectos sintetizados por código, sin grabaciones externas',
+    'Música del menú: «Cinturão de Elite», creada con IA por Jorell',
+    'Música de combate: «Hardline Beatdown», creada con IA por Jorell',
+    'Pistas originales alternativas, golpes, voces y efectos sintetizados por código, sin grabaciones externas',
     'scripts/generate-music.mjs · generate-sounds.mjs · generate-menu-sounds.mjs',
     'generate-super-sound.mjs · generate-drive-sound.mjs · generate-build-sound.mjs · generate-kame-sound.mjs',
     'generate-bike-sound.mjs · botella, pedales, campanilla e impacto de Tata',
