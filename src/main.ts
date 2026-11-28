@@ -17,6 +17,7 @@ import { CreditsScene } from './scenes/CreditsScene';
 import { ControlsScene } from './scenes/ControlsScene';
 import { StatsScene } from './scenes/StatsScene';
 import { ASSET_BASE } from './config/assetBase';
+import { installMobileShell } from './systems/MobileShell';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -61,4 +62,5 @@ const config: Phaser.Types.Core.GameConfig = {
   },
 };
 
-new Phaser.Game(config);
+const game = new Phaser.Game(config);
+installMobileShell(game);

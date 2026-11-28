@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { GameAudio } from '../systems/GameAudio';
+import { toggleFullscreen } from '../systems/MobileShell';
 import { FONT_UI, FONT_IMPACT } from '../ui/fonts';
 import { drawArcadeBackdrop } from '../ui/PanelChrome';
 
@@ -182,9 +183,7 @@ export class SettingsScene extends Phaser.Scene {
     });
   }
 
-  private toggleFullscreen(): void {
-    if (this.scale.isFullscreen) this.scale.stopFullscreen(); else this.scale.startFullscreen();
-  }
+  private toggleFullscreen(): void { toggleFullscreen(this.game); }
 
   private back(): void { this.scene.start('MenuScene', this.returnData); }
 }

@@ -23,6 +23,7 @@ import { StageProps } from '../systems/StageProps';
 import { StageTravel } from '../systems/StageTravel';
 import { HitEffects } from '../systems/HitEffects';
 import { TouchControls, isTouchDevice } from '../ui/TouchControls';
+import { orientationBlocked, toggleFullscreen } from '../systems/MobileShell';
 import { ComboTracker } from '../systems/ComboTracker';
 import { ComboDisplay } from '../ui/ComboDisplay';
 import { DEFAULT_TRAINING, TrainingOptions, TrainingOverlay } from '../ui/TrainingOverlay';
@@ -156,10 +157,7 @@ export class FightScene extends Phaser.Scene {
       GAME_CONFIG.SHOW_DEBUG_TEXT = GAME_CONFIG.DEBUG_MODE;
     });
     this.input.keyboard!.on('keydown-F2', () => { if (!this.arcade && !this.travel.active && !this.superMove.active) this.cycleStage(); });
-    this.input.keyboard!.on('keydown-F11', () => {
-      if (!this.scale.isFullscreen) this.scale.startFullscreen();
-      else this.scale.stopFullscreen();
-    });
+    this.input.keyboard!.on('keydown-F11', () => toggleFullscreen(this.game));
     this.input.keyboard!.on('keydown-ESC', (event: KeyboardEvent) => { if (!event.repeat) this.pauseFight(); });
     this.game.events.on(Phaser.Core.Events.BLUR, this.pauseFight, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -595,6 +593,8 @@ export class FightScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (!this.roundSystem || !this.player || !this.opponent) return;
+    // A phone turned upright covers the game with «Gira el teléfono»: the fight waits in the pause.
+    if (orientationBlocked()) { this.pauseFight(); return; }
     delta = Math.min(Math.max(delta, 0), 50);
     // Pixel sparks keep playing through hitstop, supers and the round end.
     if (this.impacts instanceof HitEffects) this.impacts.update(delta);

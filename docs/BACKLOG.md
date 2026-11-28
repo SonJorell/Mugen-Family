@@ -236,6 +236,20 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   bajo `/Mugen-Family/` sin errores 404) y flujo manual `.github/workflows/pages.yml`. Falta que
   Jorell active Pages y lo ejecute; no se publicó nada.
 
+## Celular (MOB)
+
+### [x] MOB-02 · Orientación y pantalla completa
+- **Hacer:** en vertical en un dispositivo táctil, aviso «Gira el teléfono» (y pausa si hay pelea);
+  pantalla completa que en Android intenta fijar la orientación horizontal; `viewport-fit=cover` y
+  márgenes `env(safe-area-inset-*)`; sin zoom con doble toque ni gestos de desplazamiento.
+- **Terminado cuando:** una prueba con emulación móvil en vertical y horizontal ve el aviso, la pausa
+  y que la página no hace zoom.
+- **Hecho:** `systems/MobileShell.ts` (aviso en el DOM de `index.html`, `orientationBlocked()` que
+  `FightScene` consulta cada cuadro para abrir la pausa; al entrar en pantalla completa, desde
+  Configuración, F11 o el botón del aviso, llama a `screen.orientation.lock('landscape')` con
+  try/catch). `touch-action: none`, `overscroll-behavior: none`, `user-scalable=no` y bloqueo de
+  gestos de iOS. Pruebas en `tests/mobile-orientation.spec.ts`.
+
 ## Calidad y proceso
 
 ### [~] CAL-04 · Limpiar versiones viejas de sprites

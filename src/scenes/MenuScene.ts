@@ -3,6 +3,7 @@ import { CpuDifficulty, GAME_CONFIG, GameMode, normalizeDifficulty, normalizeMod
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { SpriteSheetOptions } from '../animation/SpriteSheetLoader';
 import { GameAudio } from '../systems/GameAudio';
+import { toggleFullscreen } from '../systems/MobileShell';
 import { FighterChoice, FIGHTER_ROSTER, normalizeChoice, RosterEntry } from '../config/roster';
 import { manifestKey, menuArtKey, playUiSound } from '../config/characters';
 import { EmberField, GodRays, GroundPulse, Title3D } from '../ui/menu/MenuEffects';
@@ -353,7 +354,7 @@ export class MenuScene extends Phaser.Scene {
     this.tweens.add({ targets: this.cursor, y, scaleY: height / 64, duration: 200, ease: 'Cubic.easeOut' });
   }
   private toggleFullscreen(): void {
-    if (this.scale.isFullscreen) this.scale.stopFullscreen(); else this.scale.startFullscreen();
+    toggleFullscreen(this.game);
   }
   private goTo(scene: string, selectionPhase: 'fighters' | 'stage' = 'fighters'): void {
     if (this.leaving) return;
