@@ -254,3 +254,60 @@ Formato: fecha · contexto · decisión · motivo. Las más recientes van al fin
   tanto Black Ops One (OFL) queda en la carpeta como reemplazo abierto.
 - **Selección sin colores:** la pantalla de selección ya no ofrece paletas porque vendrán skins por
   personaje; en un combate espejo el rival se tiñe solo para distinguirlo.
+
+## 2026-11-28 · Celular (MOB-01 a MOB-06)
+
+### Solo horizontal, con aviso en vertical (MOB-02)
+- **Contexto:** el lienzo es 1280 × 720 (16:9) y los controles táctiles ocupan las dos esquinas
+  inferiores; en vertical el juego quedaría en una franja de ~230 px de alto.
+- **Decisión:** no hay diseño vertical. En una pantalla táctil sostenida en vertical, un aviso del
+  DOM («Gira el teléfono», con botón de pantalla completa) tapa el juego y la pelea pasa a la pausa
+  (`orientationBlocked()` que `FightScene` consulta cada cuadro). Al entrar en pantalla completa se
+  pide `screen.orientation.lock('landscape')`, que funciona en Android y falla sin consecuencias en
+  iOS. El manifiesto de la PWA también declara `orientation: landscape`. Márgenes con
+  `env(safe-area-inset-*)` en el `body` para que el lienzo (HUD y botones) no quede bajo el notch.
+- **Motivo:** un juego de pelea necesita el ancho; mantener un solo diseño evita duplicar HUD y
+  controles.
+
+### Zonas de toque y pestañas en Configuración (MOB-03)
+- **Decisión:** `TOUCH.MIN_TARGET` = 72 unidades del lienzo (≈ 44 px CSS en un teléfono de 430 px
+  de alto, 41 px en uno de 412). Las pantallas crecen sus filas y botones a ese tamaño solo en
+  dispositivos táctiles; Configuración pasó a pestañas en todos los dispositivos porque 15 filas de
+  ese alto no caben en una pantalla. Las filas de teclas de Controles quedan pequeñas: solo sirven
+  con teclado.
+- **Motivo:** el juego se ve a ~0,55× en un teléfono horizontal; las filas de 40–48 unidades
+  quedaban en ~24 px CSS, por debajo de lo que un pulgar acierta.
+
+### Opciones por dispositivo (MOB-04, MOB-05)
+- **Decisión:** tamaño, opacidad, modo zurdo, vibración y calidad gráfica se guardan en
+  `fighter-device`, separados del audio y de las teclas. Solo se guarda lo que el jugador cambia:
+  la calidad sigue el valor por defecto del dispositivo («Rendimiento» en táctil, «Alta» en
+  escritorio) hasta que se elige. «Rendimiento» quita lo que cuesta CPU o GPU por cuadro (chispas
+  simuladas por pixelfx, motas, animación del paisaje, brasas y barridos por shader) y el video de
+  la selección, sin tocar escenarios, luchadores, HUD ni súper.
+- **Motivo:** son opciones del aparato (un teléfono y un PC del mismo jugador necesitan valores
+  distintos).
+
+### Carga por luchador (MOB-01)
+- **Contexto:** el juego descargaba ~55 MB antes del menú, ~37 MB de ellos animaciones de los siete
+  luchadores.
+- **Decisión:** `PreloadScene` carga solo lo del menú y la selección (incluido el IDLE de cada
+  luchador, que la pantalla «Combate listo» muestra). `FightScene.preload()` encola con
+  `queueFightAssets()` lo que falte de los dos luchadores elegidos (animaciones, retrato del súper,
+  archivos de `SPECIAL_ASSETS` y la música de combate) y muestra `LoadingScreen` hasta que llega;
+  la pantalla se retira antes de `create()`. Lo descargado queda en memoria toda la sesión: una
+  revancha no espera. La galería usa el mismo camino. Se eligió cargar en la escena de pelea (y no
+  en la selección) porque es la única entrada común a selección, arcade, reinicio y pruebas.
+- **Resultado:** hasta el menú 54,6 → 9,3 MB (28,6 → 9,0 s a 20 Mbit/s); la primera pelea con un
+  luchador nuevo tarda unos segundos más (detalle en `docs/BACKLOG.md`).
+
+### PWA sin dependencias (MOB-06)
+- **Decisión:** no se usa `vite-plugin-pwa` (Workbox). `public/sw.js` (≈ 80 líneas) y un plugin de
+  Vite propio que escribe `precache.json` con la lista de archivos del arranque. Todas las rutas
+  son relativas al worker, así que funciona en la raíz y bajo `BASE_PATH`. Las claves de caché
+  normalizan barras dobles y rutas codificadas, porque el juego pide `base//assets/…`. El worker se
+  registra solo en el build para no cachear módulos del servidor de desarrollo.
+- **Motivo:** el comportamiento necesario es pequeño (precache del arranque, caché al usar,
+  navegación sin conexión) y Workbox sumaría dependencias y configuración; además la carga por
+  luchador encaja mejor con «guardar al usar» que con precachear 60 MB.
+

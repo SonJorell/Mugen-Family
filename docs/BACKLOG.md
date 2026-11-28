@@ -293,7 +293,10 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   sin el video de fondo de la selección (7 MB menos que descargar). Escenarios, luchadores, HUD y
   súper no cambian. `GAME_CONFIG.QUALITY`, `performanceMode()` en `systems/DeviceSettings.ts`.
   Medición: `scripts/measure-fps.mjs` (ventana 915 × 412 con emulación táctil, CPU contra CPU en
-  la Costanera, Chromium sin GPU). FPS_RESULTADOS
+  la Costanera, Chromium sin GPU, 12 s): con la CPU frenada ×4, «Alta» 20,6 fps (95 % de los
+  cuadros en ≤ 66,7 ms) y «Rendimiento» 25,1 fps (≤ 50,1 ms), +22 %; sin freno, 26,1 → 33,5 fps
+  (+28 %). Son números relativos de esta máquina sin GPU (WebGL por software); un teléfono real
+  con GPU da cifras absolutas más altas.
   Pruebas en `tests/mobile-quality.spec.ts`.
 
 ### [x] MOB-01 · Carga por luchador

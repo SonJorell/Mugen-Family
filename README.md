@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Abrir http://localhost:3000. Se juega con teclado, mando (hasta dos) o controles táctiles en pantalla (J1). El lienzo se adapta al tamaño de la ventana manteniendo 16:9; no hay juego en línea.
+Abrir http://localhost:3000. Se juega con teclado, mando (hasta dos) o controles táctiles en pantalla (J1); ver «Jugar en el celular». El lienzo se adapta al tamaño de la ventana manteniendo 16:9; no hay juego en línea.
 
 ## Modos y escenarios
 
@@ -67,6 +67,39 @@ Los combates son al mejor de 3 rounds de 99 segundos; cada round termina por K.O
 - **Balance:** tabla de frames, ventajas y golpes para ganar en `docs/BALANCE.md`.
 
 El HUD de combate está animado. Las barras de vida se llenan al abrir la ronda, bajan al instante con cada golpe y dejan una estela clara que las alcanza después, con destello y chispas en el borde; bajo el 25 % laten en rojo. Muestran la vida en número y tienen muescas cada 10 %. La barra de energía brilla y su etiqueta salta cuando el súper queda listo. El contador es un anillo que se vacía con el tiempo, late cada segundo y se pone rojo en los últimos diez. Los anuncios (ROUND, ¡PELEA!, K.O., TIEMPO, ¡VICTORIA!, DERROTA, EMPATE) son letras 3D que caen sobre una franja con sacudida y golpe sonoro: la victoria suma rayos dorados y lluvia de chispas; la derrota, un velo rojo y brasas que caen. `src/ui/EpicBanner.ts` concentra los anuncios y sus estilos; `tests/hud.spec.ts` los verifica. La duración de la entrada de ronda y del cierre no cambió.
+
+## Jugar en el celular
+
+Se juega en horizontal: en vertical aparece «Gira el teléfono» y, si había una pelea, queda en
+pausa. En la portada, el botón de la esquina activa la pantalla completa (en Android también fija la
+orientación horizontal; iOS no lo permite y basta con girar el teléfono). Todos los menús se usan
+con toques y en la pelea el botón **II** abre la pausa.
+
+En **Configuración → Táctil y calidad**: tamaño de los botones (80 / 100 / 120 %), opacidad, modo
+zurdo (cruceta a la derecha), vibración al golpear (Android; iOS no tiene vibración web) y
+**Calidad gráfica**: «Rendimiento» (por defecto en pantallas táctiles) quita los efectos caros y el
+video de la selección; «Alta» los mantiene.
+
+Al abrir el juego solo se descarga lo del menú (~9 MB); cada luchador se baja la primera vez que
+pelea, con la pantalla de carga.
+
+**Instalarlo y jugar sin conexión.** Desde el sitio publicado (build), el navegador ofrece
+«Instalar app» o «Agregar a pantalla de inicio». El juego queda disponible sin conexión contra la
+CPU con los luchadores que ya peleaste al menos una vez con conexión (las canciones MP3 y el video
+de la selección no se guardan; sin conexión suena la música original). El service worker solo se
+activa en el build, no en `npm run dev`.
+
+**Probar en un teléfono real** (misma red Wi-Fi que el PC):
+
+```sh
+npm run dev -- --host
+```
+
+Vite muestra una dirección `Network: http://192.168.x.x:3000`; ábrela en el navegador del
+teléfono. Para probar la app instalable y el modo sin conexión hace falta el build servido por
+HTTPS (por ejemplo GitHub Pages): los service workers solo funcionan en `localhost` o con HTTPS.
+`node scripts/measure-load.mjs` mide la descarga hasta el menú y `node scripts/measure-fps.mjs`
+compara los fps de las dos calidades en una ventana de teléfono emulada.
 
 ## Controles
 

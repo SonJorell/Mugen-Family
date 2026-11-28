@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 ## [Sin publicar]
 
 ### Añadido
+- **Celular**: aviso «Gira el teléfono» en vertical (la pelea se pausa), pantalla completa con
+  orientación horizontal en Android, márgenes para el notch y página sin zoom ni desplazamiento.
+- **Menús táctiles**: filas, botones y pestañas de al menos ~44 px en pantallas táctiles, botón
+  **II** de pausa en la pelea, botones para la lista de movimientos y para el arcade (Menú,
+  Cambiar color, Ver créditos), botón de pantalla completa en la portada.
+- **Ajustes táctiles** en Configuración: tamaño, opacidad y modo zurdo de los botones, y vibración
+  al golpear o recibir golpes.
+- **Calidad gráfica «Alta» / «Rendimiento»** (Rendimiento por defecto en táctil): sin efectos caros
+  ni video de fondo en la selección.
+- **App instalable (PWA)**: manifiesto, íconos y service worker; contra la CPU se puede jugar sin
+  conexión con los luchadores ya usados.
 - **Lista de movimientos ampliada**: dash, agarre y ataques bajos, y una segunda página con 4 combos
   de ejemplo por luchador escritos con tus teclas (← → en la lista de la pausa).
 - **Agarre**: J + U de cerca rompe la guardia y derriba; quien es agarrado escapa pulsando J + U a
@@ -34,6 +45,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
   arcade completado y combates de dos jugadores, guardados en el navegador.
 
 ### Cambiado
+- **Carga por luchador**: el juego descarga ~9 MB hasta el menú (antes ~55 MB; a 20 Mbit/s, de
+  29 s a 9 s). Los sprites, el súper y sus sonidos se bajan la primera vez que ese luchador pelea.
+- **Configuración** organizada en pestañas con filas más altas y botones − / + grandes.
 - Carga más rápida: las imágenes del juego se sirven en WebP (95,4 → 37,1 MB al arrancar; con
   20 Mbit/s, de 45 s a 21 s hasta el menú). Pantalla de carga nueva con progreso real.
 
