@@ -62,11 +62,13 @@ test('matches, the best combo and arcade clears are saved and shown in the stats
   expect(saved.byFighter.tilin).toEqual({ wins: 1, losses: 0, draws: 0 });
   expect(saved.bestCombo).toEqual({ hits: 2, damage: 17, fighter: 'tilin' });
 
-  // Win the sixth and final fight of the five-fighter roster with one continue.
-  await page.evaluate(() => {
+  // Win the final fight of the ladder (its length follows the roster) with one continue.
+  await page.evaluate(async () => {
     const g = (window as any).__game;
+    const { buildLadder } = await import('/src/config/arcade.ts');
+    const player = { characterId: 'cesar', paletteId: 'original' };
     g.scene.getScenes(true).forEach((s: any) => g.scene.stop(s.scene.key));
-    g.scene.start('ArcadeScene', { run: { player: { characterId: 'cesar', paletteId: 'original' }, step: 5, continues: 1 }, result: 'player' });
+    g.scene.start('ArcadeScene', { run: { player, step: buildLadder(player).length - 1, continues: 1 }, result: 'player' });
   });
   await page.waitForFunction(() => (window as any).__game.scene.isActive('ArcadeScene'));
   expect((await stats(page)).arcade).toEqual({ cesar: { clears: 1, fewestContinues: 1 } });

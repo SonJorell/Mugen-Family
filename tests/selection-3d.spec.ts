@@ -53,11 +53,15 @@ test('choices made in the middle of an entrance are not lost', async ({ page }) 
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowDown');
-  const s = await page.evaluate(() => {
+  const s = await page.evaluate(async () => {
     const scene = (window as any).__game.scene.getScene('SelectionScene');
-    return { phase: scene.phase, player: scene.playerChoice, stage: scene.stageIndex };
+    // → then ↓ from the first arena: one tile right and one row (3 tiles) down on the same page.
+    const { REGIONAL_STAGES, CLASSIC_STAGES } = await import('/src/config/stageRoute.ts');
+    const page = REGIONAL_STAGES.includes(0) ? REGIONAL_STAGES : CLASSIC_STAGES;
+    const expected = page[(page.indexOf(0) + 1 + 3) % page.length];
+    return { phase: scene.phase, player: scene.playerChoice, stage: scene.stageIndex, expected };
   });
-  expect(s).toEqual({ phase: 'stage', player: { characterId: 'cesar', paletteId: 'original' }, stage: 4 });
+  expect(s).toEqual({ phase: 'stage', player: { characterId: 'cesar', paletteId: 'original' }, stage: s.expected, expected: s.expected });
 });
 
 test('the versus screen shows a 3D VS and leaves nothing behind when cancelled', async ({ page }) => {
