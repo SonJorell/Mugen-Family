@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { GAME_CONFIG } from '../config/gameConfig';
 import { FightScene } from './FightScene';
+import { isTouchDevice } from '../ui/TouchControls';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { MOVE_LIST, describeKeys, keyLabel } from '../input/InputMapping';
 import { activeKeys, loadBindings } from '../input/Bindings';
@@ -62,17 +63,20 @@ export class PauseScene extends Phaser.Scene {
       });
       this.items.push(toggle('inputs', 'VISOR DE ENTRADAS'), toggle('frames', 'DATOS DE FRAMES'), toggle('refill', 'VIDA QUE SE RECUPERA'));
     }
-    // Practice adds three rows: tighten the list so all eight fit.
-    const top = training ? 190 : GAME_CONFIG.HEIGHT / 2 - 50, step = training ? 52 : 60;
+    // Practice adds three rows: tighten the list so all eight fit. Touch screens get taller rows
+    // (TOUCH.MIN_TARGET) and, in practice, the tools move to a second column.
+    const touch = isTouchDevice(this.game), twoColumns = touch && training;
+    const top = touch ? 250 : training ? 190 : GAME_CONFIG.HEIGHT / 2 - 50, step = touch ? 80 : training ? 52 : 60;
     const W = GAME_CONFIG.WIDTH;
     const H = GAME_CONFIG.HEIGHT;
 
     // Dim the fight, then a glass card (Jorell's size and place) behind the title and the options.
     this.add.rectangle(W / 2, H / 2, W, H, C.ink, 0.38);
-    const titleY = training ? 110 : H / 2 - 140;
-    const cardH = training ? 580 : 470, cardY = training ? 375 : H / 2 + 12;
-    this.panel = drawGlass(this.add.graphics(), W / 2 - 270, cardY - cardH / 2, 540, cardH, { alpha: 0.62, chamfer: 22, shadow: 4 });
-    this.panel.fillStyle(C.primary, 1).fillRect(W / 2 - 270, cardY - cardH / 2 + 22, 8, cardH - 22);
+    const titleY = touch ? 140 : training ? 110 : H / 2 - 140;
+    const cardH = touch ? 600 : training ? 580 : 470, cardY = touch ? 380 : training ? 375 : H / 2 + 12;
+    const cardW = twoColumns ? 1040 : 540;
+    this.panel = drawGlass(this.add.graphics(), W / 2 - cardW / 2, cardY - cardH / 2, cardW, cardH, { alpha: 0.62, chamfer: 22, shadow: 4 });
+    this.panel.fillStyle(C.primary, 1).fillRect(W / 2 - cardW / 2, cardY - cardH / 2 + 22, 8, cardH - 22);
 
     // Pause title
     this.title = this.add.text(W / 2, titleY, 'PAUSA', {
@@ -83,12 +87,14 @@ export class PauseScene extends Phaser.Scene {
 
     // Options
     this.items.forEach((opt, i) => {
-      const t = this.add.text(W / 2, top + i * step, opt.label, {
+      const column = twoColumns && i >= this.OPTIONS.length ? 1 : 0, row = column ? i - this.OPTIONS.length : i;
+      const x = twoColumns ? W / 2 + (column ? 250 : -250) : W / 2;
+      const t = this.add.text(x, top + row * step, opt.label, {
         fontFamily: FONT_UI,
         fontStyle: 'bold',
-        fontSize: '28px',
+        fontSize: twoColumns ? '26px' : '28px',
         color: CSS.ink,
-        padding: { x: 18, y: 4 },
+        padding: { x: 18, y: touch ? 22 : 4 },
       }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
       t.on('pointerover', () => { this.selectedIndex = i; this.updateSelection(); });
@@ -137,6 +143,7 @@ export class PauseScene extends Phaser.Scene {
     const data = (this.scene.get('FightScene') as FightScene).getMatchData();
     const fighters = [rosterEntry(data.playerChoice.characterId), rosterEntry(data.opponentChoice.characterId)];
     const frame = this.add.container(0, 0).setDepth(10);
+    const touch = isTouchDevice(this.game);
     frame.add(drawGlass(this.add.graphics(), W / 2 - 520, 190, 1040, 500, { alpha: 0.86, chamfer: 26, shadow: 4 }));
     const box = this.add.container(0, 0), combos = this.add.container(0, 0);
     frame.add([box, combos]);
@@ -154,7 +161,7 @@ export class PauseScene extends Phaser.Scene {
     const keysOf = (move: typeof MOVE_LIST[number], keys: typeof p1) =>
       move.with ? `${describeKeys(move.binding, keys)} + ${describeKeys(move.with, keys)}` : describeKeys(move.binding, keys);
     MOVE_LIST.forEach((move, i) => {
-      const y = 270 + i * 29;
+      const y = 270 + i * (touch ? 25 : 29);
       const small = { ...row, fontSize: '18px' };
       box.add(this.add.text(160, y, move.label, { ...small, fontStyle: 'bold' }));
       box.add(this.add.text(versus ? 360 : 380, y, keysOf(move, p1), { ...small, color: CSS.primary }));
@@ -169,7 +176,7 @@ export class PauseScene extends Phaser.Scene {
       box.add(this.add.text(x, y + 64, 'Súper con la energía al 100 %', { ...row, fontSize: '16px', color: MUTED_INK }));
       box.add(this.add.text(x, y + 92, `${COMMAND_MOVES[f.stats.commandMove].label}  ·  ↓ ↘ → + Puño`, { ...row, fontSize: '17px', color: TERTIARY_INK }));
     });
-    box.add(this.add.text(W / 2, 668, '← →  Combos     Esc o Enter  Volver', { ...row, fontSize: '17px', color: MUTED_INK }).setOrigin(0.5));
+    if (!touch) box.add(this.add.text(W / 2, 668, '← →  Combos     Esc o Enter  Volver', { ...row, fontSize: '17px', color: MUTED_INK }).setOrigin(0.5));
 
     // Page 2: example combos for each fighter (each side uses its own keys in two-player mode).
     combos.add(this.add.text(W / 2, 228, 'COMBOS', {
@@ -182,13 +189,26 @@ export class PauseScene extends Phaser.Scene {
       const heading = versus ? `${f.name.toUpperCase()} · J${i + 1}` : f.name.toUpperCase();
       combos.add(this.add.text(x, 268, heading, { fontFamily: FONT_NAME, fontSize: '30px', color: CSS.ink }));
       comboExamples(f.id).forEach((combo, j) => {
-        const y = 306 + j * 82;
+        const y = 306 + j * (touch ? 76 : 82);
         combos.add(this.add.text(x, y, combo.title, { ...row, fontSize: '18px', fontStyle: 'bold', color: TERTIARY_INK }));
         combos.add(this.add.text(x, y + 25, describeCombo(combo.route, firstOf(sideKeys)), { ...row, fontSize: '20px', color: CSS.primary }));
         if (combo.note) combos.add(this.add.text(x, y + 52, combo.note, { ...row, fontSize: '14px', color: MUTED_INK }));
       });
     });
-    combos.add(this.add.text(W / 2, 668, '← →  Movimientos     Esc o Enter  Volver', { ...row, fontSize: '17px', color: MUTED_INK }).setOrigin(0.5));
+    if (!touch) combos.add(this.add.text(W / 2, 668, '← →  Movimientos     Esc o Enter  Volver', { ...row, fontSize: '17px', color: MUTED_INK }).setOrigin(0.5));
+    else {
+      // Touch: buttons instead of key hints, to flip the page and to close the list.
+      const button = (page: Phaser.GameObjects.Container, x: number, label: string, name: string, action: () => void) => {
+        const size = GAME_CONFIG.TOUCH.MIN_TARGET;
+        const bg = this.add.rectangle(x, 690 - size / 2 - 6, 300, size, C.ink, 0.88).setName(name).setInteractive({ useHandCursor: true });
+        bg.on('pointerdown', action);
+        page.add([bg, this.add.text(x, bg.y, label, { fontFamily: FONT_UI, fontStyle: 'bold', fontSize: '22px', color: CSS.ivory }).setOrigin(0.5)]);
+      };
+      button(box, W / 2 - 170, 'Combos ›', 'movelist-next', () => this.showMovePage(1));
+      button(box, W / 2 + 170, 'Volver', 'movelist-close', () => this.showMoveList(false));
+      button(combos, W / 2 - 170, '‹ Movimientos', 'movelist-prev', () => this.showMovePage(0));
+      button(combos, W / 2 + 170, 'Volver', 'movelist-close', () => this.showMoveList(false));
+    }
     return frame;
   }
 

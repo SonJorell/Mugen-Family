@@ -4,6 +4,7 @@ import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { SpriteSheetOptions } from '../animation/SpriteSheetLoader';
 import { GameAudio } from '../systems/GameAudio';
 import { toggleFullscreen } from '../systems/MobileShell';
+import { isTouchDevice } from '../ui/TouchControls';
 import { FighterChoice, FIGHTER_ROSTER, normalizeChoice, RosterEntry } from '../config/roster';
 import { manifestKey, menuArtKey, playUiSound } from '../config/characters';
 import { EmberField, GodRays, GroundPulse, Title3D } from '../ui/menu/MenuEffects';
@@ -105,6 +106,7 @@ export class MenuScene extends Phaser.Scene {
     }).setDepth(10);
     const heroTexts = this.createHero();
     this.buildMenu();
+    if (this.touchLayout) this.addFullscreenButton();
     // No footer and no key hints on the title screen (Jorell).
     const hints: Phaser.GameObjects.Text[] = [];
     this.embersBack = new EmberField(this, 70, 3, 1.4, 3.2);
@@ -298,19 +300,20 @@ export class MenuScene extends Phaser.Scene {
   private buildMenu(): void {
     this.rows.forEach(row => row.destroy());
     this.rows = []; this.menuItems = []; this.rowBackgrounds = [];
-    const positions = [380, 462, 516, 570, 624];
+    // Touch screens get taller rows (≥ TOUCH.MIN_TARGET) so a thumb hits the right one.
+    const positions = this.touchLayout ? [356, 434, 512, 590, 668] : [380, 462, 516, 570, 624];
     this.cursor?.destroy();
     this.cursor = this.add.rectangle(52, positions[0], 8, 64, C.primary, 1).setDepth(16).setName('menu-cursor');
     this.options.forEach((option, i) => {
       const row = this.add.container(64, positions[i]).setDepth(15).setData('baseY', positions[i]);
       // Hard ink offset under every row (no blur), glass on top.
       // (two strips on the right and bottom, so the ink does not show through the glass).
-      const rowH = i === 0 ? 64 : 48;
+      const rowH = this.rowHeight(i);
       row.add([
         this.add.rectangle(4, rowH / 2, 516, 4, C.ink, 0.9).setOrigin(0, 0),
         this.add.rectangle(516, -rowH / 2 + 4, 4, rowH, C.ink, 0.9).setOrigin(0, 0),
       ]);
-      const bg = this.add.rectangle(0, 0, 516, i === 0 ? 64 : 48, C.ivory, GLASS.fill).setOrigin(0, 0.5)
+      const bg = this.add.rectangle(0, 0, 516, rowH, C.ivory, GLASS.fill).setOrigin(0, 0.5)
         .setInteractive({ useHandCursor: true });
       const text = this.add.text(20, 0, option.label, {
         fontFamily: i === 0 ? FONT_IMPACT : FONT_UI,
@@ -348,11 +351,26 @@ export class MenuScene extends Phaser.Scene {
     });
     const target = this.rows[this.selectedIndex];
     if (!this.cursor || !target) return;
-    const height = this.selectedIndex === 0 ? 64 : 48, y = target.getData('baseY') as number;
+    const height = this.rowHeight(this.selectedIndex), y = target.getData('baseY') as number;
     if (this.reducedMotion || !this.introDone) { this.cursor.setPosition(52, y).setScale(1, height / 64); return; }
     this.tweens.killTweensOf(this.cursor);
     this.tweens.add({ targets: this.cursor, y, scaleY: height / 64, duration: 200, ease: 'Cubic.easeOut' });
   }
+  /** Phones: a big corner button for fullscreen (and the landscape lock on Android). */
+  private addFullscreenButton(): void {
+    const size = GAME_CONFIG.TOUCH.MIN_TARGET, x = GAME_CONFIG.WIDTH - 24 - size / 2, y = 24 + size / 2;
+    const button = this.add.rectangle(x, y, size, size, C.ink, 0.55).setStrokeStyle(2, C.ivory, 0.85).setDepth(20)
+      .setName('menu-fullscreen').setInteractive({ useHandCursor: true });
+    const icon = this.add.graphics().setDepth(21).lineStyle(4, C.ivory, 1);
+    const a = 16, b = 7;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      icon.strokePoints([new Phaser.Math.Vector2(x + sx * a, y + sy * (a - b)), new Phaser.Math.Vector2(x + sx * a, y + sy * a),
+        new Phaser.Math.Vector2(x + sx * (a - b), y + sy * a)]);
+    }
+    button.on('pointerdown', () => this.toggleFullscreen());
+  }
+  private get touchLayout(): boolean { return isTouchDevice(this.game); }
+  private rowHeight(i: number): number { return this.touchLayout ? GAME_CONFIG.TOUCH.MIN_TARGET : i === 0 ? 64 : 48; }
   private toggleFullscreen(): void {
     toggleFullscreen(this.game);
   }

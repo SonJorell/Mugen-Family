@@ -3,6 +3,8 @@
 // ============================================================
 
 import Phaser from 'phaser';
+import { GAME_CONFIG } from '../config/gameConfig';
+import { isTouchDevice } from '../ui/TouchControls';
 import { FIGHTER_ROSTER, rosterEntry } from '../config/roster';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { GameAudio } from '../systems/GameAudio';
@@ -66,7 +68,8 @@ export class StatsScene extends Phaser.Scene {
   }
 
   private button(x: number, y: number, width: number, label: string, color: number, action: () => void) {
-    const bg = this.add.rectangle(x, y, width, 40, color, 0.92).setOrigin(0, 0.5)
+    const height = isTouchDevice(this.game) ? GAME_CONFIG.TOUCH.MIN_TARGET : 40;
+    const bg = this.add.rectangle(x, y, width, height, color, 0.92).setOrigin(0, 0.5)
       .setStrokeStyle(2, 0x7fd4ff, 0.7).setInteractive({ useHandCursor: true });
     bg.on('pointerover', () => bg.setStrokeStyle(2, 0xffb02e, 1));
     bg.on('pointerout', () => bg.setStrokeStyle(2, 0x7fd4ff, 0.7));

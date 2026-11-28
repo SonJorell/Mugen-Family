@@ -250,6 +250,24 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   try/catch). `touch-action: none`, `overscroll-behavior: none`, `user-scalable=no` y bloqueo de
   gestos de iOS. Pruebas en `tests/mobile-orientation.spec.ts`.
 
+### [x] MOB-03 · Menús táctiles
+- **Hacer:** que menú, selección, pausa, configuración, controles y arcade se usen solo con toques,
+  con zonas de toque de ~44 px CSS; botón de pausa táctil en la pelea; audio que se desbloquea con
+  el primer toque (iOS).
+- **Terminado cuando:** una prueba en emulación móvil va de menú → selección → pelea → pausa →
+  reiniciar solo con toques, y otra mide cada zona tocable de cada pantalla.
+- **Hecho:** `GAME_CONFIG.TOUCH.MIN_TARGET` (72 unidades del lienzo ≈ 44 px CSS en un teléfono de
+  430 px de alto en horizontal, 41 px en uno de 412). En pantallas táctiles: filas del menú, caras y
+  botones de la selección, botones del arcade y de estadísticas, pestañas y botones de Controles y
+  filas de la pausa crecen a ese tamaño (en práctica, las herramientas pasan a una segunda columna);
+  la lista de movimientos tiene botones para cambiar de página y cerrar; la pelea muestra un botón
+  «II» de 72 × 72. Configuración se reorganizó en pestañas con filas altas y botones − / + cuadrados
+  (en todos los dispositivos; las flechas siguen recorriendo todas las filas en el mismo orden).
+  El arcade ganó botones «Menú», «Cambiar color» y «Ver créditos», que antes solo existían como
+  teclas. Botón de pantalla completa en la portada en táctil. El audio lo desbloquea Phaser en el
+  primer toque y `MobileShell` lo reanuda si iOS lo suspende. Excepción: las filas de teclas de
+  Controles siguen pequeñas porque solo sirven con teclado. Pruebas en `tests/mobile-menus.spec.ts`.
+
 ## Calidad y proceso
 
 ### [~] CAL-04 · Limpiar versiones viejas de sprites

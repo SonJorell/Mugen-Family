@@ -57,6 +57,15 @@ export function installMobileShell(game: Phaser.Game): void {
   document.getElementById('rotate-fullscreen')?.addEventListener('click', () => enterFullscreen(game));
   game.scale.on(Phaser.Scale.Events.ENTER_FULLSCREEN, lockLandscape);
 
+  // iOS only starts Web Audio inside a touch handler. Phaser unlocks it on the first touch; this also
+  // brings it back after iOS suspends or interrupts it (a call, another app, the screen locking).
+  const wakeAudio = () => {
+    const context = (game.sound as Phaser.Sound.WebAudioSoundManager).context;
+    if (context && context.state !== 'running' && context.state !== 'closed') void context.resume().catch(() => undefined);
+  };
+  document.addEventListener('touchend', wakeAudio, { passive: true });
+  document.addEventListener('pointerup', wakeAudio, { passive: true });
+
   // iOS Safari ignores user-scalable=no: block pinch and double-tap zoom by hand.
   const stop = (event: Event) => event.preventDefault();
   document.addEventListener('gesturestart', stop);

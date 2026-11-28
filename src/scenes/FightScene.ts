@@ -146,9 +146,12 @@ export class FightScene extends Phaser.Scene {
       this.add.ellipse(fighter.x, GAME_CONFIG.FLOOR_Y + 2, 150, 16, 0x09121a, 0.26).setDepth(1));
     this.createSystems();
     // No keyboard footer during the fight (Jorell): the keys are in the pause menu's move list.
-    this.add.text(GAME_CONFIG.WIDTH - 26, 92, 'Pausa · Esc', {
-      fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'bold', ...CHIP_PRIMARY, padding: { x: 12, y: 8 },
-    }).setOrigin(1, 0).setScrollFactor(0).setDepth(60).setInteractive({ useHandCursor: true })
+    // On touch screens the chip becomes a thumb-sized pause button (TOUCH.MIN_TARGET).
+    const touchPause = isTouchDevice(this.game), side = GAME_CONFIG.TOUCH.MIN_TARGET;
+    this.add.text(GAME_CONFIG.WIDTH - 26, 92, touchPause ? 'II' : 'Pausa · Esc', {
+      fontFamily: FONT_UI, fontSize: touchPause ? '30px' : '16px', fontStyle: 'bold', ...CHIP_PRIMARY, padding: { x: 12, y: 8 },
+      ...(touchPause ? { fixedWidth: side, fixedHeight: side, align: 'center', padding: { x: 0, y: (side - 36) / 2 } } : {}),
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(60).setName('fight-pause').setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseFight());
 
     this.debugKey = this.input.keyboard!.addKey('F1');

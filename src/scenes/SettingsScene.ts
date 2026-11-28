@@ -6,11 +6,18 @@ import Phaser from 'phaser';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { GameAudio } from '../systems/GameAudio';
 import { toggleFullscreen } from '../systems/MobileShell';
+import { GAME_CONFIG } from '../config/gameConfig';
+import { isTouchDevice } from '../ui/TouchControls';
 import { FONT_UI, FONT_IMPACT } from '../ui/fonts';
 import { drawArcadeBackdrop } from '../ui/PanelChrome';
 
+/** Tabs of the settings screen; each row names its page. */
+const PAGES = ['Pantalla y audio', 'Música y teclas'] as const;
+
 type Row = {
   label: string;
+  /** Index in PAGES; «Volver» has none and is always visible. */
+  page?: number;
   value: () => string;
   /** Fill of the level bar, 0–1, for rows adjusted with ← →. */
   level?: () => number;
@@ -23,6 +30,8 @@ export class SettingsScene extends Phaser.Scene {
   private selectedIndex = 0;
   private returnData: Record<string, unknown> = {};
   private rows: Row[] = [];
+  private page = 0;
+  private pages: { container: Phaser.GameObjects.Container; tab: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }[] = [];
   private rowObjects: { bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; value: Phaser.GameObjects.Text;
     bar?: Phaser.GameObjects.Rectangle; barBack?: Phaser.GameObjects.Rectangle }[] = [];
 
@@ -32,6 +41,7 @@ export class SettingsScene extends Phaser.Scene {
     this.returnData = { ...(data ?? {}) };
     delete this.returnData.selectionPhase;
     this.selectedIndex = 0;
+    this.page = 0;
     this.rowObjects = [];
   }
 
@@ -42,54 +52,63 @@ export class SettingsScene extends Phaser.Scene {
     this.rows = [
       {
         label: 'Pantalla completa',
+        page: 0,
         value: () => this.scale.isFullscreen ? 'Sí' : 'No',
         activate: () => this.toggleFullscreen(),
         adjust: () => this.toggleFullscreen(),
       },
       {
         label: 'Música',
+        page: 0,
         value: () => audio.muted ? 'Apagada' : 'Activada',
         activate: () => audio.toggle(),
         adjust: () => audio.toggle(),
       },
       {
         label: 'Volumen de la música',
+        page: 0,
         value: () => `${Math.round(audio.volume / 0.7 * 100)}%`,
         level: () => audio.volume / 0.7,
         adjust: direction => audio.changeVolume(direction * 0.07),
       },
       {
         label: 'Volumen general',
+        page: 0,
         value: () => `${Math.round(audio.masterVolume * 100)}%`,
         level: () => audio.masterVolume,
         adjust: direction => { audio.changeMasterVolume(direction * 0.1); this.sound.play('hit-light', { volume: 0.5 }); },
       },
       {
         label: 'Volumen de efectos',
+        page: 0,
         value: () => `${Math.round(audio.sfxVolume * 100)}%`,
         level: () => audio.sfxVolume,
         adjust: direction => { audio.changeSfxVolume(direction * 0.1); this.sound.play('hit-heavy', { volume: 0.6 }); },
       },
       {
         label: 'Volumen del locutor',
+        page: 0,
         value: () => `${Math.round(audio.announcerVolume * 100)}%`,
         level: () => audio.announcerVolume,
         adjust: direction => { audio.changeAnnouncerVolume(direction * 0.1); this.sound.play('announcer-fight'); },
       },
       {
         label: 'Música del menú',
+        page: 1,
         value: () => audio.menuTrack === 'cinturao' ? 'Cinturão de Elite' : 'Original',
         activate: () => audio.toggleMenuTrack(),
         adjust: () => audio.toggleMenuTrack(),
       },
       {
         label: 'Música de combate',
+        page: 1,
         value: () => audio.fightTrack === 'hardline' ? 'Hardline Beatdown' : 'Original',
         activate: () => audio.toggleFightTrack(),
         adjust: () => audio.toggleFightTrack(),
       },
       {
         label: 'Teclas de J1 y J2',
+        page: 1,
         value: () => 'Cambiar ›',
         activate: () => this.scene.start('ControlsScene', this.returnData),
       },
@@ -97,43 +116,60 @@ export class SettingsScene extends Phaser.Scene {
     ];
 
     drawArcadeBackdrop(this, 0.84);
+    const touch = isTouchDevice(this.game);
     this.add.text(96, 32, 'CONFIGURACIÓN', { fontFamily: FONT_IMPACT, fontSize: '56px', color: '#fff7ec' });
-    this.add.text(100, 102, 'Pantalla, audio y teclas. Los cambios se guardan solos.', {
+    this.add.text(100, 102, touch ? 'Toca una pestaña y luego la fila; − y + ajustan. Se guarda solo.' : 'Pantalla, audio y teclas. Los cambios se guardan solos.', {
       fontFamily: FONT_UI, fontSize: '19px', color: '#7fd4ff',
     });
-    this.add.text(100, 144, 'PANTALLA', { fontFamily: FONT_UI, fontSize: '15px', fontStyle: 'bold', color: '#ffb02e' });
-    this.add.text(100, 214, 'AUDIO', { fontFamily: FONT_UI, fontSize: '15px', fontStyle: 'bold', color: '#ffb02e' });
-    this.add.text(100, 560, 'CONTROLES', { fontFamily: FONT_UI, fontSize: '15px', fontStyle: 'bold', color: '#ffb02e' });
 
-    const ys = [182, 250, 294, 338, 382, 426, 470, 514, 598, 650];
-    this.rows.forEach((row, i) => {
-      const y = ys[i], back = i === this.rows.length - 1;
-      const bg = this.add.rectangle(96, y, back ? 240 : 760, 40, 0x1f6fd6, 0.4).setOrigin(0, 0.5)
+    // Rows live on pages (tabs) so every row can be tall enough for a thumb; arrow keys still walk
+    // through all of them in order and the page follows the selected row.
+    const rowH = touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 60, pitch = rowH + 10, firstY = touch ? 244 : 254;
+    const backIndex = this.rows.length - 1;
+    this.pages = PAGES.map((title, page) => {
+      const container = this.add.container(0, 0);
+      const x = 96 + page * 330;
+      const tab = this.add.rectangle(x, 170, 316, rowH, 0x0c1c29, 0.8).setOrigin(0, 0.5).setName(`settings-tab-${page}`)
         .setInteractive({ useHandCursor: true });
-      const label = this.add.text(back ? 216 : 120, y, row.label, {
-        fontFamily: back ? FONT_IMPACT : FONT_UI, fontSize: back ? '24px' : '22px', color: '#fff7ec',
+      const label = this.add.text(x + 158, 170, title, { fontFamily: FONT_UI, fontSize: '20px', fontStyle: 'bold', color: '#d3dce2' }).setOrigin(0.5);
+      tab.on('pointerdown', () => { this.selectedIndex = this.rows.findIndex(row => row.page === page); this.refresh(); });
+      return { container, tab, label };
+    });
+    const slot = new Map<number, number>();
+    this.rows.forEach((row, i) => {
+      const back = i === backIndex;
+      const n = slot.get(row.page ?? -1) ?? 0; slot.set(row.page ?? -1, n + 1);
+      // «Volver» sits in the top-right corner, outside the pages.
+      const y = back ? 66 : firstY + n * pitch, left = back ? 964 : 96, width = back ? 220 : 1088;
+      const bg = this.add.rectangle(left, y, width, back ? Math.max(rowH, 64) : rowH, 0x1f6fd6, 0.4).setOrigin(0, 0.5)
+        .setName(`settings-row-${i}`).setInteractive({ useHandCursor: true });
+      const label = this.add.text(back ? left + width / 2 : 120, y, row.label, {
+        fontFamily: back ? FONT_IMPACT : FONT_UI, fontSize: back ? '26px' : '22px', color: '#fff7ec',
       }).setOrigin(back ? 0.5 : 0, 0.5);
-      const value = this.add.text(row.level ? 612 : 830, y, '', {
+      const value = this.add.text(row.level ? 760 : 1160, y, '', {
         fontFamily: FONT_UI, fontSize: '22px', fontStyle: 'bold', color: '#7fd4ff',
       }).setOrigin(1, 0.5);
       const objects: (typeof this.rowObjects)[number] = { bg, label, value };
+      const parts: Phaser.GameObjects.GameObject[] = [bg, label, value];
       if (row.level) {
-        objects.barBack = this.add.rectangle(632, y, 150, 10, 0x2f86f0).setOrigin(0, 0.5);
-        objects.bar = this.add.rectangle(632, y, 150, 10, 0x7fd4ff).setOrigin(0, 0.5);
-        this.smallButton(800, y, '−', () => { this.selectedIndex = i; row.adjust!(-1); this.refresh(); });
-        this.smallButton(838, y, '+', () => { this.selectedIndex = i; row.adjust!(1); this.refresh(); });
+        objects.barBack = this.add.rectangle(780, y, 150, 10, 0x2f86f0).setOrigin(0, 0.5);
+        objects.bar = this.add.rectangle(780, y, 150, 10, 0x7fd4ff).setOrigin(0, 0.5);
+        parts.push(objects.barBack, objects.bar,
+          this.smallButton(1012, y, rowH, '−', `settings-minus-${i}`, () => { this.selectedIndex = i; row.adjust!(-1); this.refresh(); }),
+          this.smallButton(1012 + rowH + 16, y, rowH, '+', `settings-plus-${i}`, () => { this.selectedIndex = i; row.adjust!(1); this.refresh(); }));
       }
       bg.on('pointerover', () => { this.selectedIndex = i; this.refresh(); });
       bg.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         this.selectedIndex = i;
         if (row.activate) row.activate();
-        else if (row.adjust) row.adjust(pointer.x > 720 ? 1 : -1);
+        else if (row.adjust) row.adjust(pointer.x > 900 ? 1 : -1);
         this.refresh();
       });
+      if (row.page !== undefined) this.pages[row.page].container.add(parts);
       this.rowObjects.push(objects);
     });
 
-    this.add.text(96, 690, '↑ ↓  Elegir     ← →  Ajustar     Enter  Cambiar     Esc  Volver', {
+    if (!touch) this.add.text(96, 690, '↑ ↓  Elegir     ← →  Ajustar     Enter  Cambiar     Esc  Volver', {
       fontFamily: FONT_UI, fontSize: '16px', color: '#d3dce2',
     });
 
@@ -160,10 +196,12 @@ export class SettingsScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private smallButton(x: number, y: number, text: string, action: () => void): void {
-    this.add.text(x, y, text, {
-      fontFamily: FONT_UI, fontSize: '22px', color: '#fff7ec', backgroundColor: '#0e3a80', padding: { x: 9, y: 2 },
-    }).setOrigin(0.5).setDepth(5).setInteractive({ useHandCursor: true }).on('pointerdown', action);
+  /** Square − / + button as tall as the row. */
+  private smallButton(x: number, y: number, size: number, text: string, name: string, action: () => void): Phaser.GameObjects.Text {
+    return this.add.text(x, y, text, {
+      fontFamily: FONT_UI, fontSize: '30px', fontStyle: 'bold', color: '#fff7ec', backgroundColor: '#0e3a80',
+      fixedWidth: size, fixedHeight: size, align: 'center', padding: { x: 0, y: (size - 38) / 2 },
+    }).setOrigin(0, 0.5).setName(name).setInteractive({ useHandCursor: true }).on('pointerdown', action);
   }
 
   private navigate(delta: number): void {
@@ -172,6 +210,15 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private refresh(): void {
+    const page = this.rows[this.selectedIndex].page;
+    // «Volver» keeps the page that was on screen.
+    if (page !== undefined) this.page = page;
+    this.pages.forEach((p, i) => {
+      const on = i === this.page;
+      p.container.setVisible(on);
+      p.tab.setFillStyle(on ? 0x1f6fd6 : 0x0c1c29, on ? 1 : 0.8).setStrokeStyle(on ? 2 : 1, on ? 0x7fd4ff : 0x2c4a60);
+      p.label.setColor(on ? '#7fd4ff' : '#d3dce2');
+    });
     this.rows.forEach((row, i) => {
       const o = this.rowObjects[i]; if (!o) return;
       const selected = i === this.selectedIndex;

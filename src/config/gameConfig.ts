@@ -175,6 +175,11 @@ export const GAME_CONFIG = {
     EXTRA_POINTERS: 3,
     PAD: { x: 190, y: 575, gap: 88 },
     ACTIONS: { x: 1000, y: 560, gap: 104 },
+    /**
+     * Smallest side of anything tapped in the menus on a touch screen (canvas units). 72 units are
+     * about 44 CSS px on a phone 430 px tall in landscape, 41 px on one 412 px tall.
+     */
+    MIN_TARGET: 72,
   },
 
   /**

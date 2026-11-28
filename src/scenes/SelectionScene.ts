@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { isTouchDevice } from '../ui/TouchControls';
 import { CLASSIC_STAGES, REGIONAL_STAGES, neighbouringStage } from '../config/stageRoute';
 import { ASSET_BASE } from '../config/assetBase';
 import { CPU_DIFFICULTIES, CpuDifficulty, GAME_CONFIG, GAME_MODES, GameMode, normalizeDifficulty, normalizeMode } from '../config/gameConfig';
@@ -132,11 +133,14 @@ export class SelectionScene extends Phaser.Scene {
   }
   private button(x: number, y: number, width: number, label: string, action: () => void, primary = false) {
     // Primary: Electric Orange chip; secondary: ink glass. Hover rims them in gold.
-    const rect = this.clickable(this.rectangle(x, y, width, 46, primary ? C.primary : C.ink, primary ? 1 : 0.82), action);
+    const rect = this.clickable(this.rectangle(x, y, width, this.buttonHeight(46), primary ? C.primary : C.ink, primary ? 1 : 0.82), action);
     rect.on('pointerover', () => rect.setStrokeStyle(3, C.gold));
     rect.on('pointerout', () => rect.setStrokeStyle());
     this.text(x, y - 14, label, 22, primary ? CSS.white : CSS.ivory, true, primary);
   }
+  /** True on touch screens: buttons and faces grow to TOUCH.MIN_TARGET. */
+  private get touch(): boolean { return isTouchDevice(this.game); }
+  private buttonHeight(height: number): number { return this.touch ? Math.max(height, GAME_CONFIG.TOUCH.MIN_TARGET) : height; }
   private clickable(rect: Phaser.GameObjects.Rectangle, action: () => void) {
     this.hitTargets.push({ bounds: rect.getBounds(), action });
     return rect.setInteractive({ useHandCursor: true });
@@ -322,8 +326,9 @@ export class SelectionScene extends Phaser.Scene {
     }
     const activeChoice = this.activeSide === 'player' ? this.playerChoice : this.opponentChoice;
     // Small faces of the whole roster in one row at the top centre, with each side's cursor.
-    const STEP = Math.min(80, 384 / Math.max(1, FIGHTER_ROSTER.length - 1));
-    const TILE = Math.min(70, STEP - 6), TOP = 132;
+    // On touch screens every face is at least TOUCH.MIN_TARGET wide, so the row grows.
+    const STEP = this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET + 8 : Math.min(80, 384 / Math.max(1, FIGHTER_ROSTER.length - 1));
+    const TILE = this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET + 2 : Math.min(70, STEP - 6), TOP = 132;
     FIGHTER_ROSTER.forEach((fighter, index) => {
       const x = 640 + (index - (FIGHTER_ROSTER.length - 1) / 2) * STEP, y = TOP;
       const p1 = this.playerChoice.characterId === fighter.id, p2 = this.opponentChoice.characterId === fighter.id;
@@ -354,20 +359,21 @@ export class SelectionScene extends Phaser.Scene {
     // 2×2 grid of equal buttons: match settings on top (Rival · CPU), navigation below (Volver · Continuar).
     // Without a CPU the Rival button spans the whole top row.
     const COL = 232, W = 220, left = 640 - COL / 2, right = 640 + COL / 2;
+    const [top, bottom] = this.touch ? [506, 586] : [528, 584];
     const row = this.collect(() => {
       const cycleMode = () => { this.mode = GAME_MODES[(GAME_MODES.indexOf(this.mode) + 1) % GAME_MODES.length]; this.render(); };
       if (this.mode === 'cpu') {
-        this.arcadeButton(left, 528, W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode);
-        this.arcadeButton(right, 528, W, 'CPU: ' + GAME_CONFIG.CPU_DIFFICULTY[this.difficulty].label, () => this.cycleDifficulty());
-      } else this.arcadeButton(640, 528, COL + W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode);
-      this.arcadeButton(left, 584, W, 'Volver', () => this.back());
-      this.arcadeButton(right, 584, W, 'Continuar', () => this.confirm(), true);
+        this.arcadeButton(left, top, W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode);
+        this.arcadeButton(right, top, W, 'CPU: ' + GAME_CONFIG.CPU_DIFFICULTY[this.difficulty].label, () => this.cycleDifficulty());
+      } else this.arcadeButton(640, top, COL + W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode);
+      this.arcadeButton(left, bottom, W, 'Volver', () => this.back());
+      this.arcadeButton(right, bottom, W, 'Continuar', () => this.confirm(), true);
     });
     if (fresh) this.enter(row, { y: 40, alpha: 0 }, { duration: 340, delay: 420 });
   }
   /** Dark plate with a cream outline; the primary one is a cream plate with dark lettering. */
   private arcadeButton(x: number, y: number, width: number, label: string, action: () => void, primary = false): void {
-    const rect = this.clickable(this.rectangle(x, y, width, 44, primary ? C.primary : C.ink, primary ? 1 : 0.82), action)
+    const rect = this.clickable(this.rectangle(x, y, width, this.buttonHeight(44), primary ? C.primary : C.ink, primary ? 1 : 0.82), action)
       .setStrokeStyle(2, C.ivory, primary ? 0.9 : 0.7);
     rect.on('pointerover', () => rect.setStrokeStyle(3, C.gold, 1));
     rect.on('pointerout', () => rect.setStrokeStyle(2, C.ivory, primary ? 0.9 : 0.7));
@@ -427,9 +433,10 @@ export class SelectionScene extends Phaser.Scene {
       if (fresh) this.enter(tile, { scaleY: 0.04, alpha: 0 }, { duration: 400, delay: 160 + i * 55, ease: 'Back.easeOut' });
       else if (selected && changed) this.enter([thumb, border], { scaleX: 0.9, scaleY: 0.9 }, { duration: 260, ease: 'Back.easeOut' });
     });
-    this.button(164, 630, 216, 'Luchadores', () => this.back());
-    this.button(640, 630, 300, regional ? 'Ver arenas clásicas' : 'Ver circuito de Arica', () => this.switchStagePage());
-    this.button(1072, 630, 288, '¡A pelear!', () => this.confirm(), true);
+    const buttonsY = this.touch ? 618 : 630;
+    this.button(164, buttonsY, 216, 'Luchadores', () => this.back());
+    this.button(640, buttonsY, 300, regional ? 'Ver arenas clásicas' : 'Ver circuito de Arica', () => this.switchStagePage());
+    this.button(1072, buttonsY, 288, '¡A pelear!', () => this.confirm(), true);
   }
   private renderVersus(): void {
     this.title.setText('COMBATE LISTO'); this.steps.setText('Luchadores ✓   /   Escenario ✓');

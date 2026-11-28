@@ -3,6 +3,8 @@
 // ============================================================
 
 import Phaser from 'phaser';
+import { GAME_CONFIG } from '../config/gameConfig';
+import { isTouchDevice } from '../ui/TouchControls';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { GameAudio } from '../systems/GameAudio';
 import {
@@ -114,10 +116,12 @@ export class ControlsScene extends Phaser.Scene {
 
   private render(): void {
     this.content.removeAll(true);
+    // Touch screens: thumb-sized tabs and buttons. The key rows only matter with a keyboard.
+    const touch = isTouchDevice(this.game);
     // Player tabs.
     (['p1', 'p2'] as const).forEach((slot, i) => {
       const active = this.slot === slot, x = 96 + i * 200;
-      const tab = this.add.rectangle(x, 128, 186, 44, active ? 0x1f6fd6 : 0x0c1c29, active ? 1 : 0.7).setOrigin(0, 0.5)
+      const tab = this.add.rectangle(x, 128, 186, touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 44, active ? 0x1f6fd6 : 0x0c1c29, active ? 1 : 0.7).setOrigin(0, 0.5)
         .setStrokeStyle(active ? 2 : 1, active ? 0x7fd4ff : 0x2c4a60).setInteractive({ useHandCursor: true });
       tab.on('pointerdown', () => { if (!active) this.switchSlot(); });
       this.content.add(tab);
@@ -126,7 +130,7 @@ export class ControlsScene extends Phaser.Scene {
     const keys = this.bindings[this.slot];
     REMAPPABLE.forEach((action, i) => {
       const y = 186 + i * 37, selected = i === this.selectedIndex;
-      const bg = this.add.rectangle(96, y, 640, 33, 0x1f6fd6, selected ? 0.95 : 0.35).setOrigin(0, 0.5)
+      const bg = this.add.rectangle(96, y, 640, 33, 0x1f6fd6, selected ? 0.95 : 0.35).setOrigin(0, 0.5).setName('controls-key-row')
         .setInteractive({ useHandCursor: true });
       if (selected) bg.setStrokeStyle(2, 0x7fd4ff);
       bg.on('pointerdown', () => { this.selectedIndex = i; this.activate(); });
@@ -137,14 +141,16 @@ export class ControlsScene extends Phaser.Scene {
     });
     const extraY = 186 + REMAPPABLE.length * 37 + 8;
     ['Restaurar valores', 'Volver'].forEach((label, j) => {
-      const i = REMAPPABLE.length + j, selected = i === this.selectedIndex, y = extraY + j * 42;
-      const bg = this.add.rectangle(96, y, 260, 36, j === 0 ? 0x4a2338 : 0x1f6fd6, selected ? 0.95 : 0.45).setOrigin(0, 0.5)
+      const i = REMAPPABLE.length + j, selected = i === this.selectedIndex;
+      const x = touch ? 790 : 96, y = touch ? 540 + j * 84 : extraY + j * 42;
+      const bg = this.add.rectangle(x, y, touch ? 340 : 260, touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 36, j === 0 ? 0x4a2338 : 0x1f6fd6, selected ? 0.95 : 0.45).setOrigin(0, 0.5)
         .setInteractive({ useHandCursor: true });
       if (selected) bg.setStrokeStyle(2, 0x7fd4ff);
       bg.on('pointerdown', () => { this.selectedIndex = i; this.activate(); });
       this.content.add(bg);
-      this.text(116, y, label, 19, selected ? AQUA : INK, true);
+      this.text(x + 20, y, label, 19, selected ? AQUA : INK, true);
     });
+    if (touch) this.text(790, 480, 'Los botones en pantalla se ajustan en Configuración.', 15, MUTED);
     // Side notes: gamepad layout and the message line.
     this.text(790, 186, 'MANDO (1 → J1, 2 → J2)', 16, GOLD, true);
     ['Cruceta o stick: moverse y saltar', 'X / Y: puño suave / fuerte', 'A / B: patada suave / fuerte',

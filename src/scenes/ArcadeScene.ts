@@ -4,6 +4,7 @@
 
 import Phaser from 'phaser';
 import { GAME_CONFIG } from '../config/gameConfig';
+import { isTouchDevice } from '../ui/TouchControls';
 import { FIGHTER_PALETTES, FIGHTER_ROSTER, fighterPalette, normalizeChoice, rosterEntry } from '../config/roster';
 import { ArcadeRun, ArcadeStep, buildLadder, newRun } from '../config/arcade';
 import { menuArtKey, playUiSound } from '../config/characters';
@@ -132,6 +133,18 @@ export class ArcadeScene extends Phaser.Scene {
     return image;
   }
 
+  /** A tappable button; on touch screens it is at least TOUCH.MIN_TARGET tall. */
+  private button(x: number, y: number, width: number, label: string, action: () => void, primary = false, name?: string, height = 48) {
+    if (isTouchDevice(this.game)) height = Math.max(height, GAME_CONFIG.TOUCH.MIN_TARGET);
+    const bg = this.add.rectangle(x, y, width, height, primary ? 0xff6a1f : 0x2f86f0).setInteractive({ useHandCursor: true });
+    if (name) bg.setName(name);
+    bg.on('pointerdown', action);
+    this.content.add(bg);
+    const t = this.text(x, y, label, primary ? 24 : 20, primary ? '#0e3a80' : INK, primary, 0.5);
+    t.setOrigin(0.5, 0.5);
+    return bg;
+  }
+
   private help(value: string): void {
     this.content.add(this.add.rectangle(640, 690, 1280, 60, 0x1757c2, 0.95));
     this.text(640, 678, value, 17, MUTED, false, 0.5);
@@ -164,6 +177,9 @@ export class ArcadeScene extends Phaser.Scene {
     });
     const palette = FIGHTER_PALETTES[this.paletteIndex];
     this.text(640, 616, `Color · ${palette.name}`, 19, PINK, false, 0.5);
+    // Everything the keys do, also by touch: colour, back to the menu (a second tap on a card starts).
+    this.button(870, 66, 260, 'Cambiar color ›', () => this.move(0, 1), false, 'arcade-color');
+    this.button(1150, 66, 200, 'Menú', () => this.back(), false, 'arcade-back');
     this.help('← →  Luchador     ↑ ↓  Color     Enter  Empezar     Esc  Menú');
   }
 
@@ -188,10 +204,8 @@ export class ArcadeScene extends Phaser.Scene {
     const step = this.ladder[run.step];
     const footerY = startY + this.ladder.length * rowSpacing;
     this.text(800, footerY + 6, `Combate ${run.step + 1} de ${this.ladder.length}`, 20, GOLD, true, 0.5);
-    const fight = this.add.rectangle(800, footerY + 62, 300, 48, 0xff6a1f).setInteractive({ useHandCursor: true });
-    fight.on('pointerdown', () => this.confirm());
-    this.content.add(fight);
-    this.text(800, footerY + 46, step.boss ? '¡Jefe final!' : '¡A pelear!', 24, '#0e3a80', true, 0.5);
+    this.button(800, footerY + 70, 300, step.boss ? '¡Jefe final!' : '¡A pelear!', () => this.confirm(), true, 'arcade-fight');
+    this.button(1150, 66, 200, 'Menú', () => this.back(), false, 'arcade-back');
     this.help('Enter  ¡A pelear!     Esc  Abandonar y volver al menú');
   }
 
@@ -200,13 +214,8 @@ export class ArcadeScene extends Phaser.Scene {
     this.text(640, 120, 'DERROTA', 90, PINK, true, 0.5);
     this.text(640, 250, `${rosterEntry(step.opponent.characterId).name} te ganó en el combate ${run.step + 1} de ${this.ladder.length}.`, 22, INK, false, 0.5);
     this.text(640, 300, '¿Continuar?', 44, INK, true, 0.5);
-    const yes = this.add.rectangle(510, 420, 240, 56, 0xff6a1f).setInteractive({ useHandCursor: true });
-    const no = this.add.rectangle(770, 420, 240, 56, 0x2f86f0).setInteractive({ useHandCursor: true });
-    yes.on('pointerdown', () => this.confirm());
-    no.on('pointerdown', () => this.back());
-    this.content.add([yes, no]);
-    this.text(510, 402, 'Continuar', 26, '#0e3a80', true, 0.5);
-    this.text(770, 402, 'Menú principal', 24, INK, true, 0.5);
+    this.button(510, 420, 240, 'Continuar', () => this.confirm(), true, 'arcade-continue', 56);
+    this.button(770, 420, 240, 'Menú principal', () => this.back(), false, 'arcade-quit', 56);
     if (run.continues) this.text(640, 480, `Continuaciones usadas: ${run.continues}`, 18, MUTED, false, 0.5);
     this.help('Enter  Continuar desde este combate     Esc  Menú principal');
   }
@@ -218,6 +227,7 @@ export class ArcadeScene extends Phaser.Scene {
     this.text(624, 150, fighter.name.toUpperCase(), 36, PINK, true);
     this.text(624, 220, fighter.ending, 22, INK).setWordWrapWidth(600);
     this.text(624, 540, run.continues ? `Completado con ${run.continues} continuación${run.continues === 1 ? '' : 'es'}.` : 'Completado sin continuar. ¡Impecable!', 18, AQUA);
+    this.button(1100, 620, 240, 'Ver créditos', () => this.confirm(), true, 'arcade-credits');
     this.help('Enter  Ver créditos');
   }
 }
