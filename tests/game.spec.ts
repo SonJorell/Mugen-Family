@@ -258,6 +258,11 @@ test('movement gallery can be opened twice and change backgrounds each time', as
     expect(errors).toEqual([]);
     await page.keyboard.press('KeyE');
     await expect.poll(() => page.evaluate(() => (window as any).__game.scene.getScene('CharacterTestScene').manifest.characterId)).toBe('cesar');
+    // A fighter not downloaded yet reopens the gallery behind the loading screen (MOB-01): wait for it.
+    await page.waitForFunction(() => {
+      const s = (window as any).__game.scene.getScene('CharacterTestScene');
+      return s.scene.isActive() && !s.load.isLoading() && s.fighter?.sprite?.active;
+    });
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => (window as any).__game.scene.isActive('MenuScene'));

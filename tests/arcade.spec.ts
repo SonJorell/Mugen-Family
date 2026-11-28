@@ -98,7 +98,8 @@ test('arcade: pick a fighter, climb a ladder of rising difficulty, continue afte
 test('arcade keeps all fighter cards and the ladder start button within the playable screen', async ({ page }) => {
   await openArcade(page);
   const bounds = () => page.evaluate(() => (window as any).__game.scene.getScene('ArcadeScene').content.list
-    .filter((c: any) => c.input?.enabled).map((c: any) => {
+    // Fighter cards only (the «Menú» and «Cambiar color» buttons are named arcade-…).
+    .filter((c: any) => c.input?.enabled && !c.name?.startsWith('arcade-')).map((c: any) => {
       const b = c.getBounds(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
     }));
   const cards = await bounds(); expect(cards).toHaveLength(7);
@@ -112,8 +113,11 @@ test('arcade keeps all fighter cards and the ladder start button within the play
   });
   expect(pickFit).toBe(true);
   await page.keyboard.press('Enter');
-  const buttons = await bounds(); expect(buttons).toHaveLength(1);
-  expect(buttons[0].bottom).toBeLessThan(660);
+  const fight = await page.evaluate(() => {
+    const b = (window as any).__game.scene.getScene('ArcadeScene').content.getByName('arcade-fight').getBounds();
+    return { top: b.top, bottom: b.bottom };
+  });
+  expect(fight.bottom).toBeLessThan(660);
 });
 
 test('arcade: losing offers continue or menu, and Esc returns to the main menu', async ({ page }) => {

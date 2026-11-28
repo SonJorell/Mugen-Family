@@ -26,7 +26,13 @@ test('Tata is selectable as the fifth fighter with complete transparent animatio
   expect(await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').playerChoice.characterId)).toBe('tata');
   const animations = await page.evaluate(async () => {
     const s = (window as any).__game.scene.getScene('SelectionScene');
-    const { createCharacterLoader, getManifest } = await import('/src/config/characters.ts');
+    const { createCharacterLoader, getManifest, queueFightAssets } = await import('/src/config/characters.ts');
+    // Fighters download on demand (MOB-01): fetch Tata's sprites the way a fight or the gallery does.
+    await new Promise<void>(resolve => {
+      if (!queueFightAssets(s, ['tata'], { fightAudio: false })) { resolve(); return; }
+      s.load.once('complete', () => resolve());
+      s.load.start();
+    });
     const m = getManifest(s, 'tata'), { registry } = createCharacterLoader(s, m);
     return Object.keys(m.animations).map(name => {
       const frames = registry.get(name).frames;
