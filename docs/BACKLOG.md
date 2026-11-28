@@ -268,6 +268,19 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   primer toque y `MobileShell` lo reanuda si iOS lo suspende. Excepción: las filas de teclas de
   Controles siguen pequeñas porque solo sirven con teclado. Pruebas en `tests/mobile-menus.spec.ts`.
 
+### [x] MOB-04 · Ajustes de los controles táctiles
+- **Hacer:** en Configuración, tamaño (80 / 100 / 120 %), opacidad y modo zurdo de los botones en
+  pantalla, guardados en `localStorage`; vibración corta al conectar o recibir golpes con
+  `navigator.vibrate`, con opción para desactivarla. Valores en `GAME_CONFIG.TOUCH`.
+- **Terminado cuando:** una prueba cambia las opciones con toques y ve que persisten al recargar.
+- **Hecho:** pestaña «Táctil» en Configuración; `systems/DeviceSettings.ts` (clave `fighter-device`,
+  valores fuera de rango vuelven al permitido más cercano); `touchLayout()` en `ui/TouchControls.ts`
+  escala cada grupo (cruceta y ataques) alrededor de su centro, lo devuelve a la pantalla y lo
+  refleja en modo zurdo. Vibración solo para el jugador 1 en pantallas táctiles
+  (`TOUCH.VIBRATE_MS`: 18 ms al golpear, 8 al ser bloqueado, 40 al recibir); en iOS no existe
+  `navigator.vibrate` y la fila lo indica. Pruebas en `tests/mobile-touch-settings.spec.ts`
+  (incluye un golpe real que vibra y deja de vibrar con la opción apagada).
+
 ## Calidad y proceso
 
 ### [~] CAL-04 · Limpiar versiones viejas de sprites

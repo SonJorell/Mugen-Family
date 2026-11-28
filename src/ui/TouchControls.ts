@@ -6,12 +6,51 @@ import Phaser from 'phaser';
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { InputState } from '../input/InputManager';
 import { FONT_UI } from './fonts';
+import { DeviceSettings, loadDeviceSettings } from '../systems/DeviceSettings';
 
 type HeldAction = 'moveLeft' | 'moveRight' | 'jump' | 'crouch' | 'lightPunch' | 'heavyPunch' | 'lightKick' | 'heavyKick' | 'block' | 'special' | 'dash';
 /** Actions that fire once per touch, like a key's JustDown; the rest act while held. */
 const PRESS_ACTIONS: ReadonlySet<HeldAction> = new Set(['jump', 'lightPunch', 'heavyPunch', 'lightKick', 'heavyKick', 'special', 'dash']);
 
 interface TouchButton { action: HeldAction; x: number; y: number; r: number; label: string; color: number; shape: Phaser.GameObjects.Arc; text: Phaser.GameObjects.Text; }
+
+type ButtonSpec = Omit<TouchButton, 'shape' | 'text'>;
+
+/**
+ * Where each button goes: the pad bottom-left and the attacks bottom-right (swapped in left-handed
+ * mode). Each group grows or shrinks around its own centre and is then nudged back on screen.
+ */
+export function touchLayout(settings: Pick<DeviceSettings, 'touchScale' | 'leftHanded'>): ButtonSpec[] {
+  const layout = GAME_CONFIG.TOUCH, pad = layout.PAD, act = layout.ACTIONS, r = layout.BUTTON_RADIUS;
+  const padGroup: ButtonSpec[] = [
+    { action: 'moveLeft', x: pad.x - pad.gap, y: pad.y, r, label: '◀', color: 0x2a3d55 },
+    { action: 'moveRight', x: pad.x + pad.gap, y: pad.y, r, label: '▶', color: 0x2a3d55 },
+    { action: 'jump', x: pad.x, y: pad.y - pad.gap, r, label: '▲', color: 0x2a3d55 },
+    { action: 'crouch', x: pad.x, y: pad.y + pad.gap, r, label: '▼', color: 0x2a3d55 },
+  ];
+  const actionGroup: ButtonSpec[] = [
+    { action: 'lightPunch', x: act.x, y: act.y, r, label: 'PS', color: 0xb04a73 },
+    { action: 'heavyPunch', x: act.x + act.gap, y: act.y, r, label: 'PF', color: 0xb04a73 },
+    { action: 'special', x: act.x + act.gap * 2, y: act.y, r, label: 'SP', color: 0xc98b2e },
+    { action: 'lightKick', x: act.x, y: act.y + act.gap, r, label: 'KS', color: 0x3a7f8a },
+    { action: 'heavyKick', x: act.x + act.gap, y: act.y + act.gap, r, label: 'KF', color: 0x3a7f8a },
+    { action: 'block', x: act.x + act.gap * 2, y: act.y + act.gap, r, label: 'BL', color: 0x4b4f63 },
+    // Dash with the d-pad direction held; a double tap on ◀ or ▶ also dashes.
+    { action: 'dash', x: act.x - act.gap, y: act.y + act.gap, r: r * 0.85, label: 'DS', color: 0x5a4b8a },
+  ];
+  const W = GAME_CONFIG.WIDTH, H = GAME_CONFIG.HEIGHT, m = layout.EDGE_MARGIN, k = settings.touchScale;
+  const place = (group: ButtonSpec[]) => {
+    const cx = (Math.min(...group.map(b => b.x - b.r)) + Math.max(...group.map(b => b.x + b.r))) / 2;
+    const cy = (Math.min(...group.map(b => b.y - b.r)) + Math.max(...group.map(b => b.y + b.r))) / 2;
+    const scaled = group.map(b => ({ ...b, x: cx + (b.x - cx) * k, y: cy + (b.y - cy) * k, r: b.r * k }));
+    const left = Math.min(...scaled.map(b => b.x - b.r)), right = Math.max(...scaled.map(b => b.x + b.r));
+    const bottom = Math.max(...scaled.map(b => b.y + b.r));
+    const dx = left < m ? m - left : right > W - m ? W - m - right : 0, dy = bottom > H - m ? H - m - bottom : 0;
+    return scaled.map(b => ({ ...b, x: b.x + dx, y: b.y + dy }));
+  };
+  const all = [...place(padGroup), ...place(actionGroup)];
+  return settings.leftHanded ? all.map(b => ({ ...b, x: W - b.x })) : all;
+}
 
 /** True on devices with a touch screen. */
 export function isTouchDevice(game: Phaser.Game): boolean {
@@ -29,29 +68,21 @@ export class TouchControls {
   private held = new Set<HeldAction>();
   private previous = new Set<HeldAction>();
 
-  constructor(private readonly scene: Phaser.Scene, hideOnKey: (event: KeyboardEvent) => boolean = () => true) {
+  /** Opacity of the buttons at rest (Configuración). */
+  readonly alpha: number;
+
+  constructor(private readonly scene: Phaser.Scene, hideOnKey: (event: KeyboardEvent) => boolean = () => true,
+    settings: DeviceSettings = loadDeviceSettings()) {
     const layout = GAME_CONFIG.TOUCH;
+    this.alpha = settings.touchAlpha;
     scene.input.addPointer(layout.EXTRA_POINTERS);
-    const make = (action: HeldAction, x: number, y: number, label: string, color: number, r: number = layout.BUTTON_RADIUS) => {
-      const shape = scene.add.circle(x, y, r, color, layout.ALPHA).setStrokeStyle(3, 0xffffff, 0.55)
-        .setScrollFactor(0).setDepth(70).setName(`touch-${action}`);
-      const text = scene.add.text(x, y, label, { fontFamily: FONT_UI, fontStyle: 'bold', fontSize: r > 40 ? '26px' : '22px', color: '#ffffff' })
+    for (const b of touchLayout(settings)) {
+      const shape = scene.add.circle(b.x, b.y, b.r, b.color, this.alpha).setStrokeStyle(3, 0xffffff, 0.55)
+        .setScrollFactor(0).setDepth(70).setName(`touch-${b.action}`);
+      const text = scene.add.text(b.x, b.y, b.label, { fontFamily: FONT_UI, fontStyle: 'bold', fontSize: `${Math.round((b.r > 40 * settings.touchScale ? 26 : 22) * settings.touchScale)}px`, color: '#ffffff' })
         .setOrigin(0.5).setScrollFactor(0).setDepth(71);
-      this.buttons.push({ action, x, y, r, label, color, shape, text });
-    };
-    const pad = layout.PAD, act = layout.ACTIONS;
-    make('moveLeft', pad.x - pad.gap, pad.y, '◀', 0x2a3d55);
-    make('moveRight', pad.x + pad.gap, pad.y, '▶', 0x2a3d55);
-    make('jump', pad.x, pad.y - pad.gap, '▲', 0x2a3d55);
-    make('crouch', pad.x, pad.y + pad.gap, '▼', 0x2a3d55);
-    make('lightPunch', act.x, act.y, 'PS', 0xb04a73);
-    make('heavyPunch', act.x + act.gap, act.y, 'PF', 0xb04a73);
-    make('special', act.x + act.gap * 2, act.y, 'SP', 0xc98b2e);
-    make('lightKick', act.x, act.y + act.gap, 'KS', 0x3a7f8a);
-    make('heavyKick', act.x + act.gap, act.y + act.gap, 'KF', 0x3a7f8a);
-    make('block', act.x + act.gap * 2, act.y + act.gap, 'BL', 0x4b4f63);
-    // Dash with the d-pad direction held; a double tap on ◀ or ▶ also dashes.
-    make('dash', act.x - act.gap, act.y + act.gap, 'DS', 0x5a4b8a, layout.BUTTON_RADIUS * 0.85);
+      this.buttons.push({ ...b, shape, text });
+    }
 
     const keyboardHides = (event: KeyboardEvent) => { if (hideOnKey(event)) this.setVisible(false); };
     const touchShows = (pointer: Phaser.Input.Pointer) => { if (pointer.wasTouch) this.setVisible(true); };
@@ -89,7 +120,7 @@ export class TouchControls {
   poll(): Partial<InputState> {
     this.previous = this.held;
     this.held = this.sample();
-    for (const b of this.buttons) b.shape.setFillStyle(b.color, this.held.has(b.action) ? 0.85 : GAME_CONFIG.TOUCH.ALPHA);
+    for (const b of this.buttons) b.shape.setFillStyle(b.color, this.held.has(b.action) ? Math.max(0.85, this.alpha) : this.alpha);
     const state: Partial<InputState> = {};
     for (const action of this.held) {
       state[action] = PRESS_ACTIONS.has(action) ? !this.previous.has(action) : true;

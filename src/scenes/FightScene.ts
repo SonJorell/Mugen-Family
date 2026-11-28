@@ -24,6 +24,7 @@ import { StageTravel } from '../systems/StageTravel';
 import { HitEffects } from '../systems/HitEffects';
 import { TouchControls, isTouchDevice } from '../ui/TouchControls';
 import { orientationBlocked, toggleFullscreen } from '../systems/MobileShell';
+import { DeviceSettings, loadDeviceSettings, vibrate } from '../systems/DeviceSettings';
 import { ComboTracker } from '../systems/ComboTracker';
 import { ComboDisplay } from '../ui/ComboDisplay';
 import { DEFAULT_TRAINING, TrainingOptions, TrainingOverlay } from '../ui/TrainingOverlay';
@@ -54,6 +55,7 @@ export class FightScene extends Phaser.Scene {
   private mode: GameMode = 'cpu';
   private inputManager2: InputManager | null = null;
   private touchControls: TouchControls | null = null;
+  private device: DeviceSettings = loadDeviceSettings();
   private difficulty: CpuDifficulty = GAME_CONFIG.DEFAULT_CPU_DIFFICULTY;
   /** Fixed CPU seed for tests; normal play leaves it undefined. */
   private cpuSeed?: number;
@@ -309,7 +311,8 @@ export class FightScene extends Phaser.Scene {
       const name = keyNameFromCode(event.keyCode, Phaser.Input.Keyboard.KeyCodes as unknown as Record<string, number>);
       return !name || !p2KeySet.has(name);
     };
-    this.touchControls = isTouchDevice(this.game) ? new TouchControls(this, hideOnKey) : null;
+    this.device = loadDeviceSettings();
+    this.touchControls = isTouchDevice(this.game) ? new TouchControls(this, hideOnKey, this.device) : null;
     this.inputManager = new InputManager(this, activeKeys(bindings, 'p1', versus), 0, this.touchControls);
     this.inputManager2 = versus ? new InputManager(this, activeKeys(bindings, 'p2', true), 1) : null;
 
@@ -449,6 +452,12 @@ export class FightScene extends Phaser.Scene {
     }
     this.impacts.spawn(event.x, event.y, strength === 'knockdown' ? 'heavy' : strength, event.defender.facingRight, !!event.crouchBlock);
     this.juice.flashHit(event.defender, event.result === 'blocked');
+    // Phones: a short buzz for player 1's hits (stronger when hit), unless turned off.
+    if (this.touchControls) {
+      const buzz = GAME_CONFIG.TOUCH.VIBRATE_MS;
+      if (event.defender === this.player && event.result === 'hit') vibrate(buzz.HURT, this.device);
+      else if (event.attacker === this.player) vibrate(event.result === 'hit' ? buzz.HIT : buzz.BLOCKED, this.device);
+    }
     const attackerSide: 0 | 1 = event.attacker === this.player ? 0 : 1;
     if (event.counterHit) this.juice.showCallout(attackerSide, '¡CONTRAATAQUE!', '#ff8533');
     else if (event.openedGuard === 'low') this.juice.showCallout(attackerSide, '¡GOLPE BAJO!', '#ffd166');

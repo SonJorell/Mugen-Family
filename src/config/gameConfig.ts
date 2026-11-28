@@ -180,6 +180,13 @@ export const GAME_CONFIG = {
      * about 44 CSS px on a phone 430 px tall in landscape, 41 px on one 412 px tall.
      */
     MIN_TARGET: 72,
+    /** Choices in Configuración: button size, and button opacity at rest. */
+    SCALES: [0.8, 1, 1.2],
+    OPACITIES: [0.2, 0.3, 0.42, 0.55, 0.7],
+    /** Space kept between a scaled button group and the screen edge. */
+    EDGE_MARGIN: 10,
+    /** Vibration (ms) when player 1 lands a hit, has it blocked, or takes one. */
+    VIBRATE_MS: { HIT: 18, BLOCKED: 8, HURT: 40 },
   },
 
   /**

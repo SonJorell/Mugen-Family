@@ -8,11 +8,14 @@ import { GameAudio } from '../systems/GameAudio';
 import { toggleFullscreen } from '../systems/MobileShell';
 import { GAME_CONFIG } from '../config/gameConfig';
 import { isTouchDevice } from '../ui/TouchControls';
+import { canVibrate, DeviceSettings, loadDeviceSettings, saveDeviceSettings, stepOption, vibrate } from '../systems/DeviceSettings';
+
+const TOUCH = GAME_CONFIG.TOUCH;
 import { FONT_UI, FONT_IMPACT } from '../ui/fonts';
 import { drawArcadeBackdrop } from '../ui/PanelChrome';
 
 /** Tabs of the settings screen; each row names its page. */
-const PAGES = ['Pantalla y audio', 'Música y teclas'] as const;
+const PAGES = ['Pantalla y audio', 'Música y teclas', 'Táctil'] as const;
 
 type Row = {
   label: string;
@@ -30,6 +33,7 @@ export class SettingsScene extends Phaser.Scene {
   private selectedIndex = 0;
   private returnData: Record<string, unknown> = {};
   private rows: Row[] = [];
+  private device: DeviceSettings = loadDeviceSettings();
   private page = 0;
   private pages: { container: Phaser.GameObjects.Container; tab: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }[] = [];
   private rowObjects: { bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; value: Phaser.GameObjects.Text;
@@ -42,6 +46,7 @@ export class SettingsScene extends Phaser.Scene {
     delete this.returnData.selectionPhase;
     this.selectedIndex = 0;
     this.page = 0;
+    this.device = loadDeviceSettings();
     this.rowObjects = [];
   }
 
@@ -111,6 +116,35 @@ export class SettingsScene extends Phaser.Scene {
         page: 1,
         value: () => 'Cambiar ›',
         activate: () => this.scene.start('ControlsScene', this.returnData),
+      },
+      // Touch buttons and vibration (saved per device).
+      {
+        label: 'Tamaño de los botones táctiles',
+        page: 2,
+        value: () => `${Math.round(this.device.touchScale * 100)} %`,
+        level: () => (this.device.touchScale - TOUCH.SCALES[0]) / (TOUCH.SCALES[TOUCH.SCALES.length - 1] - TOUCH.SCALES[0]),
+        adjust: direction => { this.device = saveDeviceSettings({ touchScale: stepOption(TOUCH.SCALES, this.device.touchScale, direction) }); },
+      },
+      {
+        label: 'Opacidad de los botones',
+        page: 2,
+        value: () => `${Math.round(this.device.touchAlpha * 100)} %`,
+        level: () => this.device.touchAlpha,
+        adjust: direction => { this.device = saveDeviceSettings({ touchAlpha: stepOption(TOUCH.OPACITIES, this.device.touchAlpha, direction) }); },
+      },
+      {
+        label: 'Modo zurdo (cruceta a la derecha)',
+        page: 2,
+        value: () => this.device.leftHanded ? 'Sí' : 'No',
+        activate: () => { this.device = saveDeviceSettings({ leftHanded: !this.device.leftHanded }); },
+        adjust: () => { this.device = saveDeviceSettings({ leftHanded: !this.device.leftHanded }); },
+      },
+      {
+        label: 'Vibración al golpear',
+        page: 2,
+        value: () => !canVibrate() ? (this.device.vibration ? 'Sí · sin soporte aquí' : 'No · sin soporte aquí') : this.device.vibration ? 'Sí' : 'No',
+        activate: () => { this.device = saveDeviceSettings({ vibration: !this.device.vibration }); if (this.device.vibration) vibrate(40, this.device); },
+        adjust: () => { this.device = saveDeviceSettings({ vibration: !this.device.vibration }); if (this.device.vibration) vibrate(40, this.device); },
       },
       { label: 'Volver', value: () => '', activate: () => this.back() },
     ];
