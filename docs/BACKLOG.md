@@ -320,6 +320,23 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   cada uno) y desaparece en las siguientes. Pruebas en `tests/fighter-loading.spec.ts`;
   `tests/loading.spec.ts` y `tests/mai.spec.ts` se adaptaron a la carga bajo demanda.
 
+### [x] MOB-06 · App instalable (PWA) y juego sin conexión
+- **Hacer:** `manifest.webmanifest` con nombre, íconos (desde arte de `public/assets/menu`),
+  `display: fullscreen` y `orientation: landscape`; service worker que guarde los recursos para
+  jugar contra la CPU sin conexión, compatible con `BASE_PATH` de GitHub Pages. Sin dependencias
+  pesadas.
+- **Terminado cuando:** una prueba compila el juego bajo `/Mugen-Family/`, lo abre, pelea, corta la
+  conexión, recarga y vuelve a pelear.
+- **Hecho:** `public/manifest.webmanifest` (rutas relativas), íconos en `public/icons/`
+  (`scripts/generate-pwa-icons.py`, procedencia en `art/pwa/`), `public/sw.js` sin dependencias y
+  un plugin de 40 líneas en `vite.config.ts` que escribe `dist/precache.json` (página, bundles,
+  íconos, fuentes, escenarios, ilustraciones del menú, sonidos de interfaz y locutor, música de
+  combate original e IDLE de cada luchador: 86 archivos, ~14 MB). Las animaciones y súpers de cada
+  luchador se guardan la primera vez que pelea (stale-while-revalidate), así que se puede jugar sin
+  conexión con los luchadores ya usados. El worker se registra solo en el build. Fuera de línea
+  faltan las canciones MP3 (el juego usa la música original) y el video de la selección. Pruebas en
+  `tests/pwa.spec.ts`.
+
 ## Calidad y proceso
 
 ### [~] CAL-04 · Limpiar versiones viejas de sprites
@@ -354,7 +371,6 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
 
 ## Trabajo futuro (no MVP)
 
-- Controles táctiles.
 - Más luchadores (la escalera arcade y el balance se adaptan solos).
 - Segundo especial por luchador con comandos de movimiento.
 - Combos aéreos y juggles.

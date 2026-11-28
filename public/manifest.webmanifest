@@ -1,0 +1,19 @@
+{
+  "name": "Fighter Family",
+  "short_name": "Fighter Family",
+  "description": "Juego de pelea 2D con siete luchadores de Arica. Se juega contra la CPU también sin conexión.",
+  "lang": "es",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#121114",
+  "theme_color": "#121114",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

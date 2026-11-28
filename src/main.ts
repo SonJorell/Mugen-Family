@@ -64,3 +64,9 @@ const config: Phaser.Types.Core.GameConfig = {
 
 const game = new Phaser.Game(config);
 installMobileShell(game);
+
+// PWA (MOB-06): only in the build, so the dev server never serves cached modules. Relative to the
+// page, so it also works under BASE_PATH (GitHub Pages).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register('./sw.js').catch(() => undefined); });
+}
