@@ -12,7 +12,13 @@ test('Mai can be selected at 180 cm and the gallery loads her complete painted m
   for (let i = 0; i < 6; i++) await page.keyboard.press('KeyE');
   const report = await page.evaluate(async () => {
     const s = (window as any).__game.scene.getScene('SelectionScene');
-    const { getManifest, createCharacterLoader } = await import('/src/config/characters.ts');
+    const { getManifest, createCharacterLoader, queueFightAssets } = await import('/src/config/characters.ts');
+    // Fighters download on demand (MOB-01): fetch Mai's sprites the way a fight or the gallery does.
+    await new Promise<void>(resolve => {
+      if (!queueFightAssets(s, ['mai'], { fightAudio: false })) { resolve(); return; }
+      s.load.once('complete', () => resolve());
+      s.load.start();
+    });
     const { registry } = createCharacterLoader(s, getManifest(s, 'mai'));
     return { choice: s.playerChoice.characterId, label: s.content.getByName('selection-height-player').text,
       clips: registry.getAvailable().map((name: string) => {

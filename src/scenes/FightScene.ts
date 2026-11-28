@@ -40,6 +40,7 @@ import type { ArcadeRun } from '../config/arcade';
 import { recordCombo, recordMatch } from '../systems/Stats';
 import { FONT_UI } from '../ui/fonts';
 import { CHIP_PRIMARY } from '../ui/theme';
+import { preloadFighters } from '../ui/FighterLoading';
 
 /** Starting marks, reused at the start of every round. */
 const PLAYER_START_X = GAME_CONFIG.STAGE_WIDTH * 0.35;
@@ -120,6 +121,13 @@ export class FightScene extends Phaser.Scene {
     this.opponentManifest = getManifest(this, this.opponentChoice.characterId);
     // Menu and selection scenes still receive this to return to the same state.
     this.manifest = data?.manifest ?? this.playerManifest;
+  }
+
+  /** Downloads the chosen fighters the first time they fight (MOB-01); a rematch loads nothing. */
+  preload(): void {
+    if (this.playerManifest && this.opponentManifest) {
+      preloadFighters(this, [this.playerManifest.characterId, this.opponentManifest.characterId]);
+    }
   }
 
   create(): void {

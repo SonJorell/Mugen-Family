@@ -296,6 +296,30 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   la Costanera, Chromium sin GPU). FPS_RESULTADOS
   Pruebas en `tests/mobile-quality.spec.ts`.
 
+### [x] MOB-01 · Carga por luchador
+- **Hacer:** que al inicio solo se cargue lo necesario para menú, interfaz y selección, y que los
+  sprites, el súper y el audio de cada luchador se carguen al elegirlo (con `LoadingScreen`).
+- **Terminado cuando:** pruebas ven que el menú no descarga animaciones de combate y que cada
+  luchador pelea con su súper tras cargarlo; medición antes y después con `scripts/measure-load.mjs`.
+- **Hecho:** `PreloadScene` carga manifiestos, escenarios, ilustraciones, sonidos de interfaz, voz del
+  locutor y solo la animación IDLE de cada luchador (la usa la pantalla «Combate listo»).
+  `FightScene.preload()` llama a `preloadFighters()` (`ui/FighterLoading.ts`), que encola lo que
+  falte de los dos luchadores (`queueFightAssets` en `config/characters.ts`: animaciones, retrato
+  del súper, archivos de cada súper en `SPECIAL_ASSETS` y la música de combate) y muestra la
+  pantalla de carga, que se retira antes de `create()`; una revancha no descarga nada. La galería
+  hace lo mismo con su luchador y se reinicia al cambiar a uno sin descargar.
+  Medición en servidor de desarrollo, caché fría (3 corridas, mediana / 1 corrida a 20 Mbit/s):
+  | | Antes | Después |
+  | --- | --- | --- |
+  | Descargado hasta el menú (20 Mbit/s) | 54,6 MB | 9,3 MB |
+  | Hasta el menú, sin límite | 6,0 s | 1,6 s |
+  | Hasta el menú, 20 Mbit/s | 28,6 s | 9,0 s |
+  | Primera pelea Tilin / César, sin límite | 1,3 s / 2,0 s | 2,0 s / 3,2 s |
+  | Primera pelea Tilin / César, 20 Mbit/s | 1,3 s / 1,9 s | 5,6 s / 9,3 s |
+  El costo se mueve a la primera pelea de cada luchador (solo se bajan los dos elegidos, ~3–7 MB
+  cada uno) y desaparece en las siguientes. Pruebas en `tests/fighter-loading.spec.ts`;
+  `tests/loading.spec.ts` y `tests/mai.spec.ts` se adaptaron a la carga bajo demanda.
+
 ## Calidad y proceso
 
 ### [~] CAL-04 · Limpiar versiones viejas de sprites

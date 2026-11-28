@@ -48,6 +48,14 @@ test('fighter sheets, stages and illustrations are downloaded as WebP', async ({
   });
   await page.goto('/');
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'), null, { timeout: 60000 });
+  // Fighters load when they fight (MOB-01): start one, then check everything that came down.
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.scene.stop('MenuScene');
+    g.scene.start('FightScene', { mode: 'training', playerChoice: { characterId: 'tilin', paletteId: 'original' }, opponentChoice: { characterId: 'cesar', paletteId: 'amethyst' } });
+  });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene').roundSystem?.phase === 'INTRO'
+    || (window as any).__game.scene.getScene('FightScene').roundSystem?.phase === 'FIGHT', null, { timeout: 60000 });
   expect(images.length).toBeGreaterThan(50);
   expect(images.filter(p => !p.endsWith('.webp'))).toEqual([]);
   // Super portraits too.

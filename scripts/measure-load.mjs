@@ -34,6 +34,9 @@ for (let run = 0; run < RUNS; run++) {
   await page.goto(URL);
   await page.waitForFunction(() => window.__game?.scene.isActive('MenuScene'), null, { timeout: 300000, polling: 50 });
   const menu = Date.now() - start;
+  // What the menu needed (fighters load later, when they fight).
+  await page.waitForTimeout(300);
+  const menuBytes = Object.values(bytes).reduce((a, b) => a + b, 0);
   const fights = [];
   for (const id of ['tilin', 'cesar']) {
     const t0 = Date.now();
@@ -47,7 +50,7 @@ for (let run = 0; run < RUNS; run++) {
     fights.push(Date.now() - t0);
   }
   await page.waitForTimeout(500);
-  results.push({ menu, fights, bytes });
+  results.push({ menu, fights, bytes, menuBytes });
   await context.close();
 }
 await browser.close();
@@ -59,5 +62,6 @@ const total = Object.values(last).reduce((a, b) => a + b, 0);
 console.log(`Runs: ${RUNS}`);
 console.log(`Until the menu: ${median(results.map(r => r.menu))} ms (median)`);
 console.log(`Tilin fight ready: ${median(results.map(r => r.fights[0]))} ms · César fight ready: ${median(results.map(r => r.fights[1]))} ms`);
-console.log(`Transferred under /assets/: ${mb(total)} — ` + Object.entries(last).map(([k, v]) => `${k} ${mb(v)}`).join(', '));
+console.log(`Downloaded before the menu: ${mb(median(results.map(r => r.menuBytes)))} (median; menu music streams in after)`);
+console.log(`Transferred under /assets/ by the end (menu + both fights): ${mb(total)} — ` + Object.entries(last).map(([k, v]) => `${k} ${mb(v)}`).join(', '));
 console.log(`At 20 Mbit/s that is about ${(total * 8 / 20e6).toFixed(0)} s of download.`);

@@ -40,7 +40,11 @@ export class LoadingScreen {
     });
   };
 
+  /** What was on screen before the loading screen, so destroy() removes only its own objects. */
+  private readonly before: Set<Phaser.GameObjects.GameObject>;
+
   constructor(private readonly scene: Phaser.Scene) {
+    this.before = new Set(scene.children.list);
     const W = GAME_CONFIG.WIDTH;
     this.drawBackdrop();
     // Title like the menu's: ink relief, deep orange, then the Electric Orange face.
@@ -89,11 +93,21 @@ export class LoadingScreen {
     scene.load.on(Phaser.Loader.Events.PROGRESS, this.onProgress);
     scene.load.on(Phaser.Loader.Events.FILE_COMPLETE, this.onFile);
     this.motion.addEventListener('change', this.onMotion);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      scene.load.off(Phaser.Loader.Events.PROGRESS, this.onProgress);
-      scene.load.off(Phaser.Loader.Events.FILE_COMPLETE, this.onFile);
-      this.motion.removeEventListener('change', this.onMotion);
-    });
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.detach);
+  }
+
+  private readonly detach = () => {
+    this.scene.load.off(Phaser.Loader.Events.PROGRESS, this.onProgress);
+    this.scene.load.off(Phaser.Loader.Events.FILE_COMPLETE, this.onFile);
+    this.motion.removeEventListener('change', this.onMotion);
+  };
+
+  /** Removes the loading screen from a scene that goes on (a fight that finished loading). */
+  destroy(): void {
+    this.detach();
+    this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.detach);
+    this.reveals.forEach(({ tween }) => tween.remove());
+    this.scene.children.list.filter(o => !this.before.has(o)).forEach(o => o.destroy());
   }
 
   /** A native canvas coast silhouette appears before the first file arrives. */

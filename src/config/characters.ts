@@ -5,7 +5,8 @@
 import Phaser from 'phaser';
 import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { SpriteSheetLoader, SpriteSheetOptions } from '../animation/SpriteSheetLoader';
-import { FIGHTER_ROSTER, rosterEntry } from './roster';
+import { FIGHTER_ROSTER, FighterStats, rosterEntry } from './roster';
+import { DRIVE_ASSETS } from '../combat/driveAssets';
 
 export interface CharacterManifest {
   characterId: string;
@@ -30,6 +31,71 @@ export type UiSound = typeof UI_SOUNDS[number];
 export function playUiSound(scene: Phaser.Scene, key: UiSound, volume = 0.6): void {
   if (scene.sound.locked || !scene.cache.audio.exists(key)) return;
   scene.sound.play(key, { volume });
+}
+
+/**
+ * Archivos que cada súper necesita además de los sprites del luchador; se descargan cuando empieza
+ * una pelea con quien la usa (MOB-01), no al abrir el juego.
+ */
+export const SPECIAL_ASSETS: Record<FighterStats['special'], { images?: Record<string, string>; audio?: string[] }> = {
+  sonic: { audio: ['super-canto'] },
+  drive: { images: DRIVE_ASSETS, audio: ['super-drive'] },
+  build: { images: { joako_rifle: '/assets/characters/joako/rifle.webp' }, audio: ['super-build'] },
+  kame: { audio: ['super-kame'] },
+  bike: { audio: ['super-bike'] },
+  tank: { images: { 'pai-tank': '/assets/characters/pai-unified/tank.webp' }, audio: ['super-tank'] },
+  broom: { audio: ['super-broom'] },
+};
+
+/** Sonidos que solo suenan en combate. */
+export const FIGHT_AUDIO = ['music-fight'] as const;
+
+/** Clave de la textura cruda de un cuadro de una animación. */
+export const rawFrameKey = (characterId: string, animName: string, index: number) => `${characterId}_RAW_${animName}_${index}`;
+
+/** Encola los cuadros de las animaciones de un luchador que todavía no están cargados. */
+export function queueAnimationFrames(scene: Phaser.Scene, manifest: CharacterManifest, only?: (animName: string) => boolean, dryRun = false): number {
+  let queued = 0;
+  for (const [animName, files] of Object.entries(manifest.animations)) {
+    if (!files?.length || (only && !only(animName))) continue;
+    animationUrls(manifest, animName).forEach((url, idx) => {
+      const key = rawFrameKey(manifest.characterId, animName, idx);
+      if (scene.textures.exists(key)) return;
+      if (!dryRun) scene.load.image(key, url);
+      queued++;
+    });
+  }
+  return queued;
+}
+
+/**
+ * Encola todo lo que una pelea necesita de estos luchadores y aún no está en memoria: sus
+ * animaciones, el retrato y los archivos de su súper, y la música de combate. Devuelve cuántos
+ * archivos encoló (0 si ya estaba todo, como en una revancha).
+ */
+export function queueFightAssets(scene: Phaser.Scene, characterIds: string[], options: { dryRun?: boolean; fightAudio?: boolean } = {}): number {
+  let queued = 0;
+  const { dryRun = false, fightAudio = true } = options;
+  const image = (key: string, url: string) => { if (!scene.textures.exists(key)) { if (!dryRun) scene.load.image(key, url); queued++; } };
+  const audio = (key: string) => { if (!scene.cache.audio.exists(key)) { if (!dryRun) scene.load.audio(key, `/assets/audio/${key}.wav`); queued++; } };
+  for (const id of new Set(characterIds.map(c => rosterEntry(c).id))) {
+    const entry = rosterEntry(id), manifest = scene.cache.json.get(manifestKey(id)) as CharacterManifest | undefined;
+    if (manifest) queued += queueAnimationFrames(scene, manifest, undefined, dryRun);
+    image(superPortraitKey(id), entry.superPortraitPath);
+    const extra = SPECIAL_ASSETS[entry.stats.special];
+    for (const [key, url] of Object.entries(extra.images ?? {})) image(key, url);
+    for (const key of extra.audio ?? []) audio(key);
+  }
+  if (fightAudio) FIGHT_AUDIO.forEach(audio);
+  return queued;
+}
+
+/** Imágenes grandes que se ven mejor con filtro lineal (ilustraciones, retratos, cinemáticas). */
+export function linearFilterKeys(): string[] {
+  return [
+    ...FIGHTER_ROSTER.flatMap(f => [menuArtKey(f.id), superPortraitKey(f.id)]),
+    ...Object.values(SPECIAL_ASSETS).flatMap(extra => Object.keys(extra.images ?? {})),
+  ];
 }
 
 /** Valida la forma mínima de un manifiesto cargado. */

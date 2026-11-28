@@ -4,7 +4,8 @@
 
 import Phaser from 'phaser';
 import { FighterChoice, FIGHTER_ROSTER, normalizeChoice, rosterEntry } from '../config/roster';
-import { CharacterManifest, createCharacterLoader, getManifest } from '../config/characters';
+import { CharacterManifest, createCharacterLoader, getManifest, queueFightAssets } from '../config/characters';
+import { preloadFighters } from '../ui/FighterLoading';
 import { GAME_CONFIG } from '../config/gameConfig';
 import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { SpriteSheetLoader } from '../animation/SpriteSheetLoader';
@@ -42,6 +43,11 @@ export class CharacterTestScene extends Phaser.Scene {
     this.currentStageIdx = -1;
     this.stageBgImage = null;
     this.availableAnims = [];
+  }
+
+  /** The gallery downloads its fighter's sprites on demand, like a fight (MOB-01). */
+  preload(): void {
+    if (this.manifest) preloadFighters(this, [this.manifest.characterId], { fightAudio: false });
   }
 
   create(): void {
@@ -127,6 +133,11 @@ export class CharacterTestScene extends Phaser.Scene {
   private switchFighter(delta: number): void {
     this.fighterIndex = (this.fighterIndex + delta + FIGHTER_ROSTER.length) % FIGHTER_ROSTER.length;
     const entry = FIGHTER_ROSTER[this.fighterIndex];
+    // A fighter not downloaded yet: restart the gallery on it, which shows the loading screen.
+    if (queueFightAssets(this, [entry.id], { dryRun: true, fightAudio: false })) {
+      this.scene.restart({ playerChoice: { characterId: entry.id, paletteId: 'original' } });
+      return;
+    }
     const facing = this.fighter?.facingRight ?? true;
     this.fighter?.destroy();
     this.manifest = getManifest(this, entry.id);
