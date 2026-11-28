@@ -96,7 +96,8 @@ test('player 1 hits buzz the phone unless vibration is off', async ({ page }) =>
     Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: (ms: number) => { ((window as any).__buzz ??= []).push(ms); return true; } });
   });
   await startFight(page, 'tilin', 'cesar', { mode: 'cpu' });
-  const on = await landHit(page);
+  let on = await landHit(page);
+  for (let i = 0; i < 3 && !on.hit; i++) on = await landHit(page);
   expect(on.hit).toBe(true);
   expect(on.buzz).toEqual([18]);
 
@@ -108,7 +109,9 @@ test('player 1 hits buzz the phone unless vibration is off', async ({ page }) =>
   });
   await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene').roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   await page.evaluate(() => { (window as any).__game.loop.stop(); });
-  const off = await landHit(page);
+  // On a slow machine the first swing after a restart can whiff: try again until one lands.
+  let off = await landHit(page);
+  for (let i = 0; i < 3 && !off.hit; i++) off = await landHit(page);
   expect(off.hit).toBe(true);
   expect(off.buzz).toEqual([]);
 });

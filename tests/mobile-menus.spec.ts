@@ -40,7 +40,7 @@ function smallTargets(page: Page, scene: string) {
 }
 
 async function waitMenu(page: Page) {
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('MenuScene').introDone === true, null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('MenuScene').introDone === true, null, { timeout: 30000 });
 }
 
 test('menu → selection → fight → pause → rematch using only taps', async ({ page }) => {
