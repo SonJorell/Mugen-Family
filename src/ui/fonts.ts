@@ -4,28 +4,27 @@
 //
 // Roles ("Arcade Impact HUD"):
 //   UI      Chivo for menus, data and interface text.
-//   NAME    Edo SZ, a brush face, for fighter names (HUD, selection, versus, menu, pause).
+//   NAME    Black Ops One for fighter names (HUD, selection, versus, menu, pause).
 //   NUMBER  Anton for the clock, health values, combo counter and button callouts.
-//   IMPACT  Edo SZ, a brush face, for titles, logo, VS and big announcements (ROUND, ¡PELEA!, K.O., victory).
-//           Edo SZ (Vic Fieger) is freeware with no written redistribution terms: settle its licence before the
-//           game is published; Black Ops One is the open fallback.
+//   IMPACT  Black Ops One for titles, logo, VS and big announcements (ROUND, ¡PELEA!, K.O., victory).
+//           It replaced Edo SZ (Vic Fieger, freeware with no written redistribution terms) so the game can
+//           be published (CAL-07); edosz.ttf is kept outside the build in art/legacy-public/assets/fonts.
 //
-// Licences: Chivo, Anton and Black Ops One are SIL OFL (see the OFL-*.txt files).
+// Licences: every bundled face is SIL OFL 1.1 (Chivo, Anton and Black Ops One; see the OFL-*.txt files).
 // Bebas Neue, Rajdhani and Teko are not loaded; they moved to art/legacy-public/assets/fonts (CAL-04).
 //
 // Phaser draws text on a canvas, so a face must be loaded before the first text that uses it is
 // created; BootScene waits for `loadGameFonts()` before the game goes on.
 
 export const FONT_UI = "Chivo, 'Trebuchet MS', sans-serif";
-export const FONT_NAME = "'Edo SZ', 'Black Ops One', Impact, 'Arial Narrow', sans-serif";
+export const FONT_NAME = "'Black Ops One', Impact, 'Arial Narrow', sans-serif";
 export const FONT_NUMBER = "Anton, Impact, 'Arial Black', sans-serif";
-export const FONT_IMPACT = "'Edo SZ', 'Black Ops One', Impact, 'Arial Black', sans-serif";
+export const FONT_IMPACT = "'Black Ops One', Impact, 'Arial Black', sans-serif";
 
 const FACES: { family: string; file: string; weight: string }[] = [
   { family: 'Chivo', file: 'Chivo[wght].ttf', weight: '100 900' },
   { family: 'Anton', file: 'Anton-Regular.ttf', weight: '400' },
   { family: 'Black Ops One', file: 'BlackOpsOne-Regular.ttf', weight: '400' },
-  { family: 'Edo SZ', file: 'edosz.ttf', weight: '400' },
 ];
 
 let loading: Promise<void> | null = null;

@@ -45,6 +45,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
   arcade completado y combates de dos jugadores, guardados en el navegador.
 
 ### Cambiado
+- **Recursos con licencia libre para publicar**: el menú usa la pista original sintetizada y los
+  títulos y nombres usan Black Ops One (OFL); «Cinturão de Elite» y Edo SZ salen del build y se
+  guardan en `art/legacy-public/`. Los créditos indican la licencia de cada fuente.
 - **Carga por luchador**: el juego descarga ~9 MB hasta el menú (antes ~55 MB; a 20 Mbit/s, de
   29 s a 9 s). Los sprites, el súper y sus sonidos se bajan la primera vez que ese luchador pelea.
 - **Configuración** organizada en pestañas con filas más altas y botones − / + grandes.

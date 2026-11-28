@@ -23,6 +23,7 @@ export async function startFight(page: Page, player = 'tilin', opponent = 'tilin
       playerChoice: { characterId: player, paletteId: 'original' },
       opponentChoice: { characterId: opponent, paletteId: 'amethyst' }, ...extra });
   }, { player, opponent, extra });
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene').roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  // The first fight with a fighter downloads its sprites (MOB-01): allow for a busy machine.
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene').roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   await page.evaluate(() => { (window as any).__game.loop.stop(); });
 }

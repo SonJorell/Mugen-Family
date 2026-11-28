@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
 import { GAME_CONFIG } from '../config/gameConfig';
 
-/** Which track the menu screens play: the supplied song or the original synthesized one. */
-export type MenuTrack = 'cinturao' | 'original';
+/**
+ * The menu plays the original synthesized track. «Cinturão de Elite» was removed from the build
+ * (CAL-07: no redistribution licence); the type stays so old saves still read.
+ */
+export type MenuTrack = 'original';
 /** Which track the fights play: the supplied song or the original synthesized one. */
 export type FightTrack = 'hardline' | 'original';
 
@@ -17,7 +20,7 @@ export class GameAudio {
   private music?: MusicSound;
   /** Marker the current music loops on, when it does not loop as a whole. */
   private marker?: string;
-  menuTrack: MenuTrack = 'cinturao';
+  readonly menuTrack: MenuTrack = 'original';
   fightTrack: FightTrack = 'hardline';
   /** The song a screen asked for while it was still loading. */
   private waitingFor?: Song;
@@ -54,7 +57,6 @@ export class GameAudio {
       if (Number.isFinite(settings.master)) this.masterVolume = Phaser.Math.Clamp(settings.master, 0, 1);
       if (Number.isFinite(settings.announcer)) this.announcerVolume = Phaser.Math.Clamp(settings.announcer, 0, 1);
       if (Number.isFinite(settings.sfx)) this.sfxVolume = Phaser.Math.Clamp(settings.sfx, 0, 1);
-      if (settings.menuTrack === 'original' || settings.menuTrack === 'cinturao') this.menuTrack = settings.menuTrack;
       if (settings.fightTrack === 'original' || settings.fightTrack === 'hardline') this.fightTrack = settings.fightTrack;
     } catch { /* Audio still works when browser storage is unavailable. */ }
     this.applyMaster();
@@ -62,14 +64,14 @@ export class GameAudio {
     game.events.once(Phaser.Core.Events.DESTROY, () => this.stop());
   }
   /**
-   * Menus play «Cinturão de Elite» and fights play «Hardline Beatdown» (unless Configuración picks
-   * the original synthesized track); each falls back to its synthesized track if the MP3 fails.
+   * Menus play the original synthesized track; fights play «Hardline Beatdown» (unless
+   * Configuración picks the original one), falling back to the synthesized track if the MP3 fails.
    */
   play(key: 'music-menu' | 'music-fight'): void {
     this.waitingFor = undefined;
-    const song = key === 'music-fight'
-      ? (this.fightTrack === 'hardline' ? GAME_CONFIG.FIGHT_MUSIC : undefined)
-      : (this.menuTrack === 'cinturao' ? GAME_CONFIG.MENU_MUSIC : undefined);
+    const song = key === 'music-fight' && this.fightTrack === 'hardline' ? GAME_CONFIG.FIGHT_MUSIC : undefined;
+    // While the menu plays, the fight song downloads in the background, ready for the first fight.
+    if (key === 'music-menu' && this.fightTrack === 'hardline') this.loadSong(GAME_CONFIG.FIGHT_MUSIC);
     const state = song ? this.state(song) : 'failed';
     if (!song || state === 'failed') { this.start(key); return; }
     if (state === 'ready') { this.start(song.KEY); return; }
@@ -80,13 +82,12 @@ export class GameAudio {
   }
 
   /** The key the menu screens are playing (or about to play). */
-  get menuMusicKey(): string {
-    return this.menuTrack === 'cinturao' && this.state(GAME_CONFIG.MENU_MUSIC) !== 'failed' ? GAME_CONFIG.MENU_MUSIC.KEY : 'music-menu';
-  }
+  get menuMusicKey(): string { return 'music-menu'; }
 
   private state(song: Song): SongState { return this.songState.get(song.KEY) ?? 'idle'; }
 
   private fallbackFor(song: Song): string { return song.KEY === GAME_CONFIG.FIGHT_MUSIC.KEY ? 'music-fight' : 'music-menu'; }
+
 
   private start(key: string): void {
     if (!this.game.cache.audio.exists(key)) return;
@@ -94,7 +95,7 @@ export class GameAudio {
     this.stop();
     const config = { loop: true, volume: this.volume, mute: this.muted };
     this.music = this.game.sound.add(key, config) as MusicSound;
-    const song: Song | undefined = [GAME_CONFIG.MENU_MUSIC, GAME_CONFIG.FIGHT_MUSIC].find(s => s.KEY === key);
+    const song: Song | undefined = [GAME_CONFIG.FIGHT_MUSIC].find(s => s.KEY === key);
     if (song?.LOOP_START !== undefined && song.LOOP_END !== undefined) {
       // Loop only the audible part, so the silence at both ends never makes a gap.
       const { LOOP_START, LOOP_END } = song;
@@ -147,16 +148,6 @@ export class GameAudio {
   private onSongReady(song: Song): void {
     this.songState.set(song.KEY, 'ready');
     if (this.waitingFor === song) { this.waitingFor = undefined; this.start(song.KEY); }
-    // With the menu song in, the fight song downloads in the background, ready for the first fight.
-    if (song !== GAME_CONFIG.FIGHT_MUSIC) this.loadSong(GAME_CONFIG.FIGHT_MUSIC);
-  }
-
-  /** Switches the menu track and, if a menu track is playing, changes it right away. */
-  toggleMenuTrack(): void {
-    const playingMenu = this.music?.key === 'music-menu' || this.music?.key === GAME_CONFIG.MENU_MUSIC.KEY || this.waitingFor === GAME_CONFIG.MENU_MUSIC;
-    this.menuTrack = this.menuTrack === 'cinturao' ? 'original' : 'cinturao';
-    this.applySettings();
-    if (playingMenu) this.play('music-menu');
   }
   /** Switches the fight track and, if a fight track is playing, changes it right away. */
   toggleFightTrack(): void {

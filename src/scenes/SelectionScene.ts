@@ -316,7 +316,7 @@ export class SelectionScene extends Phaser.Scene {
           .setOrigin(origin, 0).setStroke(CSS.ink, 4).setName(`selection-height-${side}`);
         // Fire-coloured name, outlined so it reads over the art, shrinking to stay in its corner.
         const name = this.text(edge, 584, rosterEntry(choice.characterId).name.toUpperCase(), 84, CSS.gold, false, true)
-          // Fighter names are set in Edo SZ, with a hard ink offset instead of a soft shadow.
+          // Fighter names use FONT_NAME, with a hard ink offset instead of a soft shadow.
           .setFontFamily(FONT_NAME).setOrigin(origin, 0).setStroke(CSS.ink, 10).setShadow(5, 5, CSS.ink, 0, true, true);
         if (name.width > 380) name.setFontSize(Math.floor(84 * 380 / name.width));
         const fill = name.context.createLinearGradient(0, 0, 0, name.height);

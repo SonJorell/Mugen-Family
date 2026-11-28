@@ -12,6 +12,8 @@ Se movieron aquí (no se borraron) para que no viajen en el build. Conservan su 
 | `assets/effects/super-unified/cesar-boarding.webp` | Versión sin escalar; el juego usa `cesar-boarding-scaled.webp` |
 | `assets/effects/tilin-super-canto.webp` | Retrato antiguo del súper de Tilin; el juego usa `super-unified/tilin-canto.webp` |
 | `assets/fonts/` | Bebas Neue, Rajdhani y Teko (SIL OFL, con sus licencias), que el juego dejó de cargar |
+| `assets/fonts/edosz.ttf` | Edo SZ (Vic Fieger): freeware sin términos de redistribución; reemplazada por Black Ops One (CAL-07) |
+| `assets/audio/cinturao-de-elite.mp3` | «Cinturão de Elite», aportada por Jorell; sin licencia confirmada, reemplazada por la pista original (CAL-07) |
 
 Procedencia y prompts de cada imagen: `art/tilin-reaction/`, `art/cesar-drive-fluid/` y
 `art/super-unified/`.

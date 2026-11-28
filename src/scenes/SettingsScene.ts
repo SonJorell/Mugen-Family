@@ -100,9 +100,8 @@ export class SettingsScene extends Phaser.Scene {
       {
         label: 'Música del menú',
         page: 1,
-        value: () => audio.menuTrack === 'cinturao' ? 'Cinturão de Elite' : 'Original',
-        activate: () => audio.toggleMenuTrack(),
-        adjust: () => audio.toggleMenuTrack(),
+        // Only the original track is free to publish (CAL-07): the row stays, without a choice.
+        value: () => 'Original',
       },
       {
         label: 'Música de combate',

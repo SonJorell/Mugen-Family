@@ -20,7 +20,7 @@ test('the effects volume scales hits and interface sounds, not the music, and is
     sound.play('menu-move', { volume: 0.4 });
     const playing = sound.getAllPlaying();
     const of = (key: string) => playing.filter((s: any) => s.key === key).pop()?.currentConfig.volume;
-    const music = playing.find((s: any) => s.key === 'music-menu' || s.key === 'music-cinturao');
+    const music = playing.find((s: any) => s.key === 'music-menu');
     return { hit: of('hit-light'), ui: of('menu-move'), music: music?.currentConfig.volume };
   });
   expect(volumes.hit).toBeCloseTo(0.4, 2);
@@ -29,6 +29,8 @@ test('the effects volume scales hits and interface sounds, not the music, and is
 });
 
 test('matches, the best combo and arcade clears are saved and shown in the stats screen', async ({ page }) => {
+  // A whole best-of-3, the arcade ending and the stats screen: longer than the default budget.
+  test.setTimeout(90000);
   await startFight(page, 'tilin', 'cesar', { mode: 'cpu' });
   await page.evaluate(() => localStorage.removeItem('fighter-stats'));
   await page.evaluate(() => {

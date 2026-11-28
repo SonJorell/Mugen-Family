@@ -175,7 +175,7 @@ export class MenuScene extends Phaser.Scene {
     this.hero.setName('menu-fighter').setDepth(4);
     this.heroTexts = [
       this.add.text(650, 123, '', {
-        // The featured fighter's name in Edo SZ, like every fighter name.
+        // The featured fighter's name in the name face (FONT_NAME), like every fighter name.
         fontFamily: FONT_NAME, fontSize: '62px', color: CSS.ivory, stroke: CSS.ink, strokeThickness: 6,
         shadow: { offsetX: 4, offsetY: 4, color: CSS.ink, blur: 0, fill: true, stroke: true },
       }).setDepth(12),
