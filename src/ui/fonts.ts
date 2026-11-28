@@ -10,8 +10,8 @@
 //           Edo SZ (Vic Fieger) is freeware with no written redistribution terms: settle its licence before the
 //           game is published; Black Ops One is the open fallback.
 //
-// Licences: Chivo, Bebas Neue, Rajdhani, Teko, Anton and Black Ops One are all SIL OFL (see the OFL-*.txt files).
-// Bebas Neue, Rajdhani and Teko stay in the folder but are not loaded.
+// Licences: Chivo, Anton and Black Ops One are SIL OFL (see the OFL-*.txt files).
+// Bebas Neue, Rajdhani and Teko are not loaded; they moved to art/legacy-public/assets/fonts (CAL-04).
 //
 // Phaser draws text on a canvas, so a face must be loaded before the first text that uses it is
 // created; BootScene waits for `loadGameFonts()` before the game goes on.

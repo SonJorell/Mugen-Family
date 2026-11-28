@@ -41,7 +41,7 @@ test.describe('installed build', () => {
     expect(patched).not.toBe(source);
     writeFileSync(path, patched);
     server = spawn('npx', ['vite', 'preview', '--outDir', OUT, '--base', BASE, '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
-      { shell: true, stdio: 'ignore', env: { ...process.env, BASE_PATH: BASE } });
+      { shell: true, stdio: 'ignore', env: { ...process.env, BASE_PATH: BASE }, detached: process.platform !== 'win32' });
     for (let i = 0; i < 60; i++) {
       try { if ((await fetch(`http://127.0.0.1:${PORT}${BASE}`)).ok) return; } catch { /* starting */ }
       await new Promise(r => setTimeout(r, 500));
@@ -52,7 +52,7 @@ test.describe('installed build', () => {
   test.afterAll(() => {
     if (!server?.pid) return;
     if (process.platform === 'win32') execSync(`taskkill /pid ${server.pid} /T /F`, { stdio: 'ignore' });
-    else server.kill();
+    else process.kill(-server.pid, 'SIGTERM');   // the whole group: the shell and vite preview
   });
 
   const fight = async (page: Page) => {

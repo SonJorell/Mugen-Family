@@ -235,6 +235,17 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
 - **En curso:** build preparado (`BASE_PATH` en Vite y `loader.baseURL` en Phaser, probado servido
   bajo `/Mugen-Family/` sin errores 404) y flujo manual `.github/workflows/pages.yml`. Falta que
   Jorell active Pages y lo ejecute; no se publicó nada.
+- **Revisado el 2026-11-28 (rama `feature/movil`):** `pages.yml` sirve tal cual para el build actual:
+  compilado con `BASE_PATH=/Mugen-Family/`, `index.html` apunta a `/Mugen-Family/…`, se copian
+  `sw.js`, `manifest.webmanifest` e íconos, y `precache.json` lista 79 archivos. `tests/pwa.spec.ts`
+  sirve ese mismo build bajo `/Mugen-Family/`, instala el service worker y juega sin conexión.
+- **Falta antes de publicar (no se activó Pages ni se ejecutó el flujo):**
+  1. Licencia de «Cinturão de Elite» (música del menú, aportada por Jorell): permiso escrito para
+     redistribuirla, o dejar la pista «Original» por defecto y quitar el MP3 de `public/`.
+  2. Licencia de la fuente Edo SZ (Vic Fieger, freeware sin términos de redistribución): confirmar
+     o cambiar a Black Ops One (OFL), que ya está como respaldo en `FONT_NAME`/`FONT_IMPACT`.
+  3. Revisar la procedencia de «Hardline Beatdown» (música de combate en MP3) igual que la del menú.
+  4. Después: Settings → Pages → Source: GitHub Actions y ejecutar «Publicar en GitHub Pages».
 
 ## Celular (MOB)
 
@@ -342,13 +353,19 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
 
 ## Calidad y proceso
 
-### [~] CAL-04 · Limpiar versiones viejas de sprites
+### [x] CAL-04 · Limpiar versiones viejas de sprites
 - **Hoy:** en `public/assets/characters` conviven `tilin`, `tilin-v2`, `tilin-v3`, `cesar` y
   `cesar-v2`.
 - **Hacer:** verificar qué carga cada `manifest.json` y mover lo no usado fuera de `public/`.
 - **Terminado cuando:** el build pesa menos y todas las pruebas pasan.
-- **En curso:** inventario hecho (64 archivos, 28,5 MB que el juego no carga; detalle en
-  `docs/DECISIONES.md`). Falta que Jorell decida si se mueven fuera de `public/`; no se movió nada.
+- **Hecho:** las carpetas `-v2`/`-v3` ya no estaban en `public/` al retomar el ticket. Un inventario
+  nuevo (manifiestos más toda ruta, nombre o clave citada en `src/`, `index.html`, `sw.js` y
+  `vite.config.ts`, revisando a mano las rutas armadas por código como `audio/${key}.wav`) encontró
+  17 archivos que nada pide: `effects/tilin-reaction/`, `effects/cesar-drive-fluid/`,
+  `super-unified/cesar-boarding.webp`, `effects/tilin-super-canto.webp` y las fuentes Bebas Neue,
+  Rajdhani y Teko con sus licencias. Se movieron (no se borraron) a `art/legacy-public/`, con la
+  misma ruta y un README. `dist/` pasa de 80,4 a 75,0 MB. Build, tipos, lint y la suite completa
+  de Playwright pasan.
 
 
 ### [x] CAL-01 · Linter y formato
