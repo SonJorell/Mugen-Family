@@ -318,3 +318,14 @@ Formato: fecha · contexto · decisión · motivo. Las más recientes van al fin
   `edosz.ttf` se movió a `art/legacy-public/assets/fonts/` (no se borró) y no llega a `dist/`.
 - **Música:** «Cinturão de Elite» y «Hardline Beatdown» las creó Jorell con IA, así que se quedan
   en el juego; los créditos lo dicen y ya no figuran como «licencia por confirmar».
+
+## 2026-11-28 · Voz de los luchadores por datos (AUD-02)
+- **Contexto:** Jorell pidió que Tilin hable con la voz «TILIN» que creó en Voicebox.
+- **Decisión:** las frases viven en `src/config/voices/<id>.json` (el script de Voicebox y el juego
+  leen el mismo archivo) y `FIGHTER_VOICES` dice qué luchadores tienen voz; el resto queda en
+  silencio, así sumar otro luchador es agregar su JSON y sus WAV. `FighterVoice` reproduce una
+  línea a la vez por luchador (la nueva corta la anterior) y alterna las variantes en orden, no al
+  azar, para que las pruebas sean deterministas y no se repita la misma frase seguida. Las líneas
+  usan el volumen de efectos; las de round y resultado esperan al locutor para no pisarlo.
+- **Carga:** los WAV de un luchador se bajan con sus sprites al empezar su primera pelea (MOB-01).
+

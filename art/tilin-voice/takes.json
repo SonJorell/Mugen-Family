@@ -1,0 +1,170 @@
+[
+ {
+  "file": "defeat-1",
+  "text": "Me quedé sin voz...",
+  "heard": "¿Me quedes sin voz?",
+  "score": 0.96,
+  "seconds": 1.02,
+  "generation": "64a1c74b-7e20-49c5-a4bd-437e9f3317a3"
+ },
+ {
+  "file": "heavy-1",
+  "text": "¡Ahí va!",
+  "heard": "Ahí va.",
+  "score": 1.0,
+  "seconds": 0.59,
+  "generation": "695f88e6-0ca2-4c82-8d9a-85b4cfdfd5c2"
+ },
+ {
+  "file": "heavy-2",
+  "text": "¡Escucha esto!",
+  "heard": "Escucha esto.",
+  "score": 1.0,
+  "seconds": 0.94,
+  "generation": "51d0efbd-ea18-40ca-b94f-e3ad9941c538"
+ },
+ {
+  "file": "heavy-3",
+  "text": "¡Más fuerte!",
+  "heard": "¡Más fuerte!",
+  "score": 1.0,
+  "seconds": 0.98,
+  "generation": "d741c708-fef8-47e5-b4db-47fd3cc774b2"
+ },
+ {
+  "file": "hurt-1",
+  "text": "¡Ay!",
+  "heard": "¡Ai!",
+  "score": 0.5,
+  "seconds": 0.48,
+  "generation": "d991182f-fb4f-4db1-8cd1-6d1af349dc66"
+ },
+ {
+  "file": "hurt-2",
+  "text": "¡Auch!",
+  "heard": "¡Ouch!",
+  "score": 0.75,
+  "seconds": 0.56,
+  "generation": "de9f2d68-2a80-47da-ae67-cd9ecfd4e1f0"
+ },
+ {
+  "file": "hurt-3",
+  "text": "¡Oye!",
+  "heard": "¿Oye?",
+  "score": 1.0,
+  "seconds": 0.96,
+  "generation": "d1f2907b-85a5-4e71-a405-75e6dc2e51b8"
+ },
+ {
+  "file": "kick-1",
+  "text": "¡Pa' ti!",
+  "heard": "¡Pati!",
+  "score": 1.0,
+  "seconds": 0.62,
+  "generation": "c9b8394c-e0b3-4962-b8dd-2ad0e531a754"
+ },
+ {
+  "file": "kick-2",
+  "text": "¡Ahí te va!",
+  "heard": "Ahí te va.",
+  "score": 1.0,
+  "seconds": 0.81,
+  "generation": "0015701f-9d54-420e-b992-6fcf5b1cf462"
+ },
+ {
+  "file": "knockdown-1",
+  "text": "¡No, no, no!",
+  "heard": "No, no, no.",
+  "score": 1.0,
+  "seconds": 0.73,
+  "generation": "9a0e074f-666b-4e04-9281-caad875c7960"
+ },
+ {
+  "file": "knockdown-2",
+  "text": "¡Uy, me caí!",
+  "heard": "¡Uy, me daí!",
+  "score": 0.86,
+  "seconds": 0.88,
+  "generation": "5dca896c-5a97-4e0a-8f51-2c4154e0e072"
+ },
+ {
+  "file": "light-1",
+  "text": "¡Ja!",
+  "heard": "¡Ha!",
+  "score": 0.5,
+  "seconds": 0.48,
+  "generation": "c4a9d6ab-0cf5-4367-996a-85eca04b22a7"
+ },
+ {
+  "file": "light-2",
+  "text": "¡Toma!",
+  "heard": "Toma!",
+  "score": 1.0,
+  "seconds": 0.6,
+  "generation": "2e3e3970-75b9-4646-ac91-ba08981f48d9"
+ },
+ {
+  "file": "light-3",
+  "text": "¡Hey!",
+  "heard": "¡Hey!",
+  "score": 1.0,
+  "seconds": 0.46,
+  "generation": "d4fc9b5b-adb2-453c-94be-5a91695a2ad3"
+ },
+ {
+  "file": "round-1",
+  "text": "¡Haz que te escuchen!",
+  "heard": "¡Has que te escuchen!",
+  "score": 0.94,
+  "seconds": 1.19,
+  "generation": "b8ea6823-4985-47af-8ea5-e9754e16abfa"
+ },
+ {
+  "file": "round-2",
+  "text": "¡Arica, a escuchar!",
+  "heard": "¡Arica! ¡A escuchar!",
+  "score": 1.0,
+  "seconds": 1.12,
+  "generation": "2a2a26aa-dcd9-435f-9949-764b8c81e9b0"
+ },
+ {
+  "file": "special-1",
+  "text": "¡Canto sónico!",
+  "heard": "¡Canto sonico!",
+  "score": 1.0,
+  "seconds": 1.07,
+  "generation": "1f674249-60aa-4944-9cd1-78442b4295e6"
+ },
+ {
+  "file": "super-1",
+  "text": "¡Canto resonante!",
+  "heard": "¡Canto resonante!",
+  "score": 1.0,
+  "seconds": 1.11,
+  "generation": "cd2bd972-8e12-410c-8190-f4fe02c7d197"
+ },
+ {
+  "file": "taunt-1",
+  "text": "¿Eso es todo? ¡Súbele el volumen!",
+  "heard": "Eso es todo, suele el volumen.",
+  "score": 0.98,
+  "seconds": 2.06,
+  "generation": "2d5145dc-4d0f-495e-8038-8e8c323af6d0"
+ },
+ {
+  "file": "taunt-2",
+  "text": "¡No te escucho!",
+  "heard": "No te escucho.",
+  "score": 1.0,
+  "seconds": 0.86,
+  "generation": "224bbc89-801c-4dfe-87d8-9460d6f54946"
+ },
+ {
+  "file": "victory-1",
+  "text": "¿Me escuchaste? Porque toda Arica sí.",
+  "heard": "Me escuchaste porque toda rica así.",
+  "score": 0.97,
+  "seconds": 2.63,
+  "generation": "2d42437c-7b1b-4454-beff-60897ada5753"
+ }
+]

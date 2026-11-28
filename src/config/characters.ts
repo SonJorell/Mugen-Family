@@ -7,6 +7,7 @@ import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { SpriteSheetLoader, SpriteSheetOptions } from '../animation/SpriteSheetLoader';
 import { FIGHTER_ROSTER, FighterStats, rosterEntry } from './roster';
 import { DRIVE_ASSETS } from '../combat/driveAssets';
+import { FIGHTER_VOICES, voiceKey, voiceUrl } from './voices';
 
 export interface CharacterManifest {
   characterId: string;
@@ -85,6 +86,11 @@ export function queueFightAssets(scene: Phaser.Scene, characterIds: string[], op
     const extra = SPECIAL_ASSETS[entry.stats.special];
     for (const [key, url] of Object.entries(extra.images ?? {})) image(key, url);
     for (const key of extra.audio ?? []) audio(key);
+    // Voice lines (AUD-02) come with the fighter, like the sprites.
+    for (const line of Object.values(FIGHTER_VOICES[id] ?? {}).flat()) {
+      const key = voiceKey(id, line.file);
+      if (!scene.cache.audio.exists(key)) { if (!dryRun) scene.load.audio(key, voiceUrl(id, line.file)); queued++; }
+    }
   }
   if (fightAudio) FIGHT_AUDIO.forEach(audio);
   return queued;

@@ -62,6 +62,7 @@ export class SuperMove {
     if (this.active || !defender.canReceiveHit || attacker.currentHealth <= 0) return;
     this.attacker = attacker; this.defender = defender;
     this.active = true; this.elapsed = 0; this.beat = 0; this.damage = 0;
+    attacker.voice?.say('super');
     this.fromRight = attacker.x > defender.x;
     const context: SuperContext = {
       scene: this.scene,

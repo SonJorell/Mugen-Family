@@ -3,6 +3,8 @@
 // ============================================================
 
 import Phaser from 'phaser';
+import type { FighterVoice } from '../systems/FighterVoice';
+import { attackVoiceEvent } from '../config/voices';
 import { GAME_CONFIG } from '../config/gameConfig';
 import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { AnimationDefinition } from '../animation/AnimationDefinition';
@@ -31,6 +33,8 @@ export class Fighter {
   protected loader: SpriteSheetLoader;
 
   readonly characterId: string;
+  /** This fighter's voice lines, set by the scene; null for fighters without a voice (AUD-02). */
+  voice: FighterVoice | null = null;
   sprite!: Phaser.GameObjects.Image;
 
   // Physics state
@@ -412,6 +416,8 @@ export class Fighter {
     if (attackName === 'SPECIAL_ATTACK') this.energyValue = 0;
 
     this.combatState.setState('ATTACKING', command ? attackDef.name : attackName);
+    const shout = attackVoiceEvent(attackName);
+    if (shout) this.voice?.say(shout);
     const moveAnimation = baseDef.crouch && this.registry.has(attackName) ? attackName : attackDef.animation ?? (!this.isGrounded && attackName !== 'SPECIAL_ATTACK'
       ? (attackName.includes('KICK') ? 'AIR_KICK' : 'AIR_PUNCH') : attackName);
     this.playAnimation(this.registry.has(moveAnimation) ? moveAnimation : attackName, true);
@@ -438,6 +444,7 @@ export class Fighter {
       const ball = this.stats.special === 'build';
       this.sonicWaves.push(new SonicWave(this.scene, this.x + direction * 65, this.y - (ball ? 225 : 215), direction, ball ? 'ball' : 'sonic'));
       this.playImpactSound(ball ? 'hit-light' : 'voice-canto');
+      this.voice?.say('special');
     }
     if (elapsedFrames + 1e-6 >= startup + active + recovery) {
       this.endAttack();
@@ -550,6 +557,7 @@ export class Fighter {
     this.hurtbox.rect = this.standingHurtbox;
     this.currentHealth = Math.max(0, this.currentHealth - damage);
     this.playImpactSound(damage >= 20 ? 'hit-special' : damage >= 10 ? 'hit-heavy' : 'hit-light');
+    if (!causesKnockdown && this.currentHealth > 0) this.voice?.say('hurt');
 
     const kbDir = fromRight ? -1 : 1;
     knockback /= this.stats.weight;
@@ -616,6 +624,7 @@ export class Fighter {
 
   private knockdown(): void {
     this.combatState.setState('KNOCKED_DOWN');
+    this.voice?.say('knockdown');
     this.playAnimation('KNOCKDOWN', true);
     const def = this.registry.get('KNOCKDOWN');
     this.knockdownDuration = (def?.available ? def.frames.length * 1000 / def.frameRate : 500) + 800;

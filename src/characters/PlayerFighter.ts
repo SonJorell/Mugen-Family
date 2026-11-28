@@ -160,6 +160,7 @@ export class PlayerFighter extends Fighter {
     if (state.taunt && this.combatState.canAct()) {
       this.combatState.setState('TAUNTING');
       this.playAnimation('TAUNT', true);
+      this.voice?.say('taunt');
     }
   }
 

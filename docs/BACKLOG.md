@@ -349,6 +349,22 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   faltan las canciones MP3 (el juego usa la música original) y el video de la selección. Pruebas en
   `tests/pwa.spec.ts`.
 
+### [x] AUD-02 · Voz de Tilin
+- **Hacer:** gritos y frases de Tilin con su voz de Voicebox (perfil «TILIN»): golpe suave, fuerte y
+  patada (2–3 variantes alternadas), recibir golpe, derribo, provocación, canto sónico, súper
+  «Canto resonante», inicio de round, victoria y derrota. Frases como datos; una voz a la vez por
+  luchador; carga con el luchador (MOB-01).
+- **Terminado cuando:** una prueba Playwright ve cada evento reproducir su línea con Tilin, y que
+  César no usa esas líneas.
+- **Hecho:** guion en `src/config/voices/tilin.json` (21 líneas), `FIGHTER_VOICES` y
+  `attackVoiceEvent()` en `config/voices.ts`, `systems/FighterVoice.ts` (alterna variantes, corta la
+  línea anterior del mismo luchador, volumen de efectos). Ganchos en `Fighter` (ataques, golpe
+  recibido, derribo, onda), `PlayerFighter` (provocación), `SuperMove` (súper), `RoundSystem.onIntro`
+  (round, 1 s después del locutor) y el final del combate (2,7 s después del veredicto). Los WAV
+  (`public/assets/characters/tilin/voice/`) se descargan con la primera pelea de Tilin. Script
+  `scripts/generate-tilin-voice.py`, procedencia en `art/tilin-voice/`. Pruebas en
+  `tests/tilin-voice.spec.ts`. **Pendiente:** que Jorell escuche las voces antes de integrar.
+
 ## Calidad y proceso
 
 ### [x] CAL-04 · Limpiar versiones viejas de sprites

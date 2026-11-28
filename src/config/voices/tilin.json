@@ -1,0 +1,48 @@
+{
+  "profile": "TILIN",
+  "events": {
+    "light": [
+      { "file": "light-1", "text": "¡Ja!" },
+      { "file": "light-2", "text": "¡Toma!" },
+      { "file": "light-3", "text": "¡Hey!" }
+    ],
+    "heavy": [
+      { "file": "heavy-1", "text": "¡Ahí va!" },
+      { "file": "heavy-2", "text": "¡Escucha esto!" },
+      { "file": "heavy-3", "text": "¡Más fuerte!" }
+    ],
+    "kick": [
+      { "file": "kick-1", "text": "¡Pa' ti!" },
+      { "file": "kick-2", "text": "¡Ahí te va!" }
+    ],
+    "hurt": [
+      { "file": "hurt-1", "text": "¡Ay!" },
+      { "file": "hurt-2", "text": "¡Auch!" },
+      { "file": "hurt-3", "text": "¡Oye!" }
+    ],
+    "knockdown": [
+      { "file": "knockdown-1", "text": "¡No, no, no!" },
+      { "file": "knockdown-2", "text": "¡Uy, me caí!" }
+    ],
+    "taunt": [
+      { "file": "taunt-1", "text": "¿Eso es todo? ¡Súbele el volumen!" },
+      { "file": "taunt-2", "text": "¡No te escucho!" }
+    ],
+    "special": [
+      { "file": "special-1", "text": "¡Canto sónico!" }
+    ],
+    "super": [
+      { "file": "super-1", "text": "¡Canto resonante!" }
+    ],
+    "roundStart": [
+      { "file": "round-1", "text": "¡Haz que te escuchen!" },
+      { "file": "round-2", "text": "¡Arica, a escuchar!" }
+    ],
+    "victory": [
+      { "file": "victory-1", "text": "¿Me escuchaste? Porque toda Arica sí." }
+    ],
+    "defeat": [
+      { "file": "defeat-1", "text": "Me quedé sin voz..." }
+    ]
+  }
+}

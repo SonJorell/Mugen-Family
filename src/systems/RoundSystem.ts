@@ -26,6 +26,8 @@ export class RoundSystem {
   private fightText: Phaser.GameObjects.Text;
 
   onRoundEnd?: (winner: RoundWinner, reason: RoundEndReason) => void;
+  /** Called when a round's intro starts (the announcer calls the round). */
+  onIntro?: (round: number) => void;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -79,6 +81,7 @@ export class RoundSystem {
     this._timerRunning = false;
 
     this.showRoundIntro();
+    this.onIntro?.(this._round);
   }
 
   private showRoundIntro(): void {

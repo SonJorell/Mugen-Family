@@ -1,0 +1,36 @@
+// ============================================================
+// voices — Voice lines per fighter (AUD-02). Data only: which line plays on each event.
+// ============================================================
+
+import tilin from './voices/tilin.json';
+
+/** Moments a fighter speaks. */
+export type VoiceEvent = 'light' | 'heavy' | 'kick' | 'hurt' | 'knockdown' | 'taunt' | 'special' | 'super'
+  | 'roundStart' | 'victory' | 'defeat';
+
+export interface VoiceLine { file: string; text: string }
+export type VoiceSet = Partial<Record<VoiceEvent, VoiceLine[]>>;
+
+/**
+ * Fighters with recorded lines. Each file is public/assets/characters/<id>/voice/<file>.wav,
+ * made by a script (Tilin: scripts/generate-tilin-voice.py). A fighter without an entry is silent.
+ */
+export const FIGHTER_VOICES: Record<string, VoiceSet> = {
+  tilin: tilin.events as VoiceSet,
+};
+
+/** Delay after the round call before a fighter's round line, so it does not talk over the announcer (ms). */
+export const VOICE_ROUND_DELAY_MS = 1000;
+/** Delay after the match ends before the winner's and loser's lines, after the announcer's verdict (ms). */
+export const VOICE_RESULT_DELAY_MS = 2700;
+
+export const voiceKey = (characterId: string, file: string) => `voice-${characterId}-${file}`;
+export const voiceUrl = (characterId: string, file: string) => `/assets/characters/${characterId}/voice/${file}.wav`;
+
+/** Which voice event an attack calls for, or null when it has its own moment (the special). */
+export function attackVoiceEvent(attackName: string): VoiceEvent | null {
+  if (attackName === 'SPECIAL_ATTACK') return null;
+  if (/KICK|SWEEP/.test(attackName)) return 'kick';
+  if (/HEAVY|LAUNCH|STOMP|THROW|COMMAND/.test(attackName)) return 'heavy';
+  return 'light';
+}

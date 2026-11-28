@@ -41,6 +41,8 @@ import { recordCombo, recordMatch } from '../systems/Stats';
 import { FONT_UI } from '../ui/fonts';
 import { CHIP_PRIMARY } from '../ui/theme';
 import { preloadFighters } from '../ui/FighterLoading';
+import { FighterVoice } from '../systems/FighterVoice';
+import { VOICE_RESULT_DELAY_MS, VOICE_ROUND_DELAY_MS } from '../config/voices';
 
 /** Starting marks, reused at the start of every round. */
 const PLAYER_START_X = GAME_CONFIG.STAGE_WIDTH * 0.35;
@@ -354,6 +356,10 @@ export class FightScene extends Phaser.Scene {
     this.player.sprite.setTint(fighterPalette(this.playerChoice).tint);
     this.opponent.sprite.setTint(fighterPalette(this.opponentChoice).tint);
     this.facingSystem.update(this.player, this.opponent);
+    // Voice lines (AUD-02): only fighters with recorded lines speak.
+    this.player.voice = FighterVoice.for(this, this.playerChoice.characterId);
+    this.opponent.voice = FighterVoice.for(this, this.opponentChoice.characterId);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.player?.voice?.stop(); this.opponent?.voice?.stop(); });
   }
 
   // ── Systems ───────────────────────────────────────────────
@@ -400,6 +406,10 @@ export class FightScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.impacts.destroy(); this.juice.destroy(); });
     this.roundSystem = new RoundSystem(this);
     this.roundSystem.onRoundEnd = (winner, reason) => this.onRoundEnd(winner, reason);
+    // Voiced fighters call the round after the announcer (AUD-02).
+    this.roundSystem.onIntro = () => this.time.delayedCall(VOICE_ROUND_DELAY_MS, () => {
+      this.player?.voice?.say('roundStart'); this.opponent?.voice?.say('roundStart');
+    });
 
     const playerName = rosterEntry(this.playerChoice.characterId).name.toUpperCase();
     const opponentName = rosterEntry(this.opponentChoice.characterId).name.toUpperCase();
@@ -560,6 +570,10 @@ export class FightScene extends Phaser.Scene {
       const winnerEntry = winnerChoice ? rosterEntry(winnerChoice.characterId) : null;
       this.messages.showResult(matchWinner, reason, winnerEntry ? `${winnerEntry.name}: «${winnerEntry.victoryQuote}»` : undefined);
       const winner = this.roundSystem.matchWinner;
+      if (winner !== 'draw') this.time.delayedCall(VOICE_RESULT_DELAY_MS, () => {
+        (winner === 'player' ? this.player : this.opponent)?.voice?.say('victory');
+        (winner === 'player' ? this.opponent : this.player)?.voice?.say('defeat');
+      });
       this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.leaveMatch(winner));
       return;
     }
