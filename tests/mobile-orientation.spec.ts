@@ -17,8 +17,8 @@ test.describe('on a phone', () => {
     await page.setViewportSize(LANDSCAPE);
     await expect.poll(() => overlayVisible(page)).toBe(false);
     // The canvas fills the height of the phone in landscape (16:9 inside 915×412).
-    const box = await page.locator('canvas').boundingBox();
-    expect(box!.height).toBeGreaterThan(400);
+    // Phaser resizes the canvas on its next frame: wait for it.
+    await expect.poll(async () => (await page.locator('canvas').boundingBox())!.height).toBeGreaterThan(400);
   });
 
   test('turning the phone upright during a fight pauses it', async ({ page }) => {
