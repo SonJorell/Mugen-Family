@@ -4,6 +4,7 @@ import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { SpriteSheetOptions } from '../animation/SpriteSheetLoader';
 import { GameAudio } from '../systems/GameAudio';
 import { toggleFullscreen } from '../systems/MobileShell';
+import { performanceMode } from '../systems/DeviceSettings';
 import { isTouchDevice } from '../ui/TouchControls';
 import { FighterChoice, FIGHTER_ROSTER, normalizeChoice, RosterEntry } from '../config/roster';
 import { manifestKey, menuArtKey, playUiSound } from '../config/characters';
@@ -100,7 +101,7 @@ export class MenuScene extends Phaser.Scene {
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.drawBackground();
     const credit = this.add.text(68, 35, 'Creado por Jorell', { fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'bold', color: CSS.ink }).setDepth(10);
-    this.title = new Title3D(this, 62, 69, ['FIGHTER', 'FAMILY'], 10, { side: [C.ink, C.primaryDeep], face: [C.cream, C.primary] });
+    this.title = new Title3D(this, 62, 69, ['FIGHTER', 'FAMILY'], 10, { side: [C.ink, C.primaryDeep], face: [C.cream, C.primary], shine: !performanceMode() });
     const tagline = this.add.text(67, 278, 'Arica es tu escenario.', {
       fontFamily: FONT_UI, fontSize: '22px', fontStyle: 'bold', color: CSS.primary, stroke: CSS.ivory, strokeThickness: 4,
     }).setDepth(10);
@@ -109,8 +110,10 @@ export class MenuScene extends Phaser.Scene {
     if (this.touchLayout) this.addFullscreenButton();
     // No footer and no key hints on the title screen (Jorell).
     const hints: Phaser.GameObjects.Text[] = [];
-    this.embersBack = new EmberField(this, 70, 3, 1.4, 3.2);
-    this.embersFront = new EmberField(this, 22, 14, 0.45, 1.3);
+    // «Rendimiento» (default on phones): fewer embers and no shader sweeps.
+    const lite = performanceMode(), quality = GAME_CONFIG.QUALITY;
+    this.embersBack = new EmberField(this, lite ? quality.MENU_EMBERS_BACK : 70, 3, 1.4, 3.2);
+    this.embersFront = new EmberField(this, lite ? quality.MENU_EMBERS_FRONT : 22, 14, 0.45, 1.3);
     this.pulse = new GroundPulse(this, 3);
     this.positionArt();
     if (this.reducedMotion) this.skipIntro(); else this.playIntro(credit, tagline, heroTexts, hints);
@@ -343,7 +346,7 @@ export class MenuScene extends Phaser.Scene {
       const row = this.rows[i];
       // A light sweep runs across the chosen row (WebGL only; Canvas simply skips it).
       row.postFX?.clear();
-      if (selected) row.postFX?.addShine(0.9, 0.18, 5);
+      if (selected && !this.lite) row.postFX?.addShine(0.9, 0.18, 5);
       if (this.introDone && !this.reducedMotion) {
         this.tweens.killTweensOf(row);
         this.tweens.add({ targets: row, scale: selected ? 1.035 : 1, duration: 180, ease: 'Back.easeOut' });
@@ -369,6 +372,7 @@ export class MenuScene extends Phaser.Scene {
     }
     button.on('pointerdown', () => this.toggleFullscreen());
   }
+  private get lite(): boolean { return performanceMode(); }
   private get touchLayout(): boolean { return isTouchDevice(this.game); }
   private rowHeight(i: number): number { return this.touchLayout ? GAME_CONFIG.TOUCH.MIN_TARGET : i === 0 ? 64 : 48; }
   private toggleFullscreen(): void {

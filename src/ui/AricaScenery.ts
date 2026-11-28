@@ -25,12 +25,15 @@ export class AricaScenery {
   private readonly leaf: Phaser.GameObjects.Image;
   private readonly rightLeaf: Phaser.GameObjects.Image;
   private id = '';
+  /** Still mode: the first update placed everything; later ones do nothing. */
+  private settled = false;
   private time = 0;
   private nextWater = 0;
   private strips: Phaser.GameObjects.Image[] = [];
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  constructor(private readonly scene: Phaser.Scene) {
+  /** @param still «Rendimiento»: the scenery is drawn once and stays still, like with reduced motion. */
+  constructor(private readonly scene: Phaser.Scene, private readonly still = false) {
     this.back = scene.add.container(0, 0).setDepth(.25).setName('arica-horizon');
     this.middle = scene.add.container(-32, 0).setDepth(.75).setName('arica-midground');
     this.near = scene.add.container(0, 0).setDepth(11).setName('arica-foreground');
@@ -47,7 +50,7 @@ export class AricaScenery {
   }
 
   setStage(index: number): void {
-    const stage = GAME_CONFIG.STAGES[index]; this.id = stage.id;
+    const stage = GAME_CONFIG.STAGES[index]; this.id = stage.id; this.settled = false;
     this.time = 0; this.nextWater = 0;
     const active = !!SECTOR_PROPS[this.id];
     for (const layer of [this.back, this.middle, this.near]) layer.setVisible(active);
@@ -74,8 +77,9 @@ export class AricaScenery {
   }
 
   update(delta: number): void {
-    if (!this.back.visible) return;
-    const reduced = this.reduced.matches;
+    if (!this.back.visible || (this.still && this.settled)) return;
+    this.settled = this.still;
+    const reduced = this.reduced.matches || this.still;
     this.back.setScrollFactor(reduced ? 1 : .67, 1);
     this.middle.setScrollFactor(.90, 1);
     this.near.setScrollFactor(reduced ? 1 : 1.19, 1);

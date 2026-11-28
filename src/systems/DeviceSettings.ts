@@ -3,6 +3,10 @@
 // ============================================================
 
 import { GAME_CONFIG } from '../config/gameConfig';
+import { isTouchScreen } from './MobileShell';
+
+/** «Alta» keeps every effect; «Rendimiento» drops the costly ones (see QUALITY in gameConfig). */
+export type Quality = 'high' | 'performance';
 
 const STORAGE_KEY = 'fighter-device';
 
@@ -15,10 +19,13 @@ export interface DeviceSettings {
   leftHanded: boolean;
   /** Short buzz when player 1 lands or takes a hit (only where navigator.vibrate exists). */
   vibration: boolean;
+  /** Graphics quality. Until the player picks one: «Rendimiento» on touch screens, «Alta» elsewhere. */
+  quality: Quality;
 }
 
 export function defaultDeviceSettings(): DeviceSettings {
-  return { touchScale: 1, touchAlpha: GAME_CONFIG.TOUCH.ALPHA, leftHanded: false, vibration: true };
+  return { touchScale: 1, touchAlpha: GAME_CONFIG.TOUCH.ALPHA, leftHanded: false, vibration: true,
+    quality: isTouchScreen() ? 'performance' : 'high' };
 }
 
 /** Nearest allowed value, so a stale or edited save never breaks the layout. */
@@ -37,14 +44,23 @@ export function loadDeviceSettings(): DeviceSettings {
       touchAlpha: nearest(saved.touchAlpha, GAME_CONFIG.TOUCH.OPACITIES, base.touchAlpha),
       leftHanded: typeof saved.leftHanded === 'boolean' ? saved.leftHanded : base.leftHanded,
       vibration: typeof saved.vibration === 'boolean' ? saved.vibration : base.vibration,
+      quality: saved.quality === 'high' || saved.quality === 'performance' ? saved.quality : base.quality,
     };
   } catch { return base; }
 }
 
+/** Saves only what the player changed, so untouched options keep following the device defaults. */
 export function saveDeviceSettings(patch: Partial<DeviceSettings>): DeviceSettings {
-  const next = { ...loadDeviceSettings(), ...patch };
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* Settings are optional. */ }
-  return next;
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...(saved && typeof saved === 'object' ? saved : {}), ...patch }));
+  } catch { /* Settings are optional. */ }
+  return { ...loadDeviceSettings(), ...patch };
+}
+
+/** True when the costly effects are off. */
+export function performanceMode(settings: DeviceSettings = loadDeviceSettings()): boolean {
+  return settings.quality === 'performance';
 }
 
 /** Steps through a list of allowed values, stopping at both ends. */

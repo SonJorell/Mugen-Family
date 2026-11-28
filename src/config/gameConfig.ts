@@ -190,6 +190,13 @@ export const GAME_CONFIG = {
   },
 
   /**
+   * «Rendimiento» quality (Configuración; the default on touch screens): simple hit sparks instead
+   * of the simulated pixel ones, no floating motes, still Arica scenery, fewer menu embers, no
+   * shader sweeps and a still picture instead of the selection video.
+   */
+  QUALITY: { MENU_EMBERS_BACK: 0, MENU_EMBERS_FRONT: 8 },
+
+  /**
    * Menu music. «Cinturão de Elite» (supplied by Jorell, MP3) loads in the background after the
    * first menu screen; until it arrives the menu stays quiet, and if it fails the original
    * synthesized track plays. The loop skips the silence at both ends (seconds).

@@ -281,6 +281,21 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   `navigator.vibrate` y la fila lo indica. Pruebas en `tests/mobile-touch-settings.spec.ts`
   (incluye un golpe real que vibra y deja de vibrar con la opción apagada).
 
+### [x] MOB-05 · Calidad «Alta» / «Rendimiento»
+- **Hacer:** opción en Configuración (por defecto «Rendimiento» en pantallas táctiles) que desactiva
+  atmósfera, partículas y efectos caros sin romper el arte; medir fps antes y después.
+- **Terminado cuando:** pruebas verifican el valor por defecto en táctil y en escritorio, que el
+  cambio se guarda y que la pelea usa los efectos de cada calidad.
+- **Hecho:** fila «Calidad gráfica» (pestaña «Táctil y calidad»), guardada en `fighter-device` solo
+  si el jugador la cambia. «Rendimiento»: chispas simples (`ImpactEffects`) en lugar de las
+  simuladas de pixelfx, sin motas flotantes, paisaje de Arica quieto (dibujado una vez, como con
+  movimiento reducido), 8 brasas en la portada en lugar de 92, sin barridos de brillo por shader y
+  sin el video de fondo de la selección (7 MB menos que descargar). Escenarios, luchadores, HUD y
+  súper no cambian. `GAME_CONFIG.QUALITY`, `performanceMode()` en `systems/DeviceSettings.ts`.
+  Medición: `scripts/measure-fps.mjs` (ventana 915 × 412 con emulación táctil, CPU contra CPU en
+  la Costanera, Chromium sin GPU). FPS_RESULTADOS
+  Pruebas en `tests/mobile-quality.spec.ts`.
+
 ## Calidad y proceso
 
 ### [~] CAL-04 · Limpiar versiones viejas de sprites

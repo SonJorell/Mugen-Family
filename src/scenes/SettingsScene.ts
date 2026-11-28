@@ -15,7 +15,7 @@ import { FONT_UI, FONT_IMPACT } from '../ui/fonts';
 import { drawArcadeBackdrop } from '../ui/PanelChrome';
 
 /** Tabs of the settings screen; each row names its page. */
-const PAGES = ['Pantalla y audio', 'Música y teclas', 'Táctil'] as const;
+const PAGES = ['Pantalla y audio', 'Música y teclas', 'Táctil y calidad'] as const;
 
 type Row = {
   label: string;
@@ -146,6 +146,13 @@ export class SettingsScene extends Phaser.Scene {
         activate: () => { this.device = saveDeviceSettings({ vibration: !this.device.vibration }); if (this.device.vibration) vibrate(40, this.device); },
         adjust: () => { this.device = saveDeviceSettings({ vibration: !this.device.vibration }); if (this.device.vibration) vibrate(40, this.device); },
       },
+      {
+        label: 'Calidad gráfica',
+        page: 2,
+        value: () => this.device.quality === 'high' ? 'Alta' : 'Rendimiento',
+        activate: () => this.toggleQuality(),
+        adjust: () => this.toggleQuality(),
+      },
       { label: 'Volver', value: () => '', activate: () => this.back() },
     ];
 
@@ -262,6 +269,11 @@ export class SettingsScene extends Phaser.Scene {
       o.value.setText(row.value());
       if (o.bar && row.level) o.bar.setDisplaySize(Math.max(1, 150 * Phaser.Math.Clamp(row.level(), 0, 1)), 10);
     });
+  }
+
+  /** «Alta» ↔ «Rendimiento»; the menu and the next fight use it. */
+  private toggleQuality(): void {
+    this.device = saveDeviceSettings({ quality: this.device.quality === 'high' ? 'performance' : 'high' });
   }
 
   private toggleFullscreen(): void { toggleFullscreen(this.game); }

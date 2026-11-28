@@ -24,7 +24,7 @@ import { StageTravel } from '../systems/StageTravel';
 import { HitEffects } from '../systems/HitEffects';
 import { TouchControls, isTouchDevice } from '../ui/TouchControls';
 import { orientationBlocked, toggleFullscreen } from '../systems/MobileShell';
-import { DeviceSettings, loadDeviceSettings, vibrate } from '../systems/DeviceSettings';
+import { DeviceSettings, loadDeviceSettings, performanceMode, vibrate } from '../systems/DeviceSettings';
 import { ComboTracker } from '../systems/ComboTracker';
 import { ComboDisplay } from '../ui/ComboDisplay';
 import { DEFAULT_TRAINING, TrainingOptions, TrainingOverlay } from '../ui/TrainingOverlay';
@@ -197,7 +197,8 @@ export class FightScene extends Phaser.Scene {
     // Subtle stage-edge floor markers
     this.add.rectangle(40, GAME_CONFIG.FLOOR_Y - 12, 4, 28, 0xffb02e, 0.25).setDepth(3);
     this.add.rectangle(W - 40, GAME_CONFIG.FLOOR_Y - 12, 4, 28, 0xffb02e, 0.25).setDepth(3);
-    this.atmosphere = new StageAtmosphere(this, this.stageIndex);
+    this.device = loadDeviceSettings();
+    this.atmosphere = new StageAtmosphere(this, this.stageIndex, performanceMode(this.device));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.atmosphere.destroy());
 
     // Debug grid
@@ -380,7 +381,7 @@ export class FightScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.trainingOverlay?.destroy(); this.trainingOverlay = null; });
     // Contact sparks: pixel-art pixelfx bursts (GAME_CONFIG.HIT_EFFECTS) or the vector ones. CombatJuice adds the
     // rest (dust, afterimages, hit flash, callouts) and never draws contact sparks, so nothing is doubled.
-    this.impacts = GAME_CONFIG.HIT_EFFECTS ? new HitEffects(this) : new ImpactEffects(this);
+    this.impacts = GAME_CONFIG.HIT_EFFECTS && !performanceMode(this.device) ? new HitEffects(this) : new ImpactEffects(this);
     this.juice = new CombatJuice(this);
     this.juice.register(this.player);
     this.juice.register(this.opponent);

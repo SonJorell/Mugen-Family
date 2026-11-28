@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { isTouchDevice } from '../ui/TouchControls';
+import { performanceMode } from '../systems/DeviceSettings';
 import { CLASSIC_STAGES, REGIONAL_STAGES, neighbouringStage } from '../config/stageRoute';
 import { ASSET_BASE } from '../config/assetBase';
 import { CPU_DIFFICULTIES, CpuDifficulty, GAME_CONFIG, GAME_MODES, GameMode, normalizeDifficulty, normalizeMode } from '../config/gameConfig';
@@ -257,9 +258,11 @@ export class SelectionScene extends Phaser.Scene {
   }
   /** The fighter screen plays its own looping, muted video behind the (transparent) canvas. */
   private showVideo(on: boolean): void {
-    const video = document.getElementById('selection-video-bg') as HTMLVideoElement | null;
+    // «Rendimiento» keeps the still backdrop: no 7 MB video to download and decode on a phone.
+    const element = document.getElementById('selection-video-bg') as HTMLVideoElement | null;
+    const video = performanceMode() ? null : element;
     this.backdrop.setVisible(!on || !video);
-    if (!video) return;
+    if (!video) { if (element) { element.style.display = 'none'; element.pause(); } return; }
     if (on && !video.getAttribute('src')) video.src = `${ASSET_BASE}/assets/menu/fondo%20menu%20personajes.mp4`;
     video.muted = true;
     video.style.display = on ? 'block' : 'none';

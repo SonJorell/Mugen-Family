@@ -56,15 +56,16 @@ export class StageAtmosphere {
   private drawCooldown = 0;
   private readonly scenery: AricaScenery;
 
-  constructor(private readonly scene: Phaser.Scene, stageIndex: number) {
-    this.scenery = new AricaScenery(scene);
+  /** @param lite «Rendimiento»: no motes and still scenery. */
+  constructor(private readonly scene: Phaser.Scene, stageIndex: number, private readonly lite = false) {
+    this.scenery = new AricaScenery(scene, lite);
     const W = GAME_CONFIG.STAGE_WIDTH, H = GAME_CONFIG.STAGE_HEIGHT;
     this.tint = scene.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0).setDepth(0.4);
     this.prepareShading();
     const floorStart = GAME_CONFIG.FLOOR_Y - 30;
     this.floorShade = scene.add.image(0, floorStart, 'stage-floor-gradient').setOrigin(0)
       .setDisplaySize(W, H - floorStart).setDepth(0.6);
-    this.particles = scene.add.graphics().setDepth(2).setBlendMode(Phaser.BlendModes.ADD);
+    this.particles = scene.add.graphics().setDepth(2).setBlendMode(Phaser.BlendModes.ADD).setVisible(!lite);
     // Soft edge vignette pinned to the viewport keeps focus on the center of the fight.
     this.vignette = scene.add.image(0, 0, 'stage-edge-gradient').setOrigin(0)
       .setDisplaySize(GAME_CONFIG.WIDTH, GAME_CONFIG.HEIGHT).setDepth(42).setScrollFactor(0);
@@ -83,7 +84,7 @@ export class StageAtmosphere {
 
   update(delta: number): void {
     this.scenery.update(delta);
-    if (this.motion.matches) return;
+    if (this.motion.matches || this.lite) return;
     const dt = delta / 1000;
     this.clock += dt;
     const W = GAME_CONFIG.STAGE_WIDTH, H = GAME_CONFIG.FLOOR_Y + 30;
