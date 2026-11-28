@@ -75,6 +75,7 @@ export class ComputerOpponent extends Fighter {
       this.judgedCombo = this.attackSerial;
       if (this.chance(this.profile.comboChance * 0.5)) { this.executeAttack('COMMAND_SPECIAL'); return; }
     }
+    if (this.world && this.combatState.canAct() && this.keepOnStage(target)) return;
     if (!this.combatState.canAct() || this.decisionTimer > 0) return;
     this.decisionTimer = this.profile.reactionMs;
     // Keep the original direction in the air so crossing over does not turn into orbiting.
@@ -152,6 +153,34 @@ export class ComputerOpponent extends Fighter {
       this.playAnimation('IDLE');
     }
     this.velocityX = 0;
+  }
+
+  /**
+   * «Caída Libre»: off the island, head back (double jump, then the rising recovery when falling);
+   * on it, never walk off an edge chasing the rival. Returns true when it took over this frame.
+   */
+  private keepOnStage(target: Fighter): boolean {
+    const world = this.world!, main = world.main, margin = 70;
+    const offStage = !world.overMain(this.x) || this.y > main.top + 2;
+    if (offStage || (!this.isGrounded && (this.x < main.left + margin || this.x > main.right - margin))) {
+      const toward = this.x < (main.left + main.right) / 2 ? 1 : -1;
+      if (this.facingRight !== (toward > 0)) { this.facingRight = toward > 0; this.sprite.setFlipX(!this.facingRight); }
+      this.velocityX = toward * Math.max(this.walkSpeed, GAME_CONFIG.PLATFORM.RECOVERY.DRIFT);
+      if (!this.isGrounded && this.velocityY > 0) {
+        if (this.jumpCount < GAME_CONFIG.MAX_JUMPS) this.jump();
+        else if (!this.recoveryUsed && (this.y > main.top - 60 || !world.overMain(this.x))) this.recover();
+      }
+      return true;
+    }
+    // At an edge, do not follow the rival into the void.
+    const outward = target.x < main.left + margin ? -1 : target.x > main.right - margin ? 1 : 0;
+    const atEdge = outward < 0 ? this.x < main.left + margin * 2 : outward > 0 ? this.x > main.right - margin * 2 : false;
+    if (this.isGrounded && atEdge && this.combatState.state === 'WALKING_FORWARD') {
+      this.combatState.setState('IDLE');
+      this.playAnimation('IDLE');
+      this.velocityX = 0;
+    }
+    return false;
   }
 
   private strike(attack: string): void {

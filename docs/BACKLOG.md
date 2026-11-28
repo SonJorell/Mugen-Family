@@ -365,6 +365,26 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   `scripts/generate-tilin-voice.py`, procedencia en `art/tilin-voice/`. Pruebas en
   `tests/tilin-voice.spec.ts`. **Pendiente:** que Jorell escuche las voces antes de integrar.
 
+### [x] FUN-10 · Modo «Caída Libre» (pelea de plataformas)
+- **Hacer:** un modo propio del género de peleas de plataformas (sin nombres, personajes, escenarios
+  ni interfaz de otros juegos): daño en %, retroceso que crece con el % y el peso, isla con bordes y
+  plataformas atravesables, zonas de expulsión, vidas (1–5) y reaparición invulnerable, recuperación,
+  cámara con zoom, HUD de % y vidas, CPU que vuelve al escenario, 2 jugadores y controles táctiles.
+- **Terminado cuando:** pruebas Playwright verifican el %, el retroceso, la expulsión, la
+  reaparición, el ganador, la vuelta de la CPU y el juego con toques en emulación móvil.
+- **Hecho:** «Combate: Caída Libre» y «Vidas» en la selección (teclas C y V; salta la elección de
+  escenario). `GAME_CONFIG.PLATFORM` (fórmula del retroceso, isla, plataformas, zonas de expulsión,
+  cámara). `systems/PlatformWorld.ts` (geometría), `systems/PlatformMatch.ts` (vidas, reaparición y
+  puntaje que el `RoundSystem` compara como si fuera vida), `ui/PlatformArena.ts` (fondo del Morro,
+  plataformas, cámara con zoom y una segunda cámara sin zoom para HUD, botones táctiles y carteles).
+  En `Fighter`: `world`, `percent`, `invulnerableMs`, `recover()` (especial: salto fuerte hacia
+  arriba, una vez por viaje al aire), `dropThrough()` (↓ en una plataforma flotante) y movimiento
+  sin paredes con roce en el aire. La CPU vuelve a la isla con el doble salto y la recuperación y no
+  sigue al rival al vacío. Sin súper ni cinemáticas en este modo. Pruebas en
+  `tests/caida-libre.spec.ts`.
+- **Trabajo futuro:** objetos, 3–4 jugadores, más escenarios con plataformas móviles, agarrarse al
+  borde, tiempo límite elegible en la selección (el motor ya lo admite con `rules.timeLimit`).
+
 ## Calidad y proceso
 
 ### [x] CAL-04 · Limpiar versiones viejas de sprites
@@ -419,4 +439,5 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
 - Más luchadores (la escalera arcade y el balance se adaptan solos).
 - Segundo especial por luchador con comandos de movimiento.
 - Combos aéreos y juggles.
+- «Caída Libre»: objetos, 3–4 jugadores, escenarios con plataformas móviles y agarrarse al borde.
 - Multijugador en línea (requiere servidor).

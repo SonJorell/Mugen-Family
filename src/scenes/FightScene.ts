@@ -3,7 +3,11 @@
 // ============================================================
 
 import Phaser from 'phaser';
-import { CpuDifficulty, GAME_CONFIG, GameMode, normalizeDifficulty, normalizeMode } from '../config/gameConfig';
+import { CpuDifficulty, GAME_CONFIG, GameMode, MatchRules, normalizeDifficulty, normalizeMode, normalizeRules } from '../config/gameConfig';
+import { PlatformWorld } from '../systems/PlatformWorld';
+import { PlatformMatch } from '../systems/PlatformMatch';
+import { PlatformArena } from '../ui/PlatformArena';
+import { CLASSIC_STAGES } from '../config/stageRoute';
 import { activeKeys, keyNameFromCode, loadBindings, REMAPPABLE } from '../input/Bindings';
 import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { SpriteSheetLoader } from '../animation/SpriteSheetLoader';
@@ -58,6 +62,11 @@ export class FightScene extends Phaser.Scene {
   private mode: GameMode = 'cpu';
   private inputManager2: InputManager | null = null;
   private touchControls: TouchControls | null = null;
+  /** Classic best of 3, or «Caída Libre» on platforms (FUN-10). */
+  private rules: MatchRules = normalizeRules();
+  private world: PlatformWorld | null = null;
+  private arena: PlatformArena | null = null;
+  private platformMatch: PlatformMatch | null = null;
   private device: DeviceSettings = loadDeviceSettings();
   private difficulty: CpuDifficulty = GAME_CONFIG.DEFAULT_CPU_DIFFICULTY;
   /** Fixed CPU seed for tests; normal play leaves it undefined. */
@@ -109,9 +118,12 @@ export class FightScene extends Phaser.Scene {
     super({ key: 'FightScene' });
   }
 
-  init(data: { manifest: CharacterManifest; stageIndex?: number; mode?: string; difficulty?: string; cpuSeed?: number; arcade?: ArcadeRun; training?: TrainingOptions; playerChoice?: FighterChoice; opponentChoice?: FighterChoice }): void {
+  init(data: { manifest: CharacterManifest; rules?: Partial<MatchRules>; stageIndex?: number; mode?: string; difficulty?: string; cpuSeed?: number; arcade?: ArcadeRun; training?: TrainingOptions; playerChoice?: FighterChoice; opponentChoice?: FighterChoice }): void {
     this.stageIndex = GAME_CONFIG.STAGES[data?.stageIndex ?? 0] ? data?.stageIndex ?? 0 : 0;
     this.mode = data?.arcade ? 'cpu' : normalizeMode(data?.mode);
+    // The arcade ladder is always classic.
+    this.rules = normalizeRules(data?.arcade ? undefined : data?.rules);
+    this.world = null; this.arena = null; this.platformMatch = null;
     this.difficulty = normalizeDifficulty(data?.difficulty);
     this.cpuSeed = data?.cpuSeed;
     this.arcade = data?.arcade;
@@ -155,12 +167,13 @@ export class FightScene extends Phaser.Scene {
     this.setupAnimations();
     this.createFighters();
     this.fighterShadows = [this.player, this.opponent].map(fighter =>
-      this.add.ellipse(fighter.x, GAME_CONFIG.FLOOR_Y + 2, 150, 16, 0x09121a, 0.26).setDepth(1));
+      this.add.ellipse(fighter.x, GAME_CONFIG.FLOOR_Y + 2, 150, 16, 0x09121a, 0.26).setDepth(1).setVisible(!this.world));
     this.createSystems();
     // No keyboard footer during the fight (Jorell): the keys are in the pause menu's move list.
     // On touch screens the chip becomes a thumb-sized pause button (TOUCH.MIN_TARGET).
     const touchPause = isTouchDevice(this.game), side = GAME_CONFIG.TOUCH.MIN_TARGET;
-    this.add.text(GAME_CONFIG.WIDTH - 26, 92, touchPause ? 'II' : 'Pausa · Esc', {
+    // «Caída Libre» keeps its percent panels in the top corners: the button goes just below.
+    this.add.text(GAME_CONFIG.WIDTH - 26, this.world ? 112 : 92, touchPause ? 'II' : 'Pausa · Esc', {
       fontFamily: FONT_UI, fontSize: touchPause ? '30px' : '16px', fontStyle: 'bold', ...CHIP_PRIMARY, padding: { x: 12, y: 8 },
       ...(touchPause ? { fixedWidth: side, fixedHeight: side, align: 'center', padding: { x: 0, y: (side - 36) / 2 } } : {}),
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(60).setName('fight-pause').setInteractive({ useHandCursor: true })
@@ -171,7 +184,7 @@ export class FightScene extends Phaser.Scene {
       GAME_CONFIG.DEBUG_MODE = !GAME_CONFIG.DEBUG_MODE;
       GAME_CONFIG.SHOW_DEBUG_TEXT = GAME_CONFIG.DEBUG_MODE;
     });
-    this.input.keyboard!.on('keydown-F2', () => { if (!this.arcade && !this.travel.active && !this.superMove.active) this.cycleStage(); });
+    this.input.keyboard!.on('keydown-F2', () => { if (!this.arcade && !this.world && !this.travel.active && !this.superMove.active) this.cycleStage(); });
     this.input.keyboard!.on('keydown-F11', () => toggleFullscreen(this.game));
     this.input.keyboard!.on('keydown-ESC', (event: KeyboardEvent) => { if (!event.repeat) this.pauseFight(); });
     this.game.events.on(Phaser.Core.Events.BLUR, this.pauseFight, this);
@@ -191,6 +204,12 @@ export class FightScene extends Phaser.Scene {
   // ── Stage ─────────────────────────────────────────────────
 
   private createStage(): void {
+    if (this.rules.kind === 'caidaLibre') {
+      // «Caída Libre»: island and platforms over Arica; the arena owns the camera.
+      this.world = new PlatformWorld();
+      this.arena = new PlatformArena(this, this.world, GAME_CONFIG.STAGES[GAME_CONFIG.PLATFORM.STAGE.BACKDROP].textureKey);
+      return;
+    }
     const W = GAME_CONFIG.STAGE_WIDTH;
     const H = GAME_CONFIG.STAGE_HEIGHT;
     const currentStage = GAME_CONFIG.STAGES[this.stageIndex] ?? GAME_CONFIG.STAGES[0];
@@ -231,6 +250,9 @@ export class FightScene extends Phaser.Scene {
     this.cameras.main.scrollY = 0;
     this.cameras.main.setZoom(GAME_CONFIG.CAMERA_ZOOM);
   }
+
+  /** Stage whose props lie on the floor: none in «Caída Libre» (a classic arena has none). */
+  private get propStage(): number { return this.world ? CLASSIC_STAGES[0] : this.stageIndex; }
 
   private cycleStage(): void {
     this.enterStage((this.stageIndex + 1) % GAME_CONFIG.STAGES.length);
@@ -356,6 +378,15 @@ export class FightScene extends Phaser.Scene {
     this.player.sprite.setTint(fighterPalette(this.playerChoice).tint);
     this.opponent.sprite.setTint(fighterPalette(this.opponentChoice).tint);
     this.facingSystem.update(this.player, this.opponent);
+    if (this.world) {
+      // «Caída Libre»: both start on the island, at their reappearing marks.
+      [this.player, this.opponent].forEach((fighter, side) => {
+        fighter.world = this.world;
+        fighter.x = GAME_CONFIG.PLATFORM.STAGE.RESPAWN_X[side];
+        fighter.y = this.world!.main.top;
+        fighter.sprite.setPosition(fighter.x, fighter.y);
+      });
+    }
     // Voice lines (AUD-02): only fighters with recorded lines speak.
     this.player.voice = FighterVoice.for(this, this.playerChoice.characterId);
     this.opponent.voice = FighterVoice.for(this, this.opponentChoice.characterId);
@@ -366,7 +397,7 @@ export class FightScene extends Phaser.Scene {
 
   private createSystems(): void {
     this.props = new StageProps(this, event => this.onImpact(event), (a,d,damage) => this.scaleComboHit(a,d,damage), this.mode === 'versus');
-    this.props.resetRound(this.stageIndex);
+    this.props.resetRound(this.propStage);
     this.travel = new StageTravel(this, index => this.enterStage(index));
     this.player.tryStageProp = () => this.props.reserve(this.player, this.opponent);
     this.opponent.tryStageProp = () => this.props.reserve(this.opponent, this.player);
@@ -411,6 +442,7 @@ export class FightScene extends Phaser.Scene {
       this.player?.voice?.say('roundStart'); this.opponent?.voice?.say('roundStart');
     });
 
+    const hudStart = new Set(this.children.list);
     const playerName = rosterEntry(this.playerChoice.characterId).name.toUpperCase();
     const opponentName = rosterEntry(this.opponentChoice.characterId).name.toUpperCase();
     this.hud = new HUD(
@@ -423,6 +455,15 @@ export class FightScene extends Phaser.Scene {
       [this.playerChoice.characterId, this.opponentChoice.characterId],
       [fighterPalette(this.playerChoice).tint, fighterPalette(this.opponentChoice).tint],
     );
+    if (this.world && this.arena) {
+      // «Caída Libre»: no health bars or clock; percent and stocks instead.
+      this.children.list.filter(o => !hudStart.has(o)).forEach(o => (o as unknown as { setVisible?: (v: boolean) => void }).setVisible?.(false));
+      this.platformMatch = new PlatformMatch(this.world, [this.player, this.opponent], this.rules.stocks);
+      this.platformMatch.onStockLost = (side, x, y) => this.onStockLost(side, x, y);
+      this.arena.createHud([this.player, this.opponent], [this.playerChoice.characterId, this.opponentChoice.characterId],
+        [fighterPalette(this.playerChoice).tint, fighterPalette(this.opponentChoice).tint], this.rules.stocks);
+      this.roundSystem.setTimeLimit(this.rules.timeLimit);
+    }
     this.messages = new FightMessages(this, this.mode === 'versus');
     this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft);
 
@@ -431,12 +472,30 @@ export class FightScene extends Phaser.Scene {
 
   /** Timeouts compare remaining health as a share, so a 125-HP fighter gets no free win. */
   private healthPct(fighter: Fighter): number {
+    // «Caída Libre»: stocks and damage stand in for health (0 once out of stocks).
+    if (this.platformMatch) return this.platformMatch.score(fighter === this.player ? 0 : 1);
     return fighter.currentHealth <= 0 ? 0 : fighter.currentHealth / fighter.maxHealth * GAME_CONFIG.MAX_HEALTH;
+  }
+
+  /** A fighter crossed a blast zone: a burst where it left the screen. */
+  private onStockLost(side: 0 | 1, x: number, y: number): void {
+    const at = this.arena!.exitPoint(x, y);
+    this.impacts.spawn(at.x, at.y, 'heavy', x < at.x, false);
+    this.juice.spawnKoFlash(at.x, at.y);
+    if (this.cache.audio.exists('hit-special')) this.sound.play('hit-special', { volume: 0.9 });
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.cameras.main.shake(260, 0.012);
+    const fighter = side === 0 ? this.player : this.opponent;
+    if ((this.platformMatch?.stocks[side] ?? 0) > 0) fighter.voice?.say('knockdown');
   }
 
   // ── Camera follow ─────────────────────────────────────────
 
   private updateCamera(): void {
+    if (this.arena) {
+      const alive = [this.player, this.opponent].filter((_, i) => (this.platformMatch?.stocks[i] ?? 1) > 0);
+      this.arena.updateCamera(alive);
+      return;
+    }
     for (const [i, fighter] of [this.player, this.opponent].entries()) {
       const height = Math.max(0, GAME_CONFIG.FLOOR_Y - fighter.y);
       this.fighterShadows[i].setX(fighter.x).setScale(1 / (1 + height / 600))
@@ -486,7 +545,7 @@ export class FightScene extends Phaser.Scene {
       const shake = feel.SHAKE[strength];
       this.cameras.main.shake(shake.duration, shake.intensity);
     }
-    if (this.roundSystem.phase === 'FIGHT' && this.travel.begin(this.stageIndex, event)) {
+    if (this.roundSystem.phase === 'FIGHT' && !this.world && this.travel.begin(this.stageIndex, event)) {
       this.props.endAction();
       this.hitstopMs = 0;
       this.fighterShadows.forEach(shadow => shadow.setVisible(false));
@@ -562,19 +621,18 @@ export class FightScene extends Phaser.Scene {
       return;
     }
 
-    if (this.roundSystem.matchOver) {
-      // Best of 3 decided (or round cap reached): announce the match and return to the menu.
-      const matchWinner = this.roundSystem.matchWinner;
+    if (this.roundSystem.matchOver || this.platformMatch) {
+      // Best of 3 decided (or round cap reached), or «Caída Libre» over: announce and return to the menu.
+      const matchWinner = this.platformMatch ? winner : this.roundSystem.matchWinner;
       recordMatch(this.mode, this.playerChoice.characterId, matchWinner);
       const winnerChoice = matchWinner === 'player' ? this.playerChoice : matchWinner === 'opponent' ? this.opponentChoice : null;
       const winnerEntry = winnerChoice ? rosterEntry(winnerChoice.characterId) : null;
       this.messages.showResult(matchWinner, reason, winnerEntry ? `${winnerEntry.name}: «${winnerEntry.victoryQuote}»` : undefined);
-      const winner = this.roundSystem.matchWinner;
-      if (winner !== 'draw') this.time.delayedCall(VOICE_RESULT_DELAY_MS, () => {
-        (winner === 'player' ? this.player : this.opponent)?.voice?.say('victory');
-        (winner === 'player' ? this.opponent : this.player)?.voice?.say('defeat');
+      if (matchWinner !== 'draw') this.time.delayedCall(VOICE_RESULT_DELAY_MS, () => {
+        (matchWinner === 'player' ? this.player : this.opponent)?.voice?.say('victory');
+        (matchWinner === 'player' ? this.opponent : this.player)?.voice?.say('defeat');
       });
-      this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.leaveMatch(winner));
+      this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.leaveMatch(matchWinner));
       return;
     }
 
@@ -590,7 +648,7 @@ export class FightScene extends Phaser.Scene {
 
   /** Puts both fighters back on their marks with full health and plays the next round's intro. */
   private startNextRound(): void {
-    this.props.resetRound(this.stageIndex);
+    this.props.resetRound(this.propStage);
     this.player.resetForRound(PLAYER_START_X);
     this.opponent.resetForRound(OPPONENT_START_X);
     this.facingSystem.update(this.player, this.opponent);
@@ -600,7 +658,12 @@ export class FightScene extends Phaser.Scene {
 
   /** Resets both fighters and round counters in place so practice mode continues indefinitely. */
   private resetPracticeRound(): void {
-    this.props.resetRound(this.stageIndex);
+    this.props.resetRound(this.propStage);
+    if (this.platformMatch) {
+      this.platformMatch.stocks[0] = this.platformMatch.stocks[1] = this.rules.stocks;
+      this.player.sprite.setVisible(true); this.opponent.sprite.setVisible(true);
+      this.player.percent = this.opponent.percent = 0;
+    }
     this.player.resetForRound(PLAYER_START_X);
     this.opponent.resetForRound(OPPONENT_START_X);
     this.facingSystem.update(this.player, this.opponent);
@@ -619,7 +682,7 @@ export class FightScene extends Phaser.Scene {
   }
 
   getMatchData() {
-    return { manifest: this.manifest, stageIndex: this.stageIndex, mode: this.mode, difficulty: this.difficulty, arcade: this.arcade,
+    return { manifest: this.manifest, rules: { ...this.rules }, stageIndex: this.stageIndex, mode: this.mode, difficulty: this.difficulty, arcade: this.arcade,
       training: { ...this.training },
       playerChoice: { ...this.playerChoice }, opponentChoice: { ...this.opponentChoice } };
   }
@@ -707,6 +770,8 @@ export class FightScene extends Phaser.Scene {
     if (!this.superMove.active && !this.travel.active) this.fighterController.checkCollisions(this.opponent, this.player);
     if (this.superMove.active || this.travel.active) { this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft); return; }
     this.props.update(delta, this.player, this.opponent);
+    this.platformMatch?.update();
+    this.arena?.updateHud([this.player, this.opponent], this.platformMatch?.stocks ?? [0, 0]);
     this.combos.update();
     this.updateTraining(delta);
 

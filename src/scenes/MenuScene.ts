@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CpuDifficulty, GAME_CONFIG, GameMode, normalizeDifficulty, normalizeMode } from '../config/gameConfig';
+import { CpuDifficulty, GAME_CONFIG, GameMode, MatchRules, normalizeDifficulty, normalizeMode, normalizeRules } from '../config/gameConfig';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { SpriteSheetOptions } from '../animation/SpriteSheetLoader';
 import { GameAudio } from '../systems/GameAudio';
@@ -31,6 +31,7 @@ const SHOWCASE_INTERVAL = 6500;
  */
 export class MenuScene extends Phaser.Scene {
   private manifest!: MenuManifest;
+  private rules: MatchRules = normalizeRules();
   private selectedIndex = 0;
   private selectedStageIndex = 0;
   private mode: GameMode = 'cpu';
@@ -79,9 +80,11 @@ export class MenuScene extends Phaser.Scene {
 
   constructor() { super({ key: 'MenuScene' }); }
 
-  init(data: { manifest?: MenuManifest; stageIndex?: number; mode?: string; difficulty?: string; playerChoice?: FighterChoice; opponentChoice?: FighterChoice }): void {
+  init(data: { manifest?: MenuManifest; rules?: Partial<MatchRules>; stageIndex?: number; mode?: string; difficulty?: string; playerChoice?: FighterChoice; opponentChoice?: FighterChoice }): void {
     this.manifest = data?.manifest ?? this.cache.json.get(manifestKey(FIGHTER_ROSTER[0].id));
     this.selectedStageIndex = data?.stageIndex ?? this.selectedStageIndex;
+    // The kind of fight chosen last time (FUN-10) comes back with the selection.
+    this.rules = data?.rules ? normalizeRules(data.rules) : this.rules;
     this.mode = data?.mode ? normalizeMode(data.mode) : this.mode;
     this.difficulty = normalizeDifficulty(data?.difficulty ?? this.difficulty);
     this.playerChoice = normalizeChoice(data?.playerChoice ?? this.playerChoice);
@@ -395,7 +398,7 @@ export class MenuScene extends Phaser.Scene {
   }
   private startScene(scene: string, selectionPhase: 'fighters' | 'stage'): void {
     this.scene.start(scene, { manifest: this.manifest, stageIndex: this.selectedStageIndex, mode: this.mode, difficulty: this.difficulty,
-      playerChoice: this.playerChoice, opponentChoice: this.opponentChoice, selectionPhase });
+      playerChoice: this.playerChoice, opponentChoice: this.opponentChoice, selectionPhase, rules: this.rules });
   }
   private positionArt(): void {
     const drift = this.reducedMotion ? 0 : Math.sin(this.elapsed / 9000) * 1.5;

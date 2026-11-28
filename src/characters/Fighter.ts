@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import type { FighterVoice } from '../systems/FighterVoice';
 import { attackVoiceEvent } from '../config/voices';
+import type { PlatformWorld } from '../systems/PlatformWorld';
 import { GAME_CONFIG } from '../config/gameConfig';
 import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { AnimationDefinition } from '../animation/AnimationDefinition';
@@ -35,6 +36,19 @@ export class Fighter {
   readonly characterId: string;
   /** This fighter's voice lines, set by the scene; null for fighters without a voice (AUD-02). */
   voice: FighterVoice | null = null;
+  /**
+   * «Caída Libre» (FUN-10): the platforms this fighter stands on. Null in classic fights, where
+   * the floor is FLOOR_Y and the stage edges are walls.
+   */
+  world: PlatformWorld | null = null;
+  /** Damage taken in «Caída Libre», as a percentage; knockback grows with it. */
+  percent = 0;
+  /** Time left of the invulnerability after reappearing (ms). */
+  invulnerableMs = 0;
+  /** The rising recovery was used since the last landing. */
+  recoveryUsed = false;
+  /** Time left falling through one-way platforms after ↓ (ms). */
+  private dropThroughMs = 0;
   sprite!: Phaser.GameObjects.Image;
 
   // Physics state
@@ -141,7 +155,7 @@ export class Fighter {
     return this.combatState.state === 'DASHING' && this.dashBack && this.combatState.stateTimer < GAME_CONFIG.DASH.BACK.INVULN_MS;
   }
   get canReceiveHit(): boolean {
-    return this.currentHealth > 0 && !this.inSuper && !this.dashInvulnerable && !this.juggleSpent && this.combatState.state !== 'GRABBED' && !['KNOCKED_DOWN', 'GETTING_UP', 'DEFEAT', 'VICTORY'].includes(this.combatState.state);
+    return this.currentHealth > 0 && this.invulnerableMs <= 0 && !this.inSuper && !this.dashInvulnerable && !this.juggleSpent && this.combatState.state !== 'GRABBED' && !['KNOCKED_DOWN', 'GETTING_UP', 'DEFEAT', 'VICTORY'].includes(this.combatState.state);
   }
   private stunArt!: Phaser.GameObjects.Graphics;
 
@@ -391,6 +405,7 @@ export class Fighter {
   }
 
   executeAttack(attackName: string): void {
+    if (attackName === 'SPECIAL_ATTACK' && this.world) { this.recover(); return; }
     if (!this.combatState.canAct() && !this.canCancelInto(attackName)) return;
     if (attackName === 'SPECIAL_ATTACK' && (!this.superReady || !this.isGrounded)) return;
 
@@ -550,6 +565,7 @@ export class Fighter {
     }
 
     this.crouchGuarding = false;
+    if (this.world) return this.receivePlatformHit(damage, hitstun, fromRight);
 
     this.cancelAttack();
     this.clearSonicWaves();
@@ -588,7 +604,71 @@ export class Fighter {
     return 'hit';
   }
 
+  /**
+   * A hit in «Caída Libre»: no health is lost; the damage adds to the percentage and the fighter
+   * flies away, further the higher the percentage and the lighter the fighter (GAME_CONFIG.PLATFORM).
+   */
+  private receivePlatformHit(damage: number, hitstun: number, fromRight: boolean): 'hit' {
+    const kb = GAME_CONFIG.PLATFORM.KNOCKBACK;
+    this.cancelAttack();
+    this.clearSonicWaves();
+    this.hurtbox.rect = this.standingHurtbox;
+    this.percent = Math.min(999, this.percent + damage);
+    this.playImpactSound(damage >= 20 ? 'hit-special' : damage >= 10 ? 'hit-heavy' : 'hit-light');
+    this.voice?.say('hurt');
+    const speed = platformKnockback(this.percent, damage, this.stats.weight);
+    this.velocityX = (fromRight ? -1 : 1) * speed;
+    this.velocityY = -speed * kb.LIFT;
+    this.isGrounded = false;
+    this.combatState.setState('HIT');
+    this.playAnimation('HIT_REACTION', true);
+    this.stunDuration = hitstun * (1000 / 60) + speed * kb.HITSTUN_PER_SPEED;
+    return 'hit';
+  }
+
+  /**
+   * Rising recovery of «Caída Libre» (special button): a strong jump up and toward where the
+   * fighter faces, once per trip to the air, with the double-jump drawing.
+   */
+  recover(): boolean {
+    if (!this.world || this.recoveryUsed || this.inSuper) return false;
+    if (!this.combatState.canAct() && this.combatState.state !== 'JUMPING') return false;
+    const rec = GAME_CONFIG.PLATFORM.RECOVERY;
+    this.recoveryUsed = true;
+    this.jumpsUsed = GAME_CONFIG.MAX_JUMPS;
+    this.isGrounded = false;
+    this.velocityY = -rec.VELOCITY;
+    this.velocityX = (this.facingRight ? 1 : -1) * rec.DRIFT;
+    this.combatState.setState('JUMPING');
+    this.playAnimation(this.registry.has('DOUBLE_JUMP') ? 'DOUBLE_JUMP' : this.jumpAnimation, true);
+    return true;
+  }
+
+  /** ↓ on a one-way platform: fall through it. */
+  dropThrough(): boolean {
+    if (!this.world || !this.isGrounded || !this.combatState.canAct()) return false;
+    if (!this.world.support(this.x, this.y)?.passThrough) return false;
+    this.dropThroughMs = GAME_CONFIG.PLATFORM.DROP_THROUGH_MS;
+    this.isGrounded = false;
+    this.velocityY = 60;
+    this.combatState.setState('JUMPING');
+    this.playAnimation(this.jumpAnimation, true);
+    return true;
+  }
+
+  /** Back on stage after losing a stock: no damage, invulnerable for a moment. */
+  respawn(x: number, y: number): void {
+    this.percent = 0;
+    this.resetForRound(x);
+    this.y = y;
+    this.sprite.setPosition(this.x, this.y);
+    this.invulnerableMs = GAME_CONFIG.PLATFORM.INVULNERABLE_MS;
+    this.recoveryUsed = false;
+  }
+
   gainEnergy(amount: number): void {
+    // No super in «Caída Libre»: the special button is the recovery there.
+    if (this.world) return;
     if (!Number.isFinite(amount) || amount <= 0 || this.inSuper || this.currentHealth <= 0) return;
     this.energyValue = Math.min(100, this.energyValue + amount);
   }
@@ -683,6 +763,7 @@ export class Fighter {
 
   applyMovement(delta: number): void {
     const dt = delta / 1000;
+    if (this.world) { this.applyPlatformMovement(delta); return; }
     this.x += this.velocityX * dt;
     this.y += this.velocityY * dt;
 
@@ -690,24 +771,7 @@ export class Fighter {
     if (this.y >= GAME_CONFIG.FLOOR_Y) {
       this.y = GAME_CONFIG.FLOOR_Y;
       this.velocityY = 0;
-      if (!this.isGrounded && this.combatState.state === 'JUGGLED') {
-        // A juggle always ends on the floor.
-        this.isGrounded = true;
-        this.jumpsUsed = 0;
-        this.velocityX = 0;
-        this.juggleHits = 0;
-        this.knockdown();
-      } else if (!this.isGrounded) {
-        this.isGrounded = true;
-        this.jumpsUsed = 0;
-        if (this.combatState.state === 'JUMPING' || this.combatState.state === 'ATTACKING') {
-          this.endAttack();
-          if (this.registry.has('LANDING')) {
-            this.combatState.setState('LANDING');
-            this.playAnimation('LANDING', true);
-          }
-        }
-      }
+      this.land();
     }
 
     // Stage bounds
@@ -723,6 +787,62 @@ export class Fighter {
     }
 
     this.sprite.setPosition(this.x, this.y);
+  }
+
+  /**
+   * «Caída Libre»: land on platforms from above (one-way ones can be passed from below or dropped
+   * through), fall off the edges, no walls, and a little air drag after a launch.
+   */
+  private applyPlatformMovement(delta: number): void {
+    const world = this.world!, dt = delta / 1000, frames = delta / (1000 / 60);
+    this.dropThroughMs = Math.max(0, this.dropThroughMs - delta);
+    const prevY = this.y;
+    this.x += this.velocityX * dt;
+    this.y += this.velocityY * dt;
+    if (this.isGrounded) {
+      if (!world.support(this.x, this.y)) {
+        // Walked (or was pushed) off the edge.
+        this.isGrounded = false;
+        if (this.combatState.canAct()) { this.combatState.setState('JUMPING'); this.playAnimation(this.jumpAnimation, true); }
+      }
+    } else if (this.velocityY >= 0) {
+      const platform = world.landing(this.x, prevY, this.y, this.dropThroughMs > 0);
+      if (platform) {
+        this.y = platform.top;
+        this.velocityY = 0;
+        this.land();
+      }
+    }
+    if (this.isGrounded) {
+      this.velocityX *= Math.pow(0.7, frames);
+      if (Math.abs(this.velocityX) < 1) this.velocityX = 0;
+    } else {
+      this.velocityX *= Math.pow(GAME_CONFIG.PLATFORM.AIR_DRAG, frames);
+    }
+    this.sprite.setPosition(this.x, this.y);
+  }
+
+  /** Touching the ground after being in the air. */
+  private land(): void {
+    if (!this.isGrounded) this.recoveryUsed = false;
+    if (!this.isGrounded && this.combatState.state === 'JUGGLED') {
+      // A juggle always ends on the floor.
+      this.isGrounded = true;
+      this.jumpsUsed = 0;
+      this.velocityX = 0;
+      this.juggleHits = 0;
+      this.knockdown();
+    } else if (!this.isGrounded) {
+      this.isGrounded = true;
+      this.jumpsUsed = 0;
+      if (this.combatState.state === 'JUMPING' || this.combatState.state === 'ATTACKING') {
+        this.endAttack();
+        if (this.registry.has('LANDING')) {
+          this.combatState.setState('LANDING');
+          this.playAnimation('LANDING', true);
+        }
+      }
+    }
   }
 
   jump(): void {
@@ -759,6 +879,11 @@ export class Fighter {
       this.resumeNeutralPose();
     } else if (this.combatState.state === 'KNOCKED_DOWN' && this.combatState.stateTimer >= this.knockdownDuration) {
       this.getUp();
+    }
+    if (this.invulnerableMs > 0) {
+      this.invulnerableMs = Math.max(0, this.invulnerableMs - delta);
+      // Blinks while it cannot be hit.
+      this.sprite.setAlpha(this.invulnerableMs > 0 && Math.floor(this.invulnerableMs / 90) % 2 === 0 ? 0.45 : 1);
     }
     this.advanceAnimation(delta);
     this.applyGravity(delta);
@@ -844,4 +969,10 @@ export class Fighter {
     this.sprite?.destroy();
     this.debugGraphics?.destroy();
   }
+}
+
+/** Launch speed of a hit in «Caída Libre» (GAME_CONFIG.PLATFORM.KNOCKBACK). */
+export function platformKnockback(percent: number, damage: number, weight: number): number {
+  const kb = GAME_CONFIG.PLATFORM.KNOCKBACK;
+  return (kb.BASE + kb.PER_PERCENT * percent) * (1 + kb.PER_DAMAGE * damage) / Math.max(0.3, weight);
 }

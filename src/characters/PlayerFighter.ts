@@ -29,6 +29,9 @@ export class PlayerFighter extends Fighter {
     this.input = input;
   }
 
+  /** ↓ was held on the previous frame (a new press drops through a one-way platform). */
+  private wasDown = false;
+
   processInput(delta: number): void {
     if (this.combatState.state === 'DEFEAT' || this.combatState.state === 'VICTORY') {
       this.velocityX = 0;
@@ -39,6 +42,10 @@ export class PlayerFighter extends Fighter {
     this.lastInput = state;
     this.trackMotion(state, delta);
     this.trackDash(state);
+    // «Caída Libre»: pressing ↓ on a floating platform drops through it.
+    const down = !!state.crouch;
+    if (this.world && down && !this.wasDown && this.dropThrough()) { this.wasDown = down; return; }
+    this.wasDown = down;
     // A dash wins over walking this frame; blocking wins over dashing.
     if (this.dashRequest && !state.block && (this.combatState.canAct() || this.canCancelInto('DASH'))) this.dash(this.dashRequest === 'back');
     this.dashRequest = null;

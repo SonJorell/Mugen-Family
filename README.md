@@ -68,6 +68,20 @@ Los combates son al mejor de 3 rounds de 99 segundos; cada round termina por K.O
 
 El HUD de combate está animado. Las barras de vida se llenan al abrir la ronda, bajan al instante con cada golpe y dejan una estela clara que las alcanza después, con destello y chispas en el borde; bajo el 25 % laten en rojo. Muestran la vida en número y tienen muescas cada 10 %. La barra de energía brilla y su etiqueta salta cuando el súper queda listo. El contador es un anillo que se vacía con el tiempo, late cada segundo y se pone rojo en los últimos diez. Los anuncios (ROUND, ¡PELEA!, K.O., TIEMPO, ¡VICTORIA!, DERROTA, EMPATE) son letras 3D que caen sobre una franja con sacudida y golpe sonoro: la victoria suma rayos dorados y lluvia de chispas; la derrota, un velo rojo y brasas que caen. `src/ui/EpicBanner.ts` concentra los anuncios y sus estilos; `tests/hud.spec.ts` los verifica. La duración de la entrada de ronda y del cierre no cambió.
 
+## Modo «Caída Libre»
+
+Pelea de plataformas sobre una isla frente al Morro de Arica. En la selección de luchadores,
+**Combate: Caída Libre** (tecla **C**) y **Vidas** (1 a 5, tecla **V**); no hay que elegir escenario.
+
+- Los golpes no quitan vida: suman **%**. Mientras más % tiene un luchador, más lejos sale volando
+  (los livianos vuelan más).
+- Salir por los lados, por arriba o caer al vacío quita una vida; el luchador vuelve a la isla sin
+  daño y parpadeando, invulnerable por 2 segundos. Gana quien deja al rival sin vidas.
+- Para volver: doble salto y, en el aire, el botón **especial** (O / RT / SP) es un salto fuerte
+  hacia arriba, una vez por cada viaje al aire. **↓** sobre una plataforma flotante la atraviesa.
+- Funciona contra la CPU (que vuelve a la isla y no se tira al vacío), en práctica, con 2 jugadores
+  y con los controles táctiles. En este modo no hay súper.
+
 ## Jugar en el celular
 
 Se juega en horizontal: en vertical aparece «Gira el teléfono» y, si había una pelea, queda en

@@ -37,6 +37,23 @@ export function normalizeDifficulty(value?: string): CpuDifficulty {
   return CPU_DIFFICULTIES.includes(value as CpuDifficulty) ? value as CpuDifficulty : 'normal';
 }
 
+/** Kind of fight: the classic best of 3 with health bars, or «Caída Libre» on platforms with stocks (FUN-10). */
+export type RuleKind = 'classic' | 'caidaLibre';
+export interface MatchRules {
+  kind: RuleKind;
+  /** Stocks per fighter in «Caída Libre» (PLATFORM.STOCKS.MIN–MAX). */
+  stocks: number;
+  /** Seconds, or null for no clock (only «Caída Libre» can go without one). */
+  timeLimit: number | null;
+}
+export function normalizeRules(value?: Partial<MatchRules>): MatchRules {
+  if (value?.kind !== 'caidaLibre') return { kind: 'classic', stocks: 1, timeLimit: null };
+  const { MIN, MAX, DEFAULT } = GAME_CONFIG.PLATFORM.STOCKS;
+  const stocks = Number.isFinite(value.stocks) ? Math.round(Math.min(MAX, Math.max(MIN, value.stocks!))) : DEFAULT;
+  const timeLimit = typeof value.timeLimit === 'number' && value.timeLimit > 0 ? Math.round(value.timeLimit) : null;
+  return { kind: 'caidaLibre', stocks, timeLimit };
+}
+
 export const GAME_CONFIG = {
   // Canvas dimensions
   WIDTH: 1280,
@@ -195,6 +212,38 @@ export const GAME_CONFIG = {
    * shader sweeps and a still picture instead of the selection video.
    */
   QUALITY: { MENU_EMBERS_BACK: 0, MENU_EMBERS_FRONT: 8 },
+
+  /**
+   * «Caída Libre» (FUN-10): a platform fight. Damage adds up as a percentage and every hit sends
+   * the target flying further: knockback = (BASE + PER_PERCENT × %) × (1 + PER_DAMAGE × damage) /
+   * weight, LIFT of it upwards. Leaving the blast zones costs a stock. World units (stage px).
+   */
+  PLATFORM: {
+    STOCKS: { DEFAULT: 3, MIN: 1, MAX: 5 },
+    KNOCKBACK: { BASE: 180, PER_PERCENT: 7, PER_DAMAGE: 0.04, LIFT: 0.55, HITSTUN_PER_SPEED: 0.12 },
+    /** Horizontal speed kept per 1/60 s in the air (players drift a little after a launch). */
+    AIR_DRAG: 0.985,
+    /** Rising recovery (special button in the air), once per trip to the air. */
+    RECOVERY: { VELOCITY: 900, DRIFT: 260 },
+    DROP_THROUGH_MS: 250,
+    INVULNERABLE_MS: 2000,
+    /** Main island (solid, open edges) and floating one-way platforms. */
+    STAGE: {
+      MAIN: { left: 360, right: 1560, top: 580 },
+      FLOATING: [
+        { left: 470, right: 790, top: 430 },
+        { left: 1130, right: 1450, top: 430 },
+        { left: 800, right: 1120, top: 280 },
+      ],
+      RESPAWN_X: [760, 1160],
+      /** Arica backdrop (index in STAGES). */
+      BACKDROP: 0,
+    },
+    BLAST: { left: -380, right: 2300, top: -620, bottom: 1080 },
+    CAMERA: { MIN_ZOOM: 0.5, MAX_ZOOM: 1, PADDING_X: 520, PADDING_Y: 380, LERP: 0.08 },
+    /** % at which the HUD number turns fully red. */
+    PERCENT_RED: 150,
+  },
 
   /**
    * Menu music. «Cinturão de Elite» (made by Jorell with AI, MP3) loads in the background after the
