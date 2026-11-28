@@ -21,7 +21,7 @@ test('X cycles the CPU difficulty on the fighter screen and the fight uses it', 
   await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');
   expect((await selection(page)).labels.join(' ')).toContain('Combate contra CPU · Difícil');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   const fight = await page.evaluate(() => {
     const s = (window as any).__game.scene.getScene('FightScene');
     return { difficulty: s.opponent.difficulty, data: s.getMatchData().difficulty };

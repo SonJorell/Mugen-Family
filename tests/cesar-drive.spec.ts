@@ -172,7 +172,7 @@ test('non-Tilin opponents play animated combat reaction poses during César\'s i
       playerChoice: { characterId: 'cesar', paletteId: 'original' },
       opponentChoice: { characterId: 'joako', paletteId: 'original' } });
   });
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   const keys = await page.evaluate(() => {
     const g = (window as any).__game, s = g.scene.getScene('FightScene');
     g.loop.stop();

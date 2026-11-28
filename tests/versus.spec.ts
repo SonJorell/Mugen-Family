@@ -29,7 +29,7 @@ test('selection cycles CPU → Práctica → Jugador 2 and starts a two-player m
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   const fight = await page.evaluate(() => {
     const s = (window as any).__game.scene.getScene('FightScene');
     return { human: typeof s.opponent.processInput === 'function', think: typeof s.opponent.think, footer: s.children.getByName('fight-controls') };

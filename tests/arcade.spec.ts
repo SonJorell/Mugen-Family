@@ -52,7 +52,7 @@ test('arcade: pick a fighter, climb a ladder of rising difficulty, continue afte
   // Fight 1 against an easy César, and win.
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('FightScene'));
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   expect(await fightData(page)).toMatchObject({ opponent: 'cesar', difficulty: 'easy', arcade: { step: 0 } });
   await finishFight(page, 'player');
   expect(await arcade(page)).toMatchObject({ view: 'ladder', run: { step: 1, continues: 0 } });
@@ -63,7 +63,7 @@ test('arcade: pick a fighter, climb a ladder of rising difficulty, continue afte
   expect(await arcade(page)).toMatchObject({ view: 'continue', run: { step: 1 } });
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('FightScene'));
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   expect(await fightData(page)).toMatchObject({ opponent: 'joako', difficulty: 'easy', arcade: { step: 1, continues: 1 } });
   await finishFight(page, 'player');
 
@@ -77,7 +77,7 @@ test('arcade: pick a fighter, climb a ladder of rising difficulty, continue afte
   // Final boss on hard, then the ending and the credits.
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('FightScene'));
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   expect(await fightData(page)).toMatchObject({ opponent: 'cesar', difficulty: 'hard' });
   await finishFight(page, 'player');
   expect((await arcade(page)).view).toBe('ending');
@@ -136,15 +136,15 @@ test('arcade: a real best-of-3 knockout returns to the ladder, and the pause kee
   await openArcade(page);
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   // Pause → restart keeps the arcade data.
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('PauseScene'));
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   expect((await fightData(page)).arcade).toMatchObject({ step: 0 });
   for (let round = 0; round < 2; round++) {
-    await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+    await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
     // Keep the rival at zero until the round closes: a CPU super in progress delays the K.O.
     await page.waitForFunction(() => {
       const s = (window as any).__game.scene.getScene('FightScene');

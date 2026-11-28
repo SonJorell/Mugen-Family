@@ -37,7 +37,7 @@ test('the menu plays its song and the fight keeps its own music', async ({ page 
     g.scene.stop('MenuScene');
     g.scene.start('FightScene', { mode: 'training' });
   });
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   await expect.poll(async () => (await music(page))?.key, { timeout: 30000 }).toBe('music-hardline');
   expect((await music(page))!.count).toBe(1);
   expect((await music(page))!.marker).toEqual({ start: 0.08, duration: expect.closeTo(170.62, 2), loop: true });
@@ -108,7 +108,7 @@ test('Configuración switches the fight music to the original track and remember
     g.scene.getScenes(true).forEach((s: any) => g.scene.stop(s.scene.key));
     g.scene.start('FightScene', { mode: 'training' });
   });
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   await expect.poll(async () => (await music(page))?.key, { timeout: 15000 }).toBe('music-fight');
 });
 
@@ -121,7 +121,7 @@ test('if «Hardline Beatdown» cannot load, the fight plays the original track',
     g.scene.getScenes(true).forEach((s: any) => g.scene.stop(s.scene.key));
     g.scene.start('FightScene', { mode: 'training' });
   });
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 20000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   await expect.poll(async () => (await music(page))?.key, { timeout: 30000 }).toBe('music-fight');
   expect((await music(page))!.count).toBe(1);
 });

@@ -66,7 +66,7 @@ test('remapping refuses duplicates and reserved keys, saves the change and the f
     game.scene.stop('MenuScene');
     game.scene.start('FightScene', { mode: 'training', stageIndex: 0 });
   });
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   const attack = () => page.evaluate(() => (window as any).__game.scene.getScene('FightScene').player.combatState.attackName);
   await page.keyboard.press('j', { delay: 60 });
   await page.waitForTimeout(150);

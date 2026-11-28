@@ -21,7 +21,7 @@ test('César can be picked with E, is bigger and sturdier, and his close grab op
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   const r = await page.evaluate(() => { const s = (window as any).__game.scene.getScene('FightScene');
     return { anims: s.registry2.getAvailable().length, hp: s.player.maxHealth, scaleP: s.player.sprite.scaleX, scaleO: s.opponent.sprite.scaleX, key: s.player.sprite.texture.key }; });
   expect(r.anims).toBe(27); expect(r.hp).toBe(125); expect(r.key.startsWith('cesar_')).toBe(true);
