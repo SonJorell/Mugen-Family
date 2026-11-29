@@ -55,6 +55,8 @@ export default defineConfig({
     port: 3000,
     open: false,
     host: true,
+    // Network play (NET-LAN) in development: the room server of «npm run lan» answers at /lan.
+    proxy: { '/lan': { target: 'ws://localhost:3030', ws: true } },
     watch: {
       usePolling: true,
       interval: 1000,

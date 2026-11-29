@@ -448,4 +448,4 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
 - Segundo especial por luchador con comandos de movimiento.
 - Combos aéreos y juggles.
 - «Caída Libre»: objetos, escenarios con plataformas móviles, agarrarse al borde y menú de puestos.
-- Multijugador en línea (requiere servidor).
+- Multijugador por internet (WebRTC y servidor de señalización; la red local ya existe: NET-LAN).

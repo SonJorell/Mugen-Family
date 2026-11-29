@@ -6,6 +6,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 ## [Sin publicar]
 
 ### Añadido
+- **Elegir modo**: «Combate clásico» o «Caída Libre», local o en red, y cuántos juegan; cada modo
+  con su pantalla de selección.
+- **Caída Libre**: pelea de plataformas de 2 a 6 luchadores, con %, vidas, tres mapas de Arica y
+  CPU que vuelve a la isla.
+- **Juego en red local** (`npm run lan`): salas con código para jugar desde varios equipos o
+  celulares en la misma Wi-Fi.
+- **Voz de Tilin**: 21 frases con su voz de Voicebox en golpes, súper, round y resultado.
 - **Celular**: aviso «Gira el teléfono» en vertical (la pelea se pausa), pantalla completa con
   orientación horizontal en Android, márgenes para el notch y página sin zoom ni desplazamiento.
 - **Menús táctiles**: filas, botones y pestañas de al menos ~44 px en pantallas táctiles, botón

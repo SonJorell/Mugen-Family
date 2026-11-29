@@ -36,10 +36,13 @@ import { DEFAULT_TRAINING, TrainingOptions } from '../ui/TrainingOverlay';
 import { FONT_UI } from '../ui/fonts';
 import { CHIP_PRIMARY } from '../ui/theme';
 import { VOICE_RESULT_DELAY_MS, VOICE_ROUND_DELAY_MS } from '../config/voices';
+import { LanClient } from '../net/LanClient';
+import { NetConfig, NetHost, snapFighter } from '../net/NetHost';
+import { platformBot } from '../net/RemoteInput';
 
 /** Who drives a slot: keyboard (and pad and touch) of J1 or J2, an extra gamepad, the CPU, or a practice dummy. */
-export type SlotControl = 'p1' | 'p2' | 'pad' | 'cpu' | 'dummy';
-export interface SlotSetup { characterId: string; paletteId?: string; control: SlotControl; pad?: number; difficulty?: string }
+export type SlotControl = 'p1' | 'p2' | 'pad' | 'cpu' | 'dummy' | 'remote';
+export interface SlotSetup { characterId: string; paletteId?: string; control: SlotControl; pad?: number; difficulty?: string; peer?: string }
 
 interface SlotState extends ArenaSlot { control: SlotControl; choice: FighterChoice; input?: InputManager }
 
@@ -52,6 +55,8 @@ export interface CaidaLibreData {
   opponentChoice?: FighterChoice;
   /** Explicit seats (tests, or a future seat menu); otherwise built from the choices and the rules. */
   slots?: SlotSetup[];
+  /** Network match (NET-LAN): this browser is the host; 'remote' seats are guests' buttons. */
+  net?: NetConfig;
   stageIndex?: number;
   manifest?: unknown;
 }
@@ -116,6 +121,8 @@ export class CaidaLibreScene extends Phaser.Scene {
   /** Seconds left, or Infinity without a clock. */
   timeLeft = Infinity;
   private clock?: Phaser.GameObjects.Text;
+  private net?: NetConfig;
+  private netHost: NetHost | null = null;
 
   constructor() { super({ key: 'CaidaLibreScene' }); }
 
@@ -134,6 +141,10 @@ export class CaidaLibreScene extends Phaser.Scene {
     this.phase = 'intro'; this.winner = null; this.hitstopMs = 0;
     this.timeLeft = this.rules.timeLimit ?? Infinity;
     this.combos = new ComboTracker();
+    this.net = data?.net?.role === 'host' && LanClient.active ? data.net : undefined;
+    this.netHost = null;
+    // Without a room, a remote seat is played by the CPU.
+    if (!this.net) this.setups = this.setups.map(s => s.control === 'remote' ? { ...s, control: 'cpu' } : s);
   }
 
   /** Every fighter of the match downloads before the fight starts, behind the loading screen (MOB-01). */
@@ -155,6 +166,7 @@ export class CaidaLibreScene extends Phaser.Scene {
       this.touchControls?.destroy(); this.touchControls = null;
     });
 
+    if (this.net && LanClient.active) this.netHost = new NetHost(this, LanClient.active, this.net.seats, slot => this.onNetLeft(slot));
     this.world = new PlatformWorld(platformMap(this.rules.map));
     this.arena = new PlatformArena(this, this.world);
     this.createFighters();
@@ -195,6 +207,8 @@ export class CaidaLibreScene extends Phaser.Scene {
       } else if (setup.control === 'pad') {
         input = new InputManager(this, NO_KEYS, setup.pad ?? i);
         fighter = new PlayerFighter(options, input);
+      } else if (setup.control === 'remote' && this.netHost?.inputFor(i)) {
+        fighter = new PlayerFighter(options, this.netHost.inputFor(i) as unknown as InputManager);
       } else if (setup.control === 'dummy') {
         fighter = new TrainingOpponent(options);
       } else {
@@ -208,7 +222,8 @@ export class CaidaLibreScene extends Phaser.Scene {
       const tint = fighterPalette(choice).tint;
       fighter.sprite.setTint(tint);
       fighter.voice = FighterVoice.for(this, setup.characterId);
-      const humanNumber = setup.control === 'p1' ? 1 : setup.control === 'p2' ? 2 : setup.control === 'pad' ? (setup.pad ?? i) + 1 : 0;
+      const humanNumber = setup.control === 'p1' ? 1 : setup.control === 'p2' ? 2 : setup.control === 'pad' ? (setup.pad ?? i) + 1
+        : setup.control === 'remote' ? i + 1 : 0;
       const tag = humanNumber ? `J${humanNumber}` : setup.control === 'dummy' ? 'MUÑECO' : 'CPU';
       this.slots.push({ fighter, characterId: setup.characterId, tint, tag, control: setup.control, choice, input });
       this.fighters.push(fighter);
@@ -297,6 +312,7 @@ export class CaidaLibreScene extends Phaser.Scene {
     this.hitstopMs = Math.max(this.hitstopMs, feel.HITSTOP_MS[strength]);
     if (event.result === 'hit') this.combos.registerHit(event.attacker, event.defender, event.damage);
     this.impacts.spawn(event.x, event.y, strength === 'knockdown' ? 'heavy' : strength, event.defender.facingRight, !!event.crouchBlock);
+    this.netHost?.event({ k: 'hit', x: Math.round(event.x), y: Math.round(event.y), s: strength });
     this.juice.flashHit(event.defender, event.result === 'blocked');
     const p1 = this.fighters[0];
     if (this.touchControls) {
@@ -364,7 +380,33 @@ export class CaidaLibreScene extends Phaser.Scene {
     this.fighters.forEach((f, i) => { if (this.match.stocks[i] > 0) f.finishRound(i === winner ? 'VICTORY' : 'IDLE'); });
     // finishRound puts fighters on the main floor: keep them where they stood.
     this.fighters.forEach((f, i) => { if (this.match.stocks[i] > 0) { f.y = this.world.groundAt(f.x); f.sprite.setPosition(f.x, f.y); } });
-    this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.scene.start('MenuScene', this.getMatchData()));
+    this.netHost?.update(0, () => this.netSnapshot(), true);
+    this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.net
+      ? this.scene.start('LobbyScene', { setup: this.net.setup, rematch: true })
+      : this.scene.start('MenuScene', this.getMatchData()));
+  }
+
+  // ── Network (NET-LAN) ─────────────────────────────────────
+
+  /** What the guests draw: every fighter with its % and stocks, the camera and the result. */
+  private netSnapshot() {
+    const cam = this.cameras.main;
+    return {
+      kind: 'caidaLibre' as const, phase: this.phase, time: Number.isFinite(this.timeLeft) ? Math.ceil(this.timeLeft) : 0,
+      cam: { x: cam.scrollX, y: cam.scrollY, zoom: cam.zoom },
+      f: this.fighters.map((f, i) => snapFighter(f, this.match.stocks[i])),
+      winner: this.phase === 'end' ? (this.winner === null ? null : this.slots[this.winner].tag) : undefined,
+    };
+  }
+
+  /** A guest left: its seat goes on as a CPU (a simple bot drives its buttons). */
+  private onNetLeft(slot: number): void {
+    const input = this.netHost?.inputFor(slot), fighter = this.fighters[slot];
+    if (!input || !fighter) return;
+    input.bot = platformBot(fighter, () => this.alive());
+    this.slots[slot].tag = 'CPU';
+    const tag = this.children.getByName(`caida-tag-${slot}`) as Phaser.GameObjects.Text | null;
+    tag?.setText('CPU');
   }
 
   // ── Pause ─────────────────────────────────────────────────
@@ -377,7 +419,7 @@ export class CaidaLibreScene extends Phaser.Scene {
   }
 
   getMatchData() {
-    return { ...this.data0, rules: { ...this.rules }, mode: this.mode, difficulty: this.difficulty,
+    return { ...this.data0, net: this.net, rules: { ...this.rules }, mode: this.mode, difficulty: this.difficulty,
       playerChoice: { ...this.playerChoice }, opponentChoice: { ...this.opponentChoice },
       slots: this.data0.slots, training: { ...DEFAULT_TRAINING } };
   }
@@ -390,6 +432,7 @@ export class CaidaLibreScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (!this.match) return;
+    this.netHost?.update(delta, () => this.netSnapshot());
     if (orientationBlocked()) { this.pauseFight(); return; }
     delta = Math.min(Math.max(delta, 0), 50);
     if (this.impacts instanceof HitEffects) this.impacts.update(delta);

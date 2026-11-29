@@ -41,6 +41,10 @@ import { recordCombo, recordMatch } from '../systems/Stats';
 import { FONT_UI } from '../ui/fonts';
 import { CHIP_PRIMARY } from '../ui/theme';
 import { preloadFighters } from '../ui/FighterLoading';
+import { BANNER_STYLES, showBanner } from '../ui/EpicBanner';
+import { LanClient } from '../net/LanClient';
+import { NetConfig, NetHost, snapFighter } from '../net/NetHost';
+import type { InputManager as InputManagerType } from '../input/InputManager';
 import { FighterVoice } from '../systems/FighterVoice';
 import { VOICE_RESULT_DELAY_MS, VOICE_ROUND_DELAY_MS } from '../config/voices';
 
@@ -58,6 +62,10 @@ export class FightScene extends Phaser.Scene {
   private mode: GameMode = 'cpu';
   private inputManager2: InputManager | null = null;
   private touchControls: TouchControls | null = null;
+  /** Network match (NET-LAN): this browser is the host; player 2 is a guest's buttons. */
+  private net?: NetConfig;
+  private netHost: NetHost | null = null;
+  private netEnded = false;
   private device: DeviceSettings = loadDeviceSettings();
   private difficulty: CpuDifficulty = GAME_CONFIG.DEFAULT_CPU_DIFFICULTY;
   /** Fixed CPU seed for tests; normal play leaves it undefined. */
@@ -109,9 +117,12 @@ export class FightScene extends Phaser.Scene {
     super({ key: 'FightScene' });
   }
 
-  init(data: { manifest: CharacterManifest; stageIndex?: number; mode?: string; difficulty?: string; cpuSeed?: number; arcade?: ArcadeRun; training?: TrainingOptions; playerChoice?: FighterChoice; opponentChoice?: FighterChoice }): void {
+  init(data: { manifest: CharacterManifest; net?: NetConfig; stageIndex?: number; mode?: string; difficulty?: string; cpuSeed?: number; arcade?: ArcadeRun; training?: TrainingOptions; playerChoice?: FighterChoice; opponentChoice?: FighterChoice }): void {
     this.stageIndex = GAME_CONFIG.STAGES[data?.stageIndex ?? 0] ? data?.stageIndex ?? 0 : 0;
     this.mode = data?.arcade ? 'cpu' : normalizeMode(data?.mode);
+    this.net = data?.net?.role === 'host' && LanClient.active ? data.net : undefined;
+    if (this.net) this.mode = 'versus';
+    this.netHost = null; this.netEnded = false;
     this.difficulty = normalizeDifficulty(data?.difficulty);
     this.cpuSeed = data?.cpuSeed;
     this.arcade = data?.arcade;
@@ -315,7 +326,9 @@ export class FightScene extends Phaser.Scene {
 
 
   private createFighters(): void {
-    const bindings = loadBindings(), versus = this.mode === 'versus';
+    // On a network match player 2 is a guest's buttons, so player 1 keeps every key.
+    const bindings = loadBindings(), versus = this.mode === 'versus' && !this.net;
+    if (this.net && LanClient.active) this.netHost = new NetHost(this, LanClient.active, this.net.seats, () => this.onNetLeft());
     const p2KeySet = versus ? new Set(REMAPPABLE.flatMap(a => bindings.p2[a])) : null;
     const hideOnKey = (event: KeyboardEvent) => {
       if (!p2KeySet) return true;
@@ -325,7 +338,8 @@ export class FightScene extends Phaser.Scene {
     this.device = loadDeviceSettings();
     this.touchControls = isTouchDevice(this.game) ? new TouchControls(this, hideOnKey, this.device) : null;
     this.inputManager = new InputManager(this, activeKeys(bindings, 'p1', versus), 0, this.touchControls);
-    this.inputManager2 = versus ? new InputManager(this, activeKeys(bindings, 'p2', true), 1) : null;
+    this.inputManager2 = this.netHost ? this.netHost.inputFor(1) as unknown as InputManagerType
+      : versus ? new InputManager(this, activeKeys(bindings, 'p2', true), 1) : null;
 
     this.player = new PlayerFighter({
       scene: this,
@@ -470,6 +484,7 @@ export class FightScene extends Phaser.Scene {
       this.trainingOverlay.recordContact(event.attack, Math.floor(event.attacker.combatState.stateTimer * 60 / 1000 + 1e-6));
     }
     this.impacts.spawn(event.x, event.y, strength === 'knockdown' ? 'heavy' : strength, event.defender.facingRight, !!event.crouchBlock);
+    this.netHost?.event({ k: 'hit', x: Math.round(event.x), y: Math.round(event.y), s: strength });
     this.juice.flashHit(event.defender, event.result === 'blocked');
     // Phones: a short buzz for player 1's hits (stronger when hit), unless turned off.
     if (this.touchControls) {
@@ -584,6 +599,7 @@ export class FightScene extends Phaser.Scene {
 
   /** After the deciding round: back to the arcade ladder, or to the menu for a free match. */
   leaveMatch(winner: RoundWinner): void {
+    if (this.net) { this.scene.start('LobbyScene', { setup: this.net.setup, rematch: true }); return; }
     if (this.arcade) this.scene.start('ArcadeScene', { run: this.arcade, result: winner });
     else this.scene.start('MenuScene', this.getMatchData());
   }
@@ -609,6 +625,28 @@ export class FightScene extends Phaser.Scene {
     this.roundSystem.reset();
   }
 
+  // ── Network (NET-LAN) ─────────────────────────────────────
+
+  /** What the guest draws: both fighters, the clock, the camera and the result. */
+  private netSnapshot() {
+    const cam = this.cameras.main, phase = this.roundSystem.phase, over = phase === 'END' && this.roundSystem.matchOver;
+    const winner = this.roundSystem.matchWinner;
+    return {
+      kind: 'classic' as const, phase, time: this.roundSystem.timeLeft, cam: { x: cam.scrollX, y: cam.scrollY, zoom: cam.zoom },
+      stage: this.stageIndex, wins: [this.roundSystem.wins.player, this.roundSystem.wins.opponent] as [number, number],
+      f: [snapFighter(this.player), snapFighter(this.opponent)], super: this.superMove?.active ?? false,
+      winner: over ? (winner === 'draw' ? null : winner === 'player' ? 'J1' : 'J2') : undefined,
+    };
+  }
+
+  /** The guest left: the match cannot go on with one player, so it ends with a notice. */
+  private onNetLeft(): void {
+    if (this.netEnded) return;
+    this.netEnded = true;
+    showBanner(this, 'J2 SE DESCONECTÓ', { ...BANNER_STYLES.draw, caption: 'La pelea en red terminó', hold: 1800 });
+    this.time.delayedCall(2000, () => this.scene.start('LobbyScene', { setup: this.net?.setup, rematch: true }));
+  }
+
   // ── Pause ─────────────────────────────────────────────────
 
   private pauseFight(): void {
@@ -619,7 +657,7 @@ export class FightScene extends Phaser.Scene {
   }
 
   getMatchData() {
-    return { manifest: this.manifest, stageIndex: this.stageIndex, mode: this.mode, difficulty: this.difficulty, arcade: this.arcade,
+    return { manifest: this.manifest, net: this.net, stageIndex: this.stageIndex, mode: this.mode, difficulty: this.difficulty, arcade: this.arcade,
       training: { ...this.training },
       playerChoice: { ...this.playerChoice }, opponentChoice: { ...this.opponentChoice } };
   }
@@ -628,6 +666,7 @@ export class FightScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (!this.roundSystem || !this.player || !this.opponent) return;
+    this.netHost?.update(delta, () => this.netSnapshot());
     // A phone turned upright covers the game with «Gira el teléfono»: the fight waits in the pause.
     if (orientationBlocked()) { this.pauseFight(); return; }
     delta = Math.min(Math.max(delta, 0), 50);

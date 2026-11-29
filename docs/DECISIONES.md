@@ -351,3 +351,24 @@ Formato: fecha · contexto · decisión · motivo. Las más recientes van al fin
   fija sobre todo el mapa.
 - **Súper:** desactivado en este modo; el botón especial es la recuperación.
 
+## 2026-11-29 · Menú de modos (FUN-11)
+- **Decisión:** el menú abre «Elegir modo» (clásico o Caída Libre) y, en la misma pantalla, la mini
+  selección de dónde y cuántos juegan; cada modo tiene su selección. En la interfaz el modo de
+  plataformas se llama «Caída Libre», sin nombres de otros juegos.
+- **Motivo:** son dos juegos distintos (1 contra 1 con rounds y súper; plataformas con vidas y hasta
+  6); una sola selección con opciones de los dos confundía.
+
+## 2026-11-29 · Juego en red local con anfitrión que simula (NET-LAN)
+- **Contexto:** Jorell pidió multijugador en la misma red. Un navegador no puede abrir un servidor
+  y el sitio de GitHub Pages es estático.
+- **Decisión:** `scripts/lan-server.mjs`, un servidor Node sin dependencias (WebSocket propio de
+  ~60 líneas) que sirve el build y hace de sala/relevo. El navegador que crea la sala es el
+  anfitrión: corre la pelea con la lógica actual y los invitados solo mandan su `InputState` y
+  dibujan instantáneas (posición, cuadro, color, vida o %, vidas, energía, golpes) con
+  interpolación. Se descartó la simulación determinista con rollback (requiere reescribir el tiempo
+  del juego); en LAN la latencia de ida y vuelta es de pocos milisegundos.
+- **Consecuencias:** los invitados no simulan nada (un celular modesto puede ser invitado); el
+  anfitrión debe ser el equipo más capaz. Las cinemáticas de súper del clásico no se ven en el
+  invitado. Para jugar por internet hará falta otro diseño (WebRTC con servidor de señalización y
+  probablemente rollback).
+

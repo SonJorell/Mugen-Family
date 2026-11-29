@@ -70,10 +70,10 @@ El HUD de combate está animado. Las barras de vida se llenan al abrir la ronda,
 
 ## Modo «Caída Libre»
 
-Pelea de plataformas de **2 a 6 luchadores**, todos contra todos, sobre islas frente a Arica. En la
-selección de luchadores: **Combate: Caída Libre** (tecla **C**), **Vidas** (1 a 5, **V**), **Mapa**
-(**B**: Isla del Morro, Playa Chinchorro o Plaza de la Catedral) y **Jugadores** (2 a 6, **N**). No
-hay que elegir escenario.
+Pelea de plataformas de **2 a 6 luchadores**, todos contra todos, sobre islas frente a Arica. En el
+menú, **Elegir modo → Caída Libre**; luego cuántos luchadores y cuántas personas, y en su selección:
+cada puesto (luchador y Jugador o CPU), **Mapa** (Isla del Morro, Playa Chinchorro o Plaza de la
+Catedral), **Vidas** (1 a 5), **Tiempo** y la dificultad de la CPU.
 
 - Los golpes no quitan vida: suman **%**. Mientras más % tiene un luchador, más lejos sale volando
   (los livianos vuelan más).
@@ -86,6 +86,21 @@ hay que elegir escenario.
   J4. Los demás puestos son CPU (en práctica, muñecos). Arriba, una tarjeta por luchador con su %
   y sus vidas; sobre cada uno, su etiqueta, y una flecha en el borde si sale de la pantalla.
 - En este modo no hay súper.
+
+## Jugar en red (misma Wi-Fi)
+
+1. En un PC de la casa, en la carpeta del juego: `npm run lan`. Compila el juego y muestra
+   direcciones como `http://192.168.1.87:3030`.
+2. En ese PC y en cada celular o computador conectado **a la misma Wi-Fi**, abre esa dirección.
+3. Menú → **Elegir modo** → el modo → **Dónde: En red** → **Continuar**.
+4. Uno toca **Crear sala** y comparte el código de 4 letras; los demás tocan la sala en la lista (o
+   **Unirse con código**). Cada uno elige su luchador y el anfitrión toca **¡A pelear!**.
+
+El clásico es para 2 personas; Caída Libre, hasta 6 (los puestos que falten los juega la CPU). El
+equipo que crea la sala calcula la pelea: conviene que sea el más potente. Si alguien se va, en el
+clásico la pelea termina con un aviso y en Caída Libre su luchador sigue como CPU. La versión
+publicada en internet no incluye el servidor, así que allí «En red» explica estos pasos. Si Windows
+pregunta por el firewall al iniciar `npm run lan`, permite las redes privadas.
 
 ## Jugar en el celular
 
