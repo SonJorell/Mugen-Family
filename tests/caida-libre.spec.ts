@@ -2,7 +2,6 @@ import { test, expect, Page } from '@playwright/test';
 import { bootGame, startFight } from './fight-helper';
 
 const RULES = { kind: 'caidaLibre', stocks: 3, timeLimit: null, fighters: 2, map: 0 };
-const KEY = 'CaidaLibreScene';
 
 /** Starts «Caída Libre» straight from the menu and stops the loop, like startFight does for a classic fight. */
 async function startCaida(page: Page, extra: Record<string, unknown> = {}, stop = true) {
