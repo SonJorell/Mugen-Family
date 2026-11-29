@@ -26,8 +26,6 @@ export class RoundSystem {
   private fightText: Phaser.GameObjects.Text;
 
   onRoundEnd?: (winner: RoundWinner, reason: RoundEndReason) => void;
-  /** Round length in seconds; null = no clock («Caída Libre» without a time limit). */
-  private timeLimit: number | null = GAME_CONFIG.ROUND_TIME;
   /** Called when a round's intro starts (the announcer calls the round). */
   onIntro?: (round: number) => void;
 
@@ -79,7 +77,7 @@ export class RoundSystem {
 
   startRound(): void {
     this._phase = 'INTRO';
-    this._timeLeft = this.timeLimit ?? Infinity;
+    this._timeLeft = GAME_CONFIG.ROUND_TIME;
     this._timerRunning = false;
 
     this.showRoundIntro();
@@ -114,12 +112,6 @@ export class RoundSystem {
         this._timerRunning = true;
       },
     });
-  }
-
-  /** Sets the length of the next rounds; null removes the clock. */
-  setTimeLimit(seconds: number | null): void {
-    this.timeLimit = seconds;
-    this._timeLeft = seconds ?? Infinity;
   }
 
   update(delta: number, playerHP: number, opponentHP: number): void {

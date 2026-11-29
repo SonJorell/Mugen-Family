@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { isTouchDevice } from '../ui/TouchControls';
+import { platformMap } from '../systems/PlatformWorld';
 import { performanceMode } from '../systems/DeviceSettings';
 import { CLASSIC_STAGES, REGIONAL_STAGES, neighbouringStage } from '../config/stageRoute';
 import { ASSET_BASE } from '../config/assetBase';
@@ -45,6 +46,10 @@ export class SelectionScene extends Phaser.Scene {
   private manifest!: NonNullable<SelectionData['manifest']>;
   private rules: MatchRules = normalizeRules();
   private lastStocks: number = GAME_CONFIG.PLATFORM.STOCKS.DEFAULT;
+  private get lastFighters(): number { return this.lastPlatform.fighters; }
+  private get lastMap(): number { return this.lastPlatform.map; }
+  /** Last «Caída Libre» settings, kept while switching to classic and back. */
+  private lastPlatform = { fighters: 2, map: 0 };
   private playerChoice = normalizeChoice();
   private opponentChoice = normalizeChoice(undefined, 'amethyst');
   private stageIndex = 0;
@@ -122,6 +127,8 @@ export class SelectionScene extends Phaser.Scene {
     key('X', () => this.cycleDifficulty());
     key('C', () => { if (this.phase === 'fighters') this.toggleRules(); });
     key('V', () => { if (this.phase === 'fighters') this.cycleStocks(); });
+    key('B', () => { if (this.phase === 'fighters') this.cycleMap(); });
+    key('N', () => { if (this.phase === 'fighters') this.cycleFighters(); });
     for (const k of ['UP', 'W']) key(k, () => this.phase === 'stage' ? this.navigate(-3) : this.changeSide());
     for (const k of ['DOWN', 'S']) key(k, () => this.phase === 'stage' ? this.navigate(3) : this.changeSide());
     for (const k of ['ENTER', 'SPACE']) key(k, () => this.confirm());
@@ -300,7 +307,7 @@ export class SelectionScene extends Phaser.Scene {
   private renderFighters(fresh: boolean, changed: { player: boolean; opponent: boolean }): void {
     this.title.setText('ELIGE TU LUCHADOR');
     this.steps.setText('Luchadores   /   Escenario');
-    this.help.setText('Q E / ← →  Luchador     Tab / ↑ ↓  Lado     X  Dificultad     C  Combate     V  Vidas     Enter  Confirmar     Esc  Volver')
+    this.help.setText('Q E / ← →  Luchador     Tab / ↑ ↓  Lado     X  Dificultad     C  Combate     V  Vidas     B  Mapa     N  Jugadores     Enter  Confirmar     Esc  Volver')
       .setOrigin(0.5, 0).setX(640);
     const rivalTag = this.mode === 'cpu' ? 'CPU' : this.mode === 'versus' ? '2P' : 'PRÁCTICA';
     // Each chosen fighter stands large on its side, cut by the bottom edge, with a big name in the corner.
@@ -380,6 +387,10 @@ export class SelectionScene extends Phaser.Scene {
       if (platform) {
         this.arcadeButton(left, rulesY, W, 'Combate: Caída Libre', () => this.toggleRules());
         this.arcadeButton(right, rulesY, W, `Vidas: ${this.rules.stocks}`, () => this.cycleStocks());
+        // Map and number of fighters (2–6, everyone against everyone).
+        const mapY = this.touch ? 346 : 416;
+        this.arcadeButton(left, mapY, W, `Mapa: ${platformMap(this.rules.map).name}`, () => this.cycleMap());
+        this.arcadeButton(right, mapY, W, `Jugadores: ${this.rules.fighters}`, () => this.cycleFighters());
       } else this.arcadeButton(640, rulesY, COL + W, 'Combate: Clásico', () => this.toggleRules());
       this.arcadeButton(left, bottom, W, 'Volver', () => this.back());
       this.arcadeButton(right, bottom, W, 'Continuar', () => this.confirm(), true);
@@ -517,8 +528,21 @@ export class SelectionScene extends Phaser.Scene {
   }
   /** Classic ↔ «Caída Libre». */
   private toggleRules(): void {
+    if (this.rules.kind === 'caidaLibre') this.lastPlatform = { fighters: this.rules.fighters, map: this.rules.map };
     this.rules = normalizeRules(this.rules.kind === 'caidaLibre' ? undefined
-      : { kind: 'caidaLibre', stocks: this.lastStocks, timeLimit: null });
+      : { kind: 'caidaLibre', stocks: this.lastStocks, timeLimit: null, fighters: this.lastFighters, map: this.lastMap });
+    this.render();
+  }
+  /** Maps of «Caída Libre», in turn. */
+  private cycleMap(): void {
+    if (this.rules.kind !== 'caidaLibre') return;
+    this.rules = normalizeRules({ ...this.rules, map: (this.rules.map + 1) % GAME_CONFIG.PLATFORM.MAPS.length });
+    this.render();
+  }
+  /** Fighters in «Caída Libre»: 2 → 6, then back to 2. */
+  private cycleFighters(): void {
+    if (this.rules.kind !== 'caidaLibre') return;
+    this.rules = normalizeRules({ ...this.rules, fighters: this.rules.fighters >= GAME_CONFIG.PLATFORM.MAX_FIGHTERS ? 2 : this.rules.fighters + 1 });
     this.render();
   }
   /** Stocks of «Caída Libre»: 1 → 5, then back to 1. */
@@ -536,7 +560,7 @@ export class SelectionScene extends Phaser.Scene {
       // «Caída Libre» has its own island: no arena to choose.
       this.phase = 'versus';
       this.acceptBurst();
-      this.transition = this.time.delayedCall(1000, () => this.scene.start('FightScene', this.matchData()));
+      this.transition = this.time.delayedCall(1000, () => this.scene.start('CaidaLibreScene', this.matchData()));
       this.render();
       return;
     }

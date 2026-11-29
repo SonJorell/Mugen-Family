@@ -329,21 +329,25 @@ Formato: fecha · contexto · decisión · motivo. Las más recientes van al fin
   usan el volumen de efectos; las de round y resultado esperan al locutor para no pisarlo.
 - **Carga:** los WAV de un luchador se bajan con sus sprites al empezar su primera pelea (MOB-01).
 
-## 2026-11-28 · Modo «Caída Libre» dentro de la escena de pelea (FUN-10)
-- **Contexto:** Jorell pidió un modo de pelea de plataformas. Se hizo un modo original con las
-  mecánicas genéricas del género: nada de nombres, personajes, escenarios ni interfaz de otros juegos.
-- **Decisión:** el modo es una regla de la misma `FightScene` (`rules.kind = 'caidaLibre'`), no una
-  escena aparte: así comparte luchadores, golpes, combos, CPU, 2 jugadores, controles táctiles,
-  pausa y voces. Las piezas propias viven aparte (`PlatformWorld`, `PlatformMatch`,
-  `PlatformArena`) y la pelea clásica no cambia (el luchador sin `world` usa el suelo y las paredes
-  de siempre).
-- **Vidas sin tocar el sistema de rounds:** `PlatformMatch.score()` convierte vidas y % en un
-  número que el `RoundSystem` compara como vida: 0 al quedarse sin vidas (K.O.) y, si hubiera
-  tiempo, gana quien tenga más vidas y luego menos %.
-- **Cámara:** la cámara principal sigue a los dos y se aleja según la distancia; una segunda
-  cámara sin zoom dibuja todo lo fijo en pantalla (HUD, botones táctiles, carteles, pausa), para que
-  la interfaz no se achique ni se corran los botones táctiles. Con «Reducir movimiento» la vista
-  queda fija mostrando toda la isla.
-- **Súper:** desactivado en este modo. Las cinemáticas suponen el suelo plano y la vida; aquí el
-  botón especial es la recuperación (salto fuerte hacia arriba) y la energía no se carga.
+## 2026-11-29 · «Caída Libre» en su propia escena, de 2 a 6 luchadores (FUN-10)
+- **Contexto:** Jorell pidió un modo de pelea de plataformas y luego que fuera de hasta 6 jugadores
+  con más mapas. Es un modo original con las mecánicas genéricas del género: nada de nombres,
+  personajes, escenarios ni interfaz de otros juegos.
+- **Decisión:** el modo vive en `CaidaLibreScene`, no dentro de `FightScene`. La escena clásica
+  asume dos luchadores en todo (HUD, rounds, súper, viaje entre sectores); meter N luchadores ahí la
+  habría vuelto frágil. La nueva escena reutiliza las piezas comunes: `Fighter` y sus subclases,
+  `FighterController` (se revisan todos los pares atacante–defensor), `PhysicsSystem`, efectos de
+  golpe, combos, voces, controles táctiles y la pausa (`PauseScene` recibe `from`).
+- **Luchadores en plataformas:** un `Fighter` con `world` aterriza en plataformas, cae por los
+  bordes, no tiene paredes y recibe daño en % (`receivePlatformHit`); sin `world` todo es como antes.
+- **Puestos:** J1 y J2 como en la pelea clásica; un tercer o cuarto mando conectado al empezar se
+  suma como J3 o J4; el resto es CPU. Cada puesto tiene su propio alias de animaciones, así dos
+  puestos pueden ser el mismo luchador.
+- **Mapas como datos:** `GAME_CONFIG.PLATFORM.MAPS` (islas, plataformas, reapariciones para 6 y
+  zonas de expulsión). Regla: ningún escalón de más de `PLATFORM_REACH`, menor que el doble salto
+  del luchador que menos salta; una prueba lo comprueba para todos los mapas.
+- **Cámara:** la principal encuadra a todos los que siguen en juego y se aleja con la distancia; una
+  segunda cámara sin zoom dibuja todo lo fijo en pantalla. Con «Reducir movimiento» la vista queda
+  fija sobre todo el mapa.
+- **Súper:** desactivado en este modo; el botón especial es la recuperación.
 

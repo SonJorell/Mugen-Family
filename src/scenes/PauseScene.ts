@@ -42,13 +42,23 @@ export class PauseScene extends Phaser.Scene {
     super({ key: 'PauseScene' });
   }
 
+  /** The fight being paused: the classic one, or «Caída Libre» (FUN-10). */
+  private fightKey = 'FightScene';
+
+  init(data: { from?: string }): void {
+    this.fightKey = data?.from === 'CaidaLibreScene' ? 'CaidaLibreScene' : 'FightScene';
+  }
+
+  private get fight(): FightScene { return this.scene.get(this.fightKey) as FightScene; }
+
   create(): void {
     isolateSceneKeyboard(this);
     this.selectedIndex = 0;
     this.menuItems = [];
     this.moveList = null;
-    const fight = this.scene.get('FightScene') as FightScene;
-    const training = fight.getMatchData().mode === 'training';
+    const fight = this.fight;
+    // The practice tools belong to the classic fight.
+    const training = fight.getMatchData().mode === 'training' && this.fightKey === 'FightScene';
     this.items = [...this.OPTIONS];
     if (training) {
       const toggle = (key: keyof TrainingOptions, label: string) => ({
@@ -140,7 +150,7 @@ export class PauseScene extends Phaser.Scene {
 
   private buildMoveList(): Phaser.GameObjects.Container {
     const W = GAME_CONFIG.WIDTH;
-    const data = (this.scene.get('FightScene') as FightScene).getMatchData();
+    const data = this.fight.getMatchData();
     const fighters = [rosterEntry(data.playerChoice.characterId), rosterEntry(data.opponentChoice.characterId)];
     const frame = this.add.container(0, 0).setDepth(10);
     const touch = isTouchDevice(this.game);
@@ -222,27 +232,26 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private resume(): void {
-    const fight = this.scene.get('FightScene');
-    fight.input.keyboard?.resetKeys();
-    this.scene.resume('FightScene');
+    this.fight.input.keyboard?.resetKeys();
+    this.scene.resume(this.fightKey);
     this.scene.stop();
   }
 
   private restart(): void {
-    const data = (this.scene.get('FightScene') as FightScene).getMatchData();
-    this.scene.stop('FightScene');
-    this.scene.start('FightScene', data);
+    const data = this.fight.getMatchData();
+    this.scene.stop(this.fightKey);
+    this.scene.start(this.fightKey, data);
   }
 
   private mainMenu(): void {
-    const data = (this.scene.get('FightScene') as FightScene).getMatchData();
-    this.scene.stop('FightScene');
+    const data = this.fight.getMatchData();
+    this.scene.stop(this.fightKey);
     this.scene.start('MenuScene', data);
   }
 
   private changeSelection(): void {
-    const data = (this.scene.get('FightScene') as FightScene).getMatchData();
-    this.scene.stop('FightScene');
+    const data = this.fight.getMatchData();
+    this.scene.stop(this.fightKey);
     // In the arcade the matchup belongs to the ladder: go back to it instead of the free selection.
     if (data.arcade) { this.scene.start('ArcadeScene', { run: data.arcade }); return; }
     this.scene.start('SelectionScene', data);

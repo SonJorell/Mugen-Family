@@ -1,0 +1,431 @@
+// ============================================================
+// CaidaLibreScene — «Caída Libre»: platform fight for 2 to 6 fighters, everyone against everyone (FUN-10)
+// ============================================================
+
+import Phaser from 'phaser';
+import { CpuDifficulty, GAME_CONFIG, GameMode, MatchRules, normalizeDifficulty, normalizeMode, normalizeRules } from '../config/gameConfig';
+import { FIGHTER_PALETTES, FIGHTER_ROSTER, FighterChoice, fighterPalette, normalizeChoice, rosterEntry } from '../config/roster';
+import { createAliasLoader, createCharacterLoader, getManifest } from '../config/characters';
+import { activeKeys, keyNameFromCode, loadBindings, REMAPPABLE } from '../input/Bindings';
+import { InputManager } from '../input/InputManager';
+import type { KeyBindings } from '../input/InputMapping';
+import { isolateSceneKeyboard } from '../input/SceneKeyboard';
+import { Fighter } from '../characters/Fighter';
+import { PlayerFighter } from '../characters/PlayerFighter';
+import { ComputerOpponent } from '../characters/ComputerOpponent';
+import { TrainingOpponent } from '../characters/TrainingOpponent';
+import { FighterController, ImpactEvent } from '../systems/FighterController';
+import { PhysicsSystem } from '../systems/PhysicsSystem';
+import { ComboTracker } from '../systems/ComboTracker';
+import { FighterVoice } from '../systems/FighterVoice';
+import { GameAudio } from '../systems/GameAudio';
+import { announce } from '../systems/Announcer';
+import { orientationBlocked, toggleFullscreen } from '../systems/MobileShell';
+import { DeviceSettings, loadDeviceSettings, performanceMode, vibrate } from '../systems/DeviceSettings';
+import { PlatformWorld, platformMap } from '../systems/PlatformWorld';
+import { PlatformMatch } from '../systems/PlatformMatch';
+import { HitEffects } from '../systems/HitEffects';
+import { ImpactEffects } from '../ui/ImpactEffects';
+import { CombatJuice } from '../ui/CombatJuice';
+import { ComboDisplay } from '../ui/ComboDisplay';
+import { ArenaSlot, PlatformArena } from '../ui/PlatformArena';
+import { TouchControls, isTouchDevice } from '../ui/TouchControls';
+import { BANNER_STYLES, showBanner } from '../ui/EpicBanner';
+import { preloadFighters } from '../ui/FighterLoading';
+import { DEFAULT_TRAINING, TrainingOptions } from '../ui/TrainingOverlay';
+import { FONT_UI } from '../ui/fonts';
+import { CHIP_PRIMARY } from '../ui/theme';
+import { VOICE_RESULT_DELAY_MS, VOICE_ROUND_DELAY_MS } from '../config/voices';
+
+/** Who drives a slot: keyboard (and pad and touch) of J1 or J2, an extra gamepad, the CPU, or a practice dummy. */
+export type SlotControl = 'p1' | 'p2' | 'pad' | 'cpu' | 'dummy';
+export interface SlotSetup { characterId: string; paletteId?: string; control: SlotControl; pad?: number; difficulty?: string }
+
+interface SlotState extends ArenaSlot { control: SlotControl; choice: FighterChoice; input?: InputManager }
+
+export interface CaidaLibreData {
+  rules?: Partial<MatchRules>;
+  mode?: string;
+  difficulty?: string;
+  cpuSeed?: number;
+  playerChoice?: FighterChoice;
+  opponentChoice?: FighterChoice;
+  /** Explicit seats (tests, or a future seat menu); otherwise built from the choices and the rules. */
+  slots?: SlotSetup[];
+  stageIndex?: number;
+  manifest?: unknown;
+}
+
+/** Gamepads plugged in now (indices), read straight from the browser. */
+function connectedPads(): number[] {
+  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()] : [];
+  return pads.flatMap((pad, i) => pad ? [i] : []);
+}
+
+/**
+ * Seats of a match: J1 with its choice, the second seat with the rival choice (J2 in a
+ * two-player match, a dummy in practice, the CPU otherwise), then more fighters from the roster.
+ * An extra seat is a human when a gamepad with its number is plugged in (3rd and 4th pads).
+ */
+export function buildSlots(rules: MatchRules, mode: GameMode, player: FighterChoice, rival: FighterChoice, pads = connectedPads()): SlotSetup[] {
+  const slots: SlotSetup[] = [
+    { ...player, control: 'p1' },
+    { ...rival, control: mode === 'versus' ? 'p2' : mode === 'training' ? 'dummy' : 'cpu' },
+  ];
+  const used = new Set([player.characterId, rival.characterId]);
+  const pool = [...FIGHTER_ROSTER.filter(f => !used.has(f.id)), ...FIGHTER_ROSTER];
+  for (let i = 2; i < rules.fighters; i++) {
+    const characterId = pool[(i - 2) % pool.length].id;
+    const human = mode !== 'training' && pads.includes(i);
+    slots.push({ characterId, paletteId: FIGHTER_PALETTES[i % FIGHTER_PALETTES.length].id,
+      control: human ? 'pad' : mode === 'training' ? 'dummy' : 'cpu', pad: human ? i : undefined });
+  }
+  return slots;
+}
+
+/** Keys bound to nothing: a seat driven only by its gamepad. */
+const NO_KEYS = Object.fromEntries(REMAPPABLE.map(action => [action, []])) as unknown as KeyBindings;
+
+export class CaidaLibreScene extends Phaser.Scene {
+  private rules: MatchRules = normalizeRules({ kind: 'caidaLibre' });
+  private mode: GameMode = 'cpu';
+  private difficulty: CpuDifficulty = 'normal';
+  private cpuSeed?: number;
+  private playerChoice = normalizeChoice();
+  private opponentChoice = normalizeChoice(undefined, 'amethyst');
+  private setups: SlotSetup[] = [];
+  private data0: CaidaLibreData = {};
+
+  private slots: SlotState[] = [];
+  private fighters: Fighter[] = [];
+  private world!: PlatformWorld;
+  private arena!: PlatformArena;
+  private match!: PlatformMatch;
+  private controller = new FighterController();
+  private bodies = new PhysicsSystem();
+  private combos = new ComboTracker();
+  private comboDisplay!: ComboDisplay;
+  private impacts!: ImpactEffects | HitEffects;
+  private juice!: CombatJuice;
+  private touchControls: TouchControls | null = null;
+  private device: DeviceSettings = loadDeviceSettings();
+  phase: 'intro' | 'fight' | 'end' = 'intro';
+  /** Slot of the winner once the match is over (null = draw). */
+  winner: number | null = null;
+  private hitstopMs = 0;
+  /** Seconds left, or Infinity without a clock. */
+  timeLeft = Infinity;
+  private clock?: Phaser.GameObjects.Text;
+
+  constructor() { super({ key: 'CaidaLibreScene' }); }
+
+  init(data: CaidaLibreData): void {
+    this.data0 = { ...(data ?? {}) };
+    this.rules = normalizeRules({ ...(data?.rules ?? {}), kind: 'caidaLibre' });
+    this.mode = normalizeMode(data?.mode);
+    this.difficulty = normalizeDifficulty(data?.difficulty);
+    this.cpuSeed = data?.cpuSeed;
+    this.playerChoice = normalizeChoice(data?.playerChoice);
+    this.opponentChoice = normalizeChoice(data?.opponentChoice, 'amethyst');
+    this.setups = (data?.slots?.length ? data.slots : buildSlots(this.rules, this.mode, this.playerChoice, this.opponentChoice))
+      .slice(0, GAME_CONFIG.PLATFORM.MAX_FIGHTERS)
+      .map(s => ({ ...s, characterId: rosterEntry(s.characterId).id }));
+    this.slots = []; this.fighters = [];
+    this.phase = 'intro'; this.winner = null; this.hitstopMs = 0;
+    this.timeLeft = this.rules.timeLimit ?? Infinity;
+    this.combos = new ComboTracker();
+  }
+
+  /** Every fighter of the match downloads before the fight starts, behind the loading screen (MOB-01). */
+  preload(): void {
+    preloadFighters(this, this.setups.map(s => s.characterId));
+  }
+
+  create(): void {
+    isolateSceneKeyboard(this);
+    const audio = GameAudio.for(this);
+    audio.play('music-fight');
+    this.events.on(Phaser.Scenes.Events.PAUSE, audio.pause, audio);
+    this.events.on(Phaser.Scenes.Events.RESUME, audio.resume, audio);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PAUSE, audio.pause, audio);
+      this.events.off(Phaser.Scenes.Events.RESUME, audio.resume, audio);
+      audio.stop();
+      this.slots.forEach(s => { s.input?.destroy(); s.fighter.voice?.stop(); });
+      this.touchControls?.destroy(); this.touchControls = null;
+    });
+
+    this.world = new PlatformWorld(platformMap(this.rules.map));
+    this.arena = new PlatformArena(this, this.world);
+    this.createFighters();
+    this.createSystems();
+    this.createInterface();
+    this.startIntro();
+  }
+
+  // ── Fighters ──────────────────────────────────────────────
+
+  private createFighters(): void {
+    this.device = loadDeviceSettings();
+    const bindings = loadBindings(), versus = this.setups.some(s => s.control === 'p2');
+    const p2Keys = versus ? new Set(REMAPPABLE.flatMap(a => bindings.p2[a])) : null;
+    const hideOnKey = (event: KeyboardEvent) => {
+      if (!p2Keys) return true;
+      const name = keyNameFromCode(event.keyCode, Phaser.Input.Keyboard.KeyCodes as unknown as Record<string, number>);
+      return !name || !p2Keys.has(name);
+    };
+    this.touchControls = isTouchDevice(this.game) ? new TouchControls(this, hideOnKey, this.device) : null;
+    // Each fighter's art is processed once; every seat gets its own alias, so two seats can be the same fighter.
+    for (const id of new Set(this.setups.map(s => s.characterId))) createCharacterLoader(this, getManifest(this, id));
+
+    this.setups.forEach((setup, i) => {
+      const entry = rosterEntry(setup.characterId), manifest = getManifest(this, setup.characterId);
+      const { registry, loader } = createAliasLoader(this, `${setup.characterId}_seat${i}`, manifest);
+      const x = this.world.respawn[i % this.world.respawn.length];
+      const options = { scene: this, registry, loader, characterId: setup.characterId, x, y: this.world.groundAt(x),
+        maxHealth: entry.stats.maxHealth, scale: GAME_CONFIG.CHAR_SCALE, stats: entry.stats };
+      let input: InputManager | undefined;
+      let fighter: Fighter;
+      if (setup.control === 'p1') {
+        input = new InputManager(this, activeKeys(bindings, 'p1', versus), 0, this.touchControls);
+        fighter = new PlayerFighter(options, input);
+      } else if (setup.control === 'p2') {
+        input = new InputManager(this, activeKeys(bindings, 'p2', true), 1);
+        fighter = new PlayerFighter(options, input);
+      } else if (setup.control === 'pad') {
+        input = new InputManager(this, NO_KEYS, setup.pad ?? i);
+        fighter = new PlayerFighter(options, input);
+      } else if (setup.control === 'dummy') {
+        fighter = new TrainingOpponent(options);
+      } else {
+        fighter = new ComputerOpponent(options, { difficulty: normalizeDifficulty(setup.difficulty ?? this.difficulty),
+          seed: this.cpuSeed === undefined ? undefined : this.cpuSeed + i });
+      }
+      fighter.world = this.world;
+      fighter.y = this.world.groundAt(x);
+      fighter.sprite.setPosition(fighter.x, fighter.y);
+      const choice = { characterId: setup.characterId, paletteId: setup.paletteId ?? 'original' };
+      const tint = fighterPalette(choice).tint;
+      fighter.sprite.setTint(tint);
+      fighter.voice = FighterVoice.for(this, setup.characterId);
+      const humanNumber = setup.control === 'p1' ? 1 : setup.control === 'p2' ? 2 : setup.control === 'pad' ? (setup.pad ?? i) + 1 : 0;
+      const tag = humanNumber ? `J${humanNumber}` : setup.control === 'dummy' ? 'MUÑECO' : 'CPU';
+      this.slots.push({ fighter, characterId: setup.characterId, tint, tag, control: setup.control, choice, input });
+      this.fighters.push(fighter);
+    });
+    this.faceNearest();
+  }
+
+  // ── Systems ───────────────────────────────────────────────
+
+  private createSystems(): void {
+    this.impacts = GAME_CONFIG.HIT_EFFECTS && !performanceMode(this.device) ? new HitEffects(this) : new ImpactEffects(this);
+    this.juice = new CombatJuice(this);
+    this.fighters.forEach(f => this.juice.register(f));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.impacts.destroy(); this.juice.destroy(); this.comboDisplay?.destroy(); });
+    this.controller.onImpact = event => this.onImpact(event);
+    this.controller.scaleHit = (attacker, defender, damage) => this.scaleComboHit(attacker, defender, damage);
+    this.comboDisplay = new ComboDisplay(this);
+    // The combo counter shows J1's and J2's combos, on their sides.
+    this.combos.onChange = (attacker, combo) => {
+      const side = this.slots.findIndex(s => s.fighter === attacker);
+      if (side === 0 || (side === 1 && this.slots[1].control === 'p2')) this.comboDisplay.show(side, combo);
+    };
+    this.combos.onEnd = attacker => {
+      const side = this.slots.findIndex(s => s.fighter === attacker);
+      if (side === 0 || side === 1) this.comboDisplay.end(side);
+    };
+    this.match = new PlatformMatch(this.world, this.fighters, this.rules.stocks);
+    this.match.onStockLost = (slot, x, y) => this.onStockLost(slot, x, y);
+  }
+
+  private createInterface(): void {
+    this.arena.createHud(this.slots, this.rules.stocks);
+    const touch = isTouchDevice(this.game), side = GAME_CONFIG.TOUCH.MIN_TARGET;
+    this.add.text(GAME_CONFIG.WIDTH - 26, 92, touch ? 'II' : 'Pausa · Esc', {
+      fontFamily: FONT_UI, fontSize: touch ? '30px' : '16px', fontStyle: 'bold', ...CHIP_PRIMARY, padding: { x: 12, y: 8 },
+      ...(touch ? { fixedWidth: side, fixedHeight: side, align: 'center', padding: { x: 0, y: (side - 36) / 2 } } : {}),
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(60).setName('fight-pause').setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.pauseFight());
+    if (this.rules.timeLimit) {
+      this.clock = this.add.text(GAME_CONFIG.WIDTH / 2, 92, '', { fontFamily: FONT_UI, fontSize: '28px', fontStyle: 'bold', color: '#fff7ec', stroke: '#121114', strokeThickness: 5 })
+        .setOrigin(0.5, 0).setScrollFactor(0).setDepth(60).setName('caida-clock');
+    }
+    this.input.keyboard!.on('keydown-ESC', (event: KeyboardEvent) => { if (!event.repeat) this.pauseFight(); });
+    this.input.keyboard!.on('keydown-F11', () => toggleFullscreen(this.game));
+    this.game.events.on(Phaser.Core.Events.BLUR, this.pauseFight, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.BLUR, this.pauseFight, this));
+  }
+
+  private startIntro(): void {
+    this.phase = 'intro';
+    const name = platformMap(this.rules.map).name.toUpperCase();
+    showBanner(this, name, { ...BANNER_STYLES.round, hold: 900, depth: 200 });
+    this.time.delayedCall(VOICE_ROUND_DELAY_MS, () => this.fighters.forEach(f => f.voice?.say('roundStart')));
+    this.time.delayedCall(1300, () => {
+      announce(this, 'fight');
+      showBanner(this, '¡PELEA!', { ...BANNER_STYLES.fight, hold: 520, depth: 200 });
+      this.time.delayedCall(700, () => { if (this.phase === 'intro') this.phase = 'fight'; });
+    });
+  }
+
+  // ── Fight ─────────────────────────────────────────────────
+
+  private alive(): Fighter[] { return this.match.alive.map(slot => this.fighters[slot]); }
+
+  /** The rival a fighter cares about: the nearest one, or a weakened one not much further away. */
+  private targetFor(fighter: Fighter): Fighter | null {
+    const rivals = this.alive().filter(f => f !== fighter);
+    if (!rivals.length) return null;
+    const score = (f: Fighter) => Math.hypot(f.x - fighter.x, (f.y - fighter.y) * 0.6) - f.percent * 1.5;
+    return rivals.reduce((best, f) => score(f) < score(best) ? f : best);
+  }
+
+  private faceNearest(): void {
+    for (const fighter of this.fighters) {
+      const rivals = this.fighters.filter(f => f !== fighter);
+      const nearest = rivals.reduce((best, f) => Math.abs(f.x - fighter.x) < Math.abs(best.x - fighter.x) ? f : best, rivals[0]);
+      if (nearest) fighter.updateFacing(nearest.x);
+    }
+  }
+
+  private onImpact(event: ImpactEvent): void {
+    const feel = GAME_CONFIG.HIT_FEEL;
+    const strength = event.result === 'blocked' ? 'block'
+      : event.attack.causesKnockdown ? 'knockdown'
+        : event.attack.feel ?? (event.attack.name.startsWith('HEAVY') ? 'heavy' : 'light');
+    this.hitstopMs = Math.max(this.hitstopMs, feel.HITSTOP_MS[strength]);
+    if (event.result === 'hit') this.combos.registerHit(event.attacker, event.defender, event.damage);
+    this.impacts.spawn(event.x, event.y, strength === 'knockdown' ? 'heavy' : strength, event.defender.facingRight, !!event.crouchBlock);
+    this.juice.flashHit(event.defender, event.result === 'blocked');
+    const p1 = this.fighters[0];
+    if (this.touchControls) {
+      const buzz = GAME_CONFIG.TOUCH.VIBRATE_MS;
+      if (event.defender === p1 && event.result === 'hit') vibrate(buzz.HURT, this.device);
+      else if (event.attacker === p1) vibrate(event.result === 'hit' ? buzz.HIT : buzz.BLOCKED, this.device);
+    }
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && (strength === 'heavy' || strength === 'knockdown')) {
+      const shake = feel.SHAKE[strength];
+      this.cameras.main.shake(shake.duration, shake.intensity);
+    }
+  }
+
+  /** Damage scaling for the next hit of a combo (GAME_CONFIG.COMBO), as in the classic fight. */
+  private scaleComboHit(attacker: Fighter, defender: Fighter, damage: number): { damage: number; endCombo: boolean } {
+    const c = GAME_CONFIG.COMBO, combo = this.combos.ongoing(attacker, defender);
+    const prior = combo?.hits ?? 0;
+    const scale = prior < c.FREE_HITS ? 1 : Math.max(c.MIN_SCALE, 1 - c.SCALE_STEP * (prior - c.FREE_HITS + 1));
+    return { damage: Math.max(1, Math.round(damage * scale)), endCombo: prior + 1 >= c.MAX_HITS };
+  }
+
+  /** A fighter crossed a blast zone: a burst where it left the screen. */
+  private onStockLost(slot: number, x: number, y: number): void {
+    const at = this.arena.exitPoint(x, y);
+    this.impacts.spawn(at.x, at.y, 'heavy', x < at.x, false);
+    this.juice.spawnKoFlash(at.x, at.y);
+    if (this.cache.audio.exists('hit-special')) this.sound.play('hit-special', { volume: 0.9 });
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.cameras.main.shake(260, 0.012);
+    if (this.match.stocks[slot] > 0) this.fighters[slot].voice?.say('knockdown');
+  }
+
+  /** The last one with stocks wins; on a timeout, the most stocks, then the least damage. */
+  private checkEnd(): void {
+    const alive = this.match.alive;
+    const timeout = this.timeLeft <= 0;
+    if (alive.length > 1 && !timeout) return;
+    let winner: number | null = alive.length === 1 ? alive[0] : null;
+    if (timeout && alive.length > 1) {
+      const scores = alive.map(slot => this.match.score(slot)), best = Math.max(...scores);
+      const leaders = alive.filter((_, i) => scores[i] === best);
+      winner = leaders.length === 1 ? leaders[0] : null;
+    }
+    this.endMatch(winner, timeout);
+  }
+
+  private endMatch(winner: number | null, timeout: boolean): void {
+    this.phase = 'end';
+    this.winner = winner;
+    this.hitstopMs = 0;
+    this.combos.reset();
+    this.comboDisplay.end(0); this.comboDisplay.end(1);
+    if (timeout) announce(this, 'time');
+    this.time.delayedCall(timeout ? 1000 : 300, () => {
+      if (winner === null) {
+        announce(this, 'draw');
+        showBanner(this, 'EMPATE', { ...BANNER_STYLES.draw, caption: 'Nadie cae', hold: 2300 });
+        return;
+      }
+      const slot = this.slots[winner], entry = rosterEntry(slot.characterId);
+      const humanWon = slot.control !== 'cpu' && slot.control !== 'dummy';
+      announce(this, humanWon ? 'victory' : 'defeat');
+      showBanner(this, `¡GANA ${entry.name.toUpperCase()}!`, { ...BANNER_STYLES.victory, caption: `${slot.tag} · ${entry.name}: «${entry.victoryQuote}»`, hold: 2300 });
+      this.time.delayedCall(VOICE_RESULT_DELAY_MS, () => slot.fighter.voice?.say('victory'));
+    });
+    this.fighters.forEach((f, i) => { if (this.match.stocks[i] > 0) f.finishRound(i === winner ? 'VICTORY' : 'IDLE'); });
+    // finishRound puts fighters on the main floor: keep them where they stood.
+    this.fighters.forEach((f, i) => { if (this.match.stocks[i] > 0) { f.y = this.world.groundAt(f.x); f.sprite.setPosition(f.x, f.y); } });
+    this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.scene.start('MenuScene', this.getMatchData()));
+  }
+
+  // ── Pause ─────────────────────────────────────────────────
+
+  private pauseFight(): void {
+    if (!this.scene.isActive() || this.scene.isActive('PauseScene') || this.phase === 'end') return;
+    this.input.keyboard?.resetKeys();
+    this.scene.launch('PauseScene', { ...this.getMatchData(), from: 'CaidaLibreScene' });
+    this.scene.pause();
+  }
+
+  getMatchData() {
+    return { ...this.data0, rules: { ...this.rules }, mode: this.mode, difficulty: this.difficulty,
+      playerChoice: { ...this.playerChoice }, opponentChoice: { ...this.opponentChoice },
+      slots: this.data0.slots, training: { ...DEFAULT_TRAINING } };
+  }
+
+  /** The pause menu's practice tools belong to the classic fight. */
+  get trainingOptions(): TrainingOptions { return { ...DEFAULT_TRAINING }; }
+  setTrainingOptions(_options: TrainingOptions): void { /* not used here */ }
+
+  // ── Update ────────────────────────────────────────────────
+
+  update(_time: number, delta: number): void {
+    if (!this.match) return;
+    if (orientationBlocked()) { this.pauseFight(); return; }
+    delta = Math.min(Math.max(delta, 0), 50);
+    if (this.impacts instanceof HitEffects) this.impacts.update(delta);
+    this.juice.update(delta, this.fighters);
+    if (this.phase !== 'fight') {
+      this.fighters.forEach(f => f.updatePresentation(delta));
+      this.arena.updateHud(this.match.stocks);
+      this.arena.updateCamera(this.alive());
+      return;
+    }
+    if (this.hitstopMs > 0) {
+      this.hitstopMs = Math.max(0, this.hitstopMs - delta);
+      this.arena.updateHud(this.match.stocks);
+      this.arena.updateCamera(this.alive());
+      return;
+    }
+    const alive = this.alive();
+    this.faceNearest();
+    for (const fighter of alive) {
+      if (fighter instanceof ComputerOpponent) {
+        const target = this.targetFor(fighter);
+        if (target) fighter.think(delta, target);
+      }
+      fighter.update(delta);
+    }
+    for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) this.bodies.resolve(alive[i], alive[j]);
+    for (const attacker of alive) for (const defender of alive) if (attacker !== defender) this.controller.checkCollisions(attacker, defender);
+    this.match.update();
+    this.combos.update();
+    if (Number.isFinite(this.timeLeft)) {
+      this.timeLeft = Math.max(0, this.timeLeft - delta / 1000);
+      this.clock?.setText(String(Math.ceil(this.timeLeft)));
+    }
+    this.arena.updateHud(this.match.stocks);
+    this.arena.updateCamera(this.alive());
+    if (this.slots.some(s => s.fighter instanceof PlayerFighter && s.fighter.lastInput?.pause)) { this.pauseFight(); return; }
+    this.checkEnd();
+  }
+}

@@ -12,6 +12,14 @@ export interface Platform {
   passThrough: boolean;
 }
 
+export type PlatformMap = typeof GAME_CONFIG.PLATFORM.MAPS[number];
+
+/** A map by index, wrapping around (a stale saved index never breaks the match). */
+export function platformMap(index: number): PlatformMap {
+  const maps = GAME_CONFIG.PLATFORM.MAPS;
+  return maps[((Math.round(index) % maps.length) + maps.length) % maps.length];
+}
+
 /**
  * The stage of a platform fight: a main island with open edges, floating one-way platforms and
  * the blast zones beyond which a fighter loses a stock. Pure geometry: fighters ask it where the
@@ -20,12 +28,25 @@ export interface Platform {
 export class PlatformWorld {
   readonly platforms: readonly Platform[];
   readonly main: Platform;
-  readonly blast = GAME_CONFIG.PLATFORM.BLAST;
+  readonly blast: PlatformMap['blast'];
+  readonly respawn: readonly number[];
 
-  constructor() {
-    const stage = GAME_CONFIG.PLATFORM.STAGE;
-    this.main = { ...stage.MAIN, passThrough: false };
-    this.platforms = [this.main, ...stage.FLOATING.map(p => ({ ...p, passThrough: true }))];
+  constructor(readonly map: PlatformMap = GAME_CONFIG.PLATFORM.MAPS[0]) {
+    this.main = { ...map.main, passThrough: false };
+    this.blast = map.blast;
+    this.respawn = map.respawn;
+    this.platforms = [this.main, ...map.solid.map(p => ({ ...p, passThrough: false })), ...map.floating.map(p => ({ ...p, passThrough: true }))];
+  }
+
+  /** The solid ground right under a reappearing mark (the main island or a side island). */
+  groundAt(x: number): number {
+    const solid = this.platforms.filter(p => !p.passThrough && x >= p.left && x <= p.right);
+    return solid.length ? Math.min(...solid.map(p => p.top)) : this.main.top;
+  }
+
+  /** True while a body stands over solid ground (an island). */
+  overGround(x: number): boolean {
+    return this.platforms.some(p => !p.passThrough && x >= p.left && x <= p.right);
   }
 
   /** Width of a fighter's feet: standing past the edge by more than this, it falls. */

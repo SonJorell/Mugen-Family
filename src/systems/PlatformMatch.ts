@@ -3,7 +3,6 @@
 // ============================================================
 
 import type { Fighter } from '../characters/Fighter';
-import { GAME_CONFIG } from '../config/gameConfig';
 import { PlatformWorld } from './PlatformWorld';
 
 /**
@@ -13,22 +12,25 @@ import { PlatformWorld } from './PlatformWorld';
  * and on a timeout more stocks win, then less damage.
  */
 export class PlatformMatch {
-  readonly stocks: [number, number];
-  /** A fighter left the stage: side, and where it crossed the blast zone. */
-  onStockLost?: (side: 0 | 1, x: number, y: number) => void;
+  readonly stocks: number[];
+  /** A fighter left the stage: its slot, and where it crossed the blast zone. */
+  onStockLost?: (slot: number, x: number, y: number) => void;
 
-  constructor(private readonly world: PlatformWorld, private readonly fighters: [Fighter, Fighter], stocks: number) {
-    this.stocks = [stocks, stocks];
+  constructor(private readonly world: PlatformWorld, private readonly fighters: Fighter[], stocks: number) {
+    this.stocks = fighters.map(() => stocks);
   }
 
+  /** Slots still in the match. */
+  get alive(): number[] { return this.stocks.flatMap((left, slot) => left > 0 ? [slot] : []); }
+
   update(): void {
-    this.fighters.forEach((fighter, i) => {
-      const side = i as 0 | 1;
+    this.fighters.forEach((fighter, side) => {
       if (this.stocks[side] <= 0 || !this.world.outOfBounds(fighter.x, fighter.y)) return;
       const { x, y } = fighter;
       this.stocks[side]--;
       if (this.stocks[side] > 0) {
-        fighter.respawn(GAME_CONFIG.PLATFORM.STAGE.RESPAWN_X[side], this.world.main.top);
+        const home = this.world.respawn[side % this.world.respawn.length];
+        fighter.respawn(home, this.world.groundAt(home));
       } else {
         // Out of the match: stays off screen, hidden, while the result plays.
         fighter.velocityX = 0; fighter.velocityY = 0;
@@ -38,7 +40,10 @@ export class PlatformMatch {
     });
   }
 
-  score(side: 0 | 1): number {
+  /**
+   * Ranking of a slot for a timeout: more stocks first, then less damage. 0 once out of stocks.
+   */
+  score(side: number): number {
     const left = this.stocks[side];
     return left > 0 ? left * 1000 + (999 - Math.min(999, this.fighters[side].percent)) : 0;
   }

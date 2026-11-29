@@ -70,17 +70,22 @@ El HUD de combate está animado. Las barras de vida se llenan al abrir la ronda,
 
 ## Modo «Caída Libre»
 
-Pelea de plataformas sobre una isla frente al Morro de Arica. En la selección de luchadores,
-**Combate: Caída Libre** (tecla **C**) y **Vidas** (1 a 5, tecla **V**); no hay que elegir escenario.
+Pelea de plataformas de **2 a 6 luchadores**, todos contra todos, sobre islas frente a Arica. En la
+selección de luchadores: **Combate: Caída Libre** (tecla **C**), **Vidas** (1 a 5, **V**), **Mapa**
+(**B**: Isla del Morro, Playa Chinchorro o Plaza de la Catedral) y **Jugadores** (2 a 6, **N**). No
+hay que elegir escenario.
 
 - Los golpes no quitan vida: suman **%**. Mientras más % tiene un luchador, más lejos sale volando
   (los livianos vuelan más).
-- Salir por los lados, por arriba o caer al vacío quita una vida; el luchador vuelve a la isla sin
-  daño y parpadeando, invulnerable por 2 segundos. Gana quien deja al rival sin vidas.
+- Salir por los lados, por arriba o caer al vacío quita una vida; el luchador vuelve sin daño y
+  parpadeando, invulnerable por 2 segundos. Gana el último que conserve vidas.
 - Para volver: doble salto y, en el aire, el botón **especial** (O / RT / SP) es un salto fuerte
   hacia arriba, una vez por cada viaje al aire. **↓** sobre una plataforma flotante la atraviesa.
-- Funciona contra la CPU (que vuelve a la isla y no se tira al vacío), en práctica, con 2 jugadores
-  y con los controles táctiles. En este modo no hay súper.
+- Quién juega: J1 con su teclado, el primer mando o los botones táctiles; J2 con su teclado o el
+  segundo mando si el rival es «Jugador 2»; un tercer y cuarto mando conectados se suman como J3 y
+  J4. Los demás puestos son CPU (en práctica, muñecos). Arriba, una tarjeta por luchador con su %
+  y sus vidas; sobre cada uno, su etiqueta, y una flecha en el borde si sale de la pantalla.
+- En este modo no hay súper.
 
 ## Jugar en el celular
 

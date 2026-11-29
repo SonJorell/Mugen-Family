@@ -161,24 +161,28 @@ export class ComputerOpponent extends Fighter {
    */
   private keepOnStage(target: Fighter): boolean {
     const world = this.world!, main = world.main, margin = 70;
-    const offStage = !world.overMain(this.x) || this.y > main.top + 2;
-    if (offStage || (!this.isGrounded && (this.x < main.left + margin || this.x > main.right - margin))) {
+    // Over the void (no island under it): head back to the main island.
+    if (!world.overGround(this.x) || (!this.isGrounded && this.y > main.top + 40)) {
       const toward = this.x < (main.left + main.right) / 2 ? 1 : -1;
       if (this.facingRight !== (toward > 0)) { this.facingRight = toward > 0; this.sprite.setFlipX(!this.facingRight); }
       this.velocityX = toward * Math.max(this.walkSpeed, GAME_CONFIG.PLATFORM.RECOVERY.DRIFT);
       if (!this.isGrounded && this.velocityY > 0) {
         if (this.jumpCount < GAME_CONFIG.MAX_JUMPS) this.jump();
-        else if (!this.recoveryUsed && (this.y > main.top - 60 || !world.overMain(this.x))) this.recover();
+        else if (!this.recoveryUsed) this.recover();
       }
       return true;
     }
-    // At an edge, do not follow the rival into the void.
-    const outward = target.x < main.left + margin ? -1 : target.x > main.right - margin ? 1 : 0;
-    const atEdge = outward < 0 ? this.x < main.left + margin * 2 : outward > 0 ? this.x > main.right - margin * 2 : false;
-    if (this.isGrounded && atEdge && this.combatState.state === 'WALKING_FORWARD') {
-      this.combatState.setState('IDLE');
-      this.playAnimation('IDLE');
-      this.velocityX = 0;
+    // At the edge of an island, do not follow the rival into the void.
+    const ground = this.isGrounded ? world.support(this.x, this.y) : null;
+    if (ground && !ground.passThrough && this.combatState.state === 'WALKING_FORWARD') {
+      const ahead = this.facingRight ? 1 : -1;
+      const nearEdge = ahead > 0 ? this.x > ground.right - margin : this.x < ground.left + margin;
+      const targetBeyond = ahead > 0 ? target.x > ground.right : target.x < ground.left;
+      if (nearEdge && targetBeyond) {
+        this.combatState.setState('IDLE');
+        this.playAnimation('IDLE');
+        this.velocityX = 0;
+      }
     }
     return false;
   }

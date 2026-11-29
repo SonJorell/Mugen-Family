@@ -45,13 +45,22 @@ export interface MatchRules {
   stocks: number;
   /** Seconds, or null for no clock (only «Caída Libre» can go without one). */
   timeLimit: number | null;
+  /** «Caída Libre»: fighters in the match (2 to PLATFORM.MAX_FIGHTERS). */
+  fighters: number;
+  /** «Caída Libre»: index in PLATFORM.MAPS. */
+  map: number;
 }
 export function normalizeRules(value?: Partial<MatchRules>): MatchRules {
-  if (value?.kind !== 'caidaLibre') return { kind: 'classic', stocks: 1, timeLimit: null };
-  const { MIN, MAX, DEFAULT } = GAME_CONFIG.PLATFORM.STOCKS;
-  const stocks = Number.isFinite(value.stocks) ? Math.round(Math.min(MAX, Math.max(MIN, value.stocks!))) : DEFAULT;
+  if (value?.kind !== 'caidaLibre') return { kind: 'classic', stocks: 1, timeLimit: null, fighters: 2, map: 0 };
+  const P = GAME_CONFIG.PLATFORM, clamp = (v: unknown, min: number, max: number, fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(max, Math.max(min, v))) : fallback;
   const timeLimit = typeof value.timeLimit === 'number' && value.timeLimit > 0 ? Math.round(value.timeLimit) : null;
-  return { kind: 'caidaLibre', stocks, timeLimit };
+  return {
+    kind: 'caidaLibre', timeLimit,
+    stocks: clamp(value.stocks, P.STOCKS.MIN, P.STOCKS.MAX, P.STOCKS.DEFAULT),
+    fighters: clamp(value.fighters, 2, P.MAX_FIGHTERS, 2),
+    map: clamp(value.map, 0, P.MAPS.length - 1, 0),
+  };
 }
 
 export const GAME_CONFIG = {
@@ -227,20 +236,64 @@ export const GAME_CONFIG = {
     RECOVERY: { VELOCITY: 900, DRIFT: 260 },
     DROP_THROUGH_MS: 250,
     INVULNERABLE_MS: 2000,
-    /** Main island (solid, open edges) and floating one-way platforms. */
-    STAGE: {
-      MAIN: { left: 360, right: 1560, top: 580 },
-      FLOATING: [
-        { left: 470, right: 790, top: 430 },
-        { left: 1130, right: 1450, top: 430 },
-        { left: 800, right: 1120, top: 280 },
-      ],
-      RESPAWN_X: [760, 1160],
-      /** Arica backdrop (index in STAGES). */
-      BACKDROP: 0,
-    },
-    BLAST: { left: -380, right: 2300, top: -620, bottom: 1080 },
-    CAMERA: { MIN_ZOOM: 0.5, MAX_ZOOM: 1, PADDING_X: 520, PADDING_Y: 380, LERP: 0.08 },
+    /**
+     * Maps (FUN-10). Each has a solid main island with open edges, optional solid side islands,
+     * one-way floating platforms (no platform is more than PLATFORM_REACH above another one under
+     * it, so every fighter reaches all of them with the double jump), six reappearing marks and
+     * its blast zones. Backdrop: a stage id of STAGES (Arica painting).
+     */
+    MAPS: [
+      {
+        id: 'morro', name: 'Isla del Morro', backdrop: 'arica_morro',
+        main: { left: 200, right: 1720, top: 600 },
+        solid: [] as { left: number; right: number; top: number }[],
+        floating: [
+          { left: 320, right: 640, top: 455 },
+          { left: 1280, right: 1600, top: 455 },
+          { left: 800, right: 1120, top: 330 },
+          { left: 540, right: 800, top: 200 },
+          { left: 1120, right: 1380, top: 200 },
+        ],
+        respawn: [460, 1460, 800, 1120, 640, 1280],
+        blast: { left: -620, right: 2540, top: -760, bottom: 1180 },
+      },
+      {
+        id: 'chinchorro', name: 'Playa Chinchorro', backdrop: 'arica_chinchorro',
+        main: { left: 560, right: 1360, top: 600 },
+        solid: [
+          { left: 60, right: 420, top: 640 },
+          { left: 1500, right: 1860, top: 640 },
+        ],
+        floating: [
+          { left: 700, right: 1220, top: 450 },
+          { left: 160, right: 400, top: 500 },
+          { left: 1520, right: 1760, top: 500 },
+          { left: 840, right: 1080, top: 300 },
+        ],
+        respawn: [700, 1220, 240, 1680, 860, 1060],
+        blast: { left: -700, right: 2620, top: -760, bottom: 1180 },
+      },
+      {
+        id: 'catedral', name: 'Plaza de la Catedral', backdrop: 'arica_catedral',
+        main: { left: 300, right: 1620, top: 620 },
+        solid: [] as { left: number; right: number; top: number }[],
+        floating: [
+          { left: 400, right: 680, top: 480 },
+          { left: 1240, right: 1520, top: 480 },
+          { left: 820, right: 1100, top: 380 },
+          { left: 460, right: 720, top: 250 },
+          { left: 1200, right: 1460, top: 250 },
+          { left: 840, right: 1080, top: 130 },
+        ],
+        respawn: [500, 1420, 760, 1160, 960, 360],
+        blast: { left: -620, right: 2540, top: -820, bottom: 1200 },
+      },
+    ],
+    /** Highest step between platforms (px): every fighter clears it with the double jump. */
+    PLATFORM_REACH: 190,
+    /** Most fighters in a match. */
+    MAX_FIGHTERS: 6,
+    CAMERA: { MIN_ZOOM: 0.4, MAX_ZOOM: 1, PADDING_X: 380, PADDING_Y: 300, HEAD: 280, LERP: 0.08 },
     /** % at which the HUD number turns fully red. */
     PERCENT_RED: 150,
   },

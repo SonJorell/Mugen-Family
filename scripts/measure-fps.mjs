@@ -2,12 +2,14 @@
 // landscape window with a slowed-down CPU (Chromium emulation). Usage (dev server or preview running):
 //   node scripts/measure-fps.mjs [seconds]
 // GAME_URL picks another server; CPU_SLOWDOWN=4 sets the CPU throttling factor (default 4).
+// CAIDA=6 measures «Caída Libre» with that many CPU fighters (2–6) instead of the classic fight.
 // The numbers compare the two qualities on this machine; a real phone gives different absolutes.
 import { chromium } from '@playwright/test';
 
 const URL = process.env.GAME_URL ?? 'http://127.0.0.1:3000';
 const SECONDS = Number(process.argv[2] ?? 12);
 const SLOWDOWN = Number(process.env.CPU_SLOWDOWN ?? 4);
+const CAIDA = Number(process.env.CAIDA ?? 0);
 const browser = await chromium.launch();
 
 async function measure(quality) {
@@ -20,6 +22,15 @@ async function measure(quality) {
   });
   await page.goto(URL);
   await page.waitForFunction(() => window.__game?.scene.isActive('MenuScene'), null, { timeout: 300000 });
+  if (CAIDA) {
+    await page.evaluate(n => {
+      const g = window.__game, ids = ['tilin', 'cesar', 'joako', 'jorell', 'tata', 'pai'];
+      g.scene.getScenes(true).forEach(s => g.scene.stop(s.scene.key));
+      g.scene.start('CaidaLibreScene', { mode: 'cpu', difficulty: 'hard', cpuSeed: 7, rules: { kind: 'caidaLibre', stocks: 5, fighters: n, map: 0 },
+        slots: ids.slice(0, n).map(characterId => ({ characterId, control: 'cpu' })) });
+    }, CAIDA);
+    await page.waitForFunction(() => window.__game.scene.getScene('CaidaLibreScene').phase === 'fight', null, { timeout: 300000 });
+  } else {
   await page.evaluate(() => {
     const g = window.__game;
     g.scene.getScenes(true).forEach(s => g.scene.stop(s.scene.key));
@@ -35,6 +46,7 @@ async function measure(quality) {
     let i = 0;
     s.player.input.getState = () => ({ [keys[(i++ >> 3) % keys.length]]: true });
   });
+  }
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOWDOWN });
   const fps = await page.evaluate(seconds => new Promise(resolve => {
@@ -51,7 +63,7 @@ async function measure(quality) {
   const sorted = [...fps].sort((a, b) => a - b);
   const avg = 1000 / (fps.reduce((a, b) => a + b, 0) / fps.length);
   const p95 = sorted[Math.floor(sorted.length * 0.95)];
-  return { quality, avgFps: avg.toFixed(1), worstFrameMs: p95.toFixed(1), frames: fps.length };
+  return { quality, fighters: CAIDA || 'clásico', avgFps: avg.toFixed(1), worstFrameMs: p95.toFixed(1), frames: fps.length };
 }
 
 for (const quality of ['high', 'performance']) console.log(JSON.stringify(await measure(quality)));

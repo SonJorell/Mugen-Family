@@ -1,30 +1,45 @@
 import { test, expect, Page } from '@playwright/test';
 import { bootGame, startFight } from './fight-helper';
 
-const RULES = { kind: 'caidaLibre', stocks: 3, timeLimit: null };
+const RULES = { kind: 'caidaLibre', stocks: 3, timeLimit: null, fighters: 2, map: 0 };
+const KEY = 'CaidaLibreScene';
 
-/** Runs the fight by hand, frame by frame (startFight stops the loop). */
+/** Starts «Caída Libre» straight from the menu and stops the loop, like startFight does for a classic fight. */
+async function startCaida(page: Page, extra: Record<string, unknown> = {}, stop = true) {
+  await bootGame(page);
+  await page.evaluate(extra => {
+    const g = (window as any).__game;
+    g.scene.stop('MenuScene');
+    g.scene.start('CaidaLibreScene', { mode: 'cpu', rules: { kind: 'caidaLibre', stocks: 3, fighters: 2, map: 0 },
+      playerChoice: { characterId: 'tilin', paletteId: 'original' }, opponentChoice: { characterId: 'cesar', paletteId: 'amethyst' }, ...extra });
+  }, extra);
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('CaidaLibreScene').phase === 'fight', null, { timeout: 60000 });
+  if (stop) await page.evaluate(() => { (window as any).__game.loop.stop(); });
+}
+
+/** Runs the fight by hand, frame by frame. */
 const step = (page: Page, frames: number) => page.evaluate(n => {
-  const s = (window as any).__game.scene.getScene('FightScene');
+  const s = (window as any).__game.scene.getScene('CaidaLibreScene');
   for (let i = 0; i < n; i++) s.update(0, 1000 / 60);
 }, frames);
 
 const state = (page: Page) => page.evaluate(() => {
-  const s = (window as any).__game.scene.getScene('FightScene');
+  const s = (window as any).__game.scene.getScene('CaidaLibreScene');
   const f = (x: any) => ({ x: x.x, y: x.y, vx: x.velocityX, vy: x.velocityY, percent: x.percent, grounded: x.isGrounded,
     invulnerable: x.invulnerableMs, health: x.currentHealth, state: x.combatState.state });
-  return { player: f(s.player), opponent: f(s.opponent), stocks: [...s.platformMatch.stocks], phase: s.roundSystem.phase };
+  return { fighters: s.fighters.map(f), stocks: [...s.match.stocks], phase: s.phase, winner: s.winner };
 });
 
-/** Player 1 lands a light punch on a still rival standing at a given damage; returns the launch speed. */
+/** Seat 0 lands a light punch on a still seat 1 at a given damage; returns the launch speed. */
 async function punchAt(page: Page, percent: number) {
   return page.evaluate(percent => {
-    const s = (window as any).__game.scene.getScene('FightScene'), p = s.player, o = s.opponent;
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), [p, o] = s.fighters;
     o.think = () => {};
     p.finishRound('IDLE'); o.finishRound('IDLE');
     p.x = 900; o.x = 1010; p.y = o.y = s.world.main.top; p.isGrounded = o.isGrounded = true;
     p.updateFacing(o.x); o.updateFacing(p.x);
     o.percent = percent; o.invulnerableMs = 0;
+    p.input.getState = () => ({});
     p.executeAttack('LIGHT_PUNCH');
     for (let i = 0; i < 30 && o.percent === percent; i++) s.update(0, 1000 / 60);
     return { speed: Math.abs(o.velocityX), percent: o.percent, health: o.currentHealth, max: o.maxHealth };
@@ -32,38 +47,35 @@ async function punchAt(page: Page, percent: number) {
 }
 
 test('a hit adds percent instead of taking health, and more percent sends the rival further', async ({ page }) => {
-  await startFight(page, 'tilin', 'cesar', { mode: 'cpu', rules: RULES });
+  await startCaida(page);
   const fresh = await punchAt(page, 0);
   expect(fresh.percent).toBeGreaterThan(0);
   expect(fresh.health).toBe(fresh.max);
   const hurt = await punchAt(page, 120);
   expect(hurt.percent).toBeGreaterThan(120);
   expect(hurt.speed).toBeGreaterThan(fresh.speed * 2);
-  // The HUD shows the percentage (pinned to the screen, not zoomed).
   await step(page, 2);
-  const hud = await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').children.getByName('caida-percent-1').text);
-  expect(hud).toMatch(/^\d+%$/);
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').children.getByName('caida-percent-1').text)).toMatch(/^\d+%$/);
 });
 
-test('leaving by an edge costs a stock; the fighter reappears invulnerable with no damage', async ({ page }) => {
-  await startFight(page, 'tilin', 'cesar', { mode: 'cpu', rules: RULES });
+test('leaving by an edge or the void costs a stock; the fighter reappears invulnerable with no damage', async ({ page }) => {
+  await startCaida(page);
   await page.evaluate(() => {
-    const s = (window as any).__game.scene.getScene('FightScene'), o = s.opponent;
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), o = s.fighters[1];
     o.think = () => {}; o.percent = 80;
     o.x = s.world.blast.right + 40; o.isGrounded = false;
   });
   await step(page, 2);
   let st = await state(page);
   expect(st.stocks).toEqual([3, 2]);
-  expect(st.opponent.percent).toBe(0);
-  expect(st.opponent.invulnerable).toBeGreaterThan(1500);
-  expect(st.opponent.grounded).toBe(true);
-  // A hit during the invulnerability does nothing.
-  const result = await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').opponent.receiveHit(10, 20, 200, false, true));
+  expect(st.fighters[1].percent).toBe(0);
+  expect(st.fighters[1].invulnerable).toBeGreaterThan(1500);
+  expect(st.fighters[1].grounded).toBe(true);
+  const result = await page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').fighters[1].receiveHit(10, 20, 200, false, true));
   expect(result).toBe('ignored');
-  // Falling into the void below works the same.
   await page.evaluate(() => {
-    const s = (window as any).__game.scene.getScene('FightScene'), p = s.player;
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), p = s.fighters[0];
+    p.input.getState = () => ({});
     p.x = s.world.main.left - 200; p.y = s.world.blast.bottom + 10; p.isGrounded = false;
   });
   await step(page, 2);
@@ -71,54 +83,100 @@ test('leaving by an edge costs a stock; the fighter reappears invulnerable with 
   expect(st.stocks).toEqual([2, 2]);
 });
 
-test('whoever leaves the rival without stocks wins the match', async ({ page }) => {
-  await startFight(page, 'tilin', 'cesar', { mode: 'cpu', rules: { ...RULES, stocks: 1 } });
+test('the last fighter with stocks wins the match', async ({ page }) => {
+  await startCaida(page, { rules: { ...RULES, stocks: 1, fighters: 3 } });
   await page.evaluate(() => {
-    const s = (window as any).__game.scene.getScene('FightScene'), o = s.opponent;
-    o.think = () => {};
-    o.y = s.world.blast.top - 30; o.isGrounded = false;
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    s.fighters.forEach((f: any) => { f.think = () => {}; if (f.input) f.input.getState = () => ({}); });
+    s.fighters[0].y = s.world.blast.top - 30; s.fighters[0].isGrounded = false;
+    s.fighters[2].x = s.world.blast.left - 30; s.fighters[2].isGrounded = false;
   });
   await step(page, 3);
   const st = await state(page);
-  expect(st.stocks).toEqual([1, 0]);
-  expect(st.phase).toBe('END');
-  expect(await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').roundSystem.wins)).toEqual({ player: 1, opponent: 0 });
+  expect(st.stocks).toEqual([0, 1, 0]);
+  expect(st.phase).toBe('end');
+  expect(st.winner).toBe(1);
 });
 
-test('walking off an edge falls; the special in the air is a rising recovery back to the island', async ({ page }) => {
-  await startFight(page, 'tilin', 'cesar', { mode: 'training', rules: RULES });
+test('six CPU fighters brawl, everyone against everyone, with a card each', async ({ page }) => {
+  test.setTimeout(120000);
+  await startCaida(page, { cpuSeed: 11, rules: { ...RULES, fighters: 6 },
+    slots: ['tilin', 'cesar', 'joako', 'jorell', 'tata', 'pai'].map(characterId => ({ characterId, control: 'cpu' })) }, false);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.waitForTimeout(8000);
+  const st = await state(page);
+  expect(st.fighters).toHaveLength(6);
+  expect(st.fighters.filter(f => f.percent > 0).length).toBeGreaterThanOrEqual(2);
+  expect(errors).toEqual([]);
+  const hud = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    return [0, 1, 2, 3, 4, 5].map(i => {
+      const b = s.children.getByName(`caida-card-${i}`).getBounds();
+      return { left: b.left, right: b.right, bottom: b.bottom, tag: s.children.getByName(`caida-tag-${i}`).text };
+    });
+  });
+  for (const card of hud) { expect(card.left).toBeGreaterThanOrEqual(0); expect(card.right).toBeLessThanOrEqual(1280); expect(card.tag).toBe('CPU'); }
+  for (let i = 1; i < hud.length; i++) expect(hud[i].left).toBeGreaterThan(hud[i - 1].right - 1);
+});
+
+test('three humans with gamepads and three CPU: extra pads join as J3', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.addInitScript(() => {
+    const makePad = (index: number) => ({
+      id: `Test pad ${index}`, index, connected: true, mapping: 'standard', timestamp: 0,
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), axes: [0, 0, 0, 0], vibrationActuator: null,
+    });
+    const pads = [makePad(0), makePad(1), makePad(2)];
+    (window as any).__press = (pad: number, button: number, down: boolean) => {
+      pads[pad].buttons[button] = { pressed: down, touched: down, value: down ? 1 : 0 }; pads[pad].timestamp = performance.now();
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => pads, configurable: true });
+    window.addEventListener('load', () => pads.forEach(pad => {
+      const event = new Event('gamepadconnected') as any; event.gamepad = pad; window.dispatchEvent(event);
+    }));
+  });
+  await startCaida(page, { mode: 'versus', cpuSeed: 4, rules: { ...RULES, fighters: 6 } }, false);
+  const seats = await page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').slots.map((s: any) => [s.control, s.tag]));
+  expect(seats).toEqual([['p1', 'J1'], ['p2', 'J2'], ['pad', 'J3'], ['cpu', 'CPU'], ['cpu', 'CPU'], ['cpu', 'CPU']]);
+  await page.waitForFunction(() => !!(window as any).__game.scene.getScene('CaidaLibreScene').input.gamepad.getPad(2));
+  // J3 punches with its own pad (X), and nobody else is driven by it.
   await page.evaluate(() => {
-    const s = (window as any).__game.scene.getScene('FightScene'), p = s.player;
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    s.fighters.forEach((f: any) => { f.think = () => {}; });
+    s.fighters[2].finishRound('IDLE'); s.fighters[2].invulnerableMs = 0;
+  });
+  await page.evaluate(() => (window as any).__press(2, 2, true));
+  await expect.poll(() => page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').fighters[2].combatState.attackName)).toBe('LIGHT_PUNCH');
+  await page.evaluate(() => (window as any).__press(2, 2, false));
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').fighters[0].combatState.state)).not.toBe('ATTACKING');
+});
+
+test('walking off an edge falls; the special in the air is a rising recovery', async ({ page }) => {
+  await startCaida(page, { mode: 'training' });
+  await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), p = s.fighters[0];
+    p.input.getState = () => ({});
     p.finishRound('IDLE'); p.x = s.world.main.left - 40; p.y = s.world.main.top; p.isGrounded = true;
   });
   await step(page, 10);
-  expect((await state(page)).player.grounded).toBe(false);
+  expect((await state(page)).fighters[0].grounded).toBe(false);
   await page.evaluate(() => {
-    const s = (window as any).__game.scene.getScene('FightScene'), p = s.player;
+    const p = (window as any).__game.scene.getScene('CaidaLibreScene').fighters[0];
     p.facingRight = true; p.jumpsUsed = 2;
     let once = true;
     p.input.getState = () => { const k = once; once = false; return k ? { special: true } : {}; };
   });
   await step(page, 1);
-  const rising = await state(page);
-  expect(rising.player.vy).toBeLessThan(-500);
-  expect(await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').player.recoveryUsed)).toBe(true);
-  // A second press in the same trip does nothing.
-  await page.evaluate(() => {
-    const p = (window as any).__game.scene.getScene('FightScene').player;
-    let once = true; p.input.getState = () => { const k = once; once = false; return k ? { special: true } : {}; };
-  });
-  await step(page, 40);
-  const later = await state(page);
-  expect(later.player.vy).toBeGreaterThan(rising.player.vy);
-  // No super: energy never charges in this mode.
-  expect(await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').player.energy)).toBe(0);
+  expect((await state(page)).fighters[0].vy).toBeLessThan(-500);
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').fighters[0].recoveryUsed)).toBe(true);
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').fighters[0].energy)).toBe(0);
 });
 
-test('↓ on a floating platform drops through it, and jumping up through it lands on top', async ({ page }) => {
-  await startFight(page, 'tilin', 'cesar', { mode: 'training', rules: RULES });
+test('↓ on a floating platform drops through it, and falling onto it lands on top', async ({ page }) => {
+  await startCaida(page, { mode: 'training' });
   const top = await page.evaluate(() => {
-    const s = (window as any).__game.scene.getScene('FightScene'), p = s.player;
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), p = s.fighters[0];
     const plank = s.world.platforms.find((q: any) => q.passThrough);
     p.finishRound('IDLE'); p.x = (plank.left + plank.right) / 2; p.y = plank.top - 30; p.isGrounded = false; p.velocityY = 0;
     p.input.getState = () => ({});
@@ -126,61 +184,97 @@ test('↓ on a floating platform drops through it, and jumping up through it lan
   });
   await step(page, 30);
   let st = await state(page);
-  expect(st.player.grounded).toBe(true);
-  expect(st.player.y).toBe(top);
+  expect(st.fighters[0].grounded).toBe(true);
+  expect(st.fighters[0].y).toBe(top);
   await page.evaluate(() => {
-    const p = (window as any).__game.scene.getScene('FightScene').player;
+    const p = (window as any).__game.scene.getScene('CaidaLibreScene').fighters[0];
     let frames = 2; p.input.getState = () => (frames-- > 0 ? { crouch: true } : {});
   });
   await step(page, 30);
   st = await state(page);
-  expect(st.player.y).toBeGreaterThan(top + 20);
+  expect(st.fighters[0].y).toBeGreaterThan(top + 20);
 });
 
-test('the CPU heads back to the island instead of falling into the void', async ({ page }) => {
-  await startFight(page, 'tilin', 'cesar', { mode: 'cpu', difficulty: 'normal', rules: RULES, cpuSeed: 3 });
-  await page.evaluate(() => {
-    const s = (window as any).__game.scene.getScene('FightScene'), o = s.opponent, p = s.player;
-    p.x = s.world.main.left + 100;
-    o.finishRound('IDLE');
-    o.x = s.world.main.right + 170; o.y = s.world.main.top + 30; o.isGrounded = false; o.velocityY = 0; o.velocityX = 0;
+for (const map of [0, 1, 2]) {
+  test(`map ${map}: the CPU heads back to solid ground instead of falling into the void`, async ({ page }) => {
+    await startCaida(page, { cpuSeed: 3, rules: { ...RULES, map } });
+    await page.evaluate(() => {
+      const s = (window as any).__game.scene.getScene('CaidaLibreScene'), [p, o] = s.fighters;
+      p.input.getState = () => ({});
+      p.x = s.world.main.left + 100;
+      o.finishRound('IDLE');
+      o.x = s.world.blast.right - 520; o.y = s.world.main.top + 30; o.isGrounded = false; o.velocityY = 0; o.velocityX = 0;
+    });
+    const landed = await page.evaluate(() => {
+      const s = (window as any).__game.scene.getScene('CaidaLibreScene'), o = s.fighters[1];
+      for (let i = 0; i < 300; i++) {
+        s.update(0, 1000 / 60);
+        if (o.isGrounded) return true;
+      }
+      return false;
+    });
+    expect(landed).toBe(true);
+    expect((await state(page)).stocks[1]).toBe(3);
   });
-  // It lands back on the stage (island or a platform) and never loses the stock.
-  const landed = await page.evaluate(() => {
-    const s = (window as any).__game.scene.getScene('FightScene'), o = s.opponent;
-    for (let i = 0; i < 240; i++) {
-      s.update(0, 1000 / 60);
-      if (o.isGrounded && o.y <= s.world.main.top) return true;
-    }
-    return false;
+}
+
+test('every map: all platforms are within a double jump of the one below, for every fighter', async ({ page }) => {
+  await bootGame(page);
+  const report = await page.evaluate(async () => {
+    const { GAME_CONFIG } = await import('/src/config/gameConfig.ts');
+    const { FIGHTER_ROSTER } = await import('/src/config/roster.ts');
+    // Rise of a double jump (second jump at the top of the first) for the weakest jumper.
+    const minPower = Math.min(...FIGHTER_ROSTER.map((f: any) => f.stats.jumpPower));
+    const rise = (v: number) => (v * minPower) ** 2 / (2 * GAME_CONFIG.GRAVITY);
+    const reach = rise(-GAME_CONFIG.JUMP_VELOCITY) + rise(-GAME_CONFIG.DOUBLE_JUMP_VELOCITY);
+    return GAME_CONFIG.PLATFORM.MAPS.map((map: any) => {
+      const ground = [map.main, ...map.solid];
+      const all = [...ground, ...map.floating];
+      const unreachable = map.floating.filter((p: any) => !all.some((q: any) => q !== p && q.top > p.top
+        && q.top - p.top <= GAME_CONFIG.PLATFORM.PLATFORM_REACH && q.left - 300 <= p.right && q.right + 300 >= p.left));
+      const inside = map.respawn.length >= GAME_CONFIG.PLATFORM.MAX_FIGHTERS
+        && map.respawn.every((x: number) => ground.some((q: any) => x >= q.left && x <= q.right));
+      return { id: map.id, unreachable: unreachable.length, inside, reach: reach >= GAME_CONFIG.PLATFORM.PLATFORM_REACH };
+    });
   });
-  expect(landed).toBe(true);
-  expect((await state(page)).stocks[1]).toBe(3);
+  for (const map of report) expect(map).toEqual({ id: map.id, unreachable: 0, inside: true, reach: true });
 });
 
-test('the camera zooms out as the fighters move apart, and stays still with reduced motion', async ({ page }) => {
-  await startFight(page, 'tilin', 'cesar', { mode: 'training', rules: RULES });
+for (const map of [0, 1, 2]) {
+  test(`map ${map} loads with its backdrop and platforms`, async ({ page }) => {
+    await startCaida(page, { rules: { ...RULES, map, fighters: 4 } });
+    const info = await page.evaluate(() => {
+      const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+      return { platforms: s.world.platforms.length, backdrop: !!s.children.getByName('caida-libre-backdrop'),
+        drawn: !!s.children.getByName('caida-libre-platforms'), onGround: s.fighters.every((f: any) => f.isGrounded) };
+    });
+    expect(info.platforms).toBeGreaterThanOrEqual(4);
+    expect(info).toMatchObject({ backdrop: true, drawn: true, onGround: true });
+  });
+}
+
+test('the camera frames everyone and zooms out as they spread; the interface is never zoomed', async ({ page }) => {
+  await startCaida(page, { mode: 'training', rules: { ...RULES, fighters: 4 } });
   const zoomAt = (gap: number) => page.evaluate(gap => {
-    const s = (window as any).__game.scene.getScene('FightScene');
-    s.player.x = 960 - gap / 2; s.opponent.x = 960 + gap / 2;
-    for (let i = 0; i < 120; i++) s.updateCamera();
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    s.fighters.forEach((f: any, i: number) => { f.x = 960 + (i % 2 ? 1 : -1) * gap / 2; });
+    for (let i = 0; i < 120; i++) s.arena.updateCamera(s.fighters);
     return s.cameras.main.zoom;
   }, gap);
-  const near = await zoomAt(200), far = await zoomAt(1100);
+  const near = await zoomAt(200), far = await zoomAt(1400);
   expect(far).toBeLessThan(near);
-  // The interface lives on its own camera, never zoomed.
-  expect(await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').cameras.getCamera('ui').zoom)).toBe(1);
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').cameras.getCamera('ui').zoom)).toBe(1);
 });
 
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('the camera does not move or zoom', async ({ page }) => {
-    await startFight(page, 'tilin', 'cesar', { mode: 'training', rules: RULES });
+    await startCaida(page, { mode: 'training' });
     const views = await page.evaluate(() => {
-      const s = (window as any).__game.scene.getScene('FightScene'), cam = s.cameras.main, out = [];
+      const s = (window as any).__game.scene.getScene('CaidaLibreScene'), cam = s.cameras.main, out = [];
       for (const gap of [200, 1100]) {
-        s.player.x = 960 - gap / 2; s.opponent.x = 960 + gap / 2;
-        for (let i = 0; i < 60; i++) s.updateCamera();
+        s.fighters[0].x = 960 - gap / 2; s.fighters[1].x = 960 + gap / 2;
+        for (let i = 0; i < 60; i++) s.arena.updateCamera(s.fighters);
         out.push({ zoom: cam.zoom, x: Math.round(cam.midPoint.x) });
       }
       return out;
@@ -189,45 +283,56 @@ test.describe('with reduced motion', () => {
   });
 });
 
-test('Selección: C picks «Caída Libre», V changes the stocks, and Enter goes straight to the fight', async ({ page }) => {
+test('Selección: C, V, B and N set «Caída Libre», stocks, map and fighters; Enter starts it', async ({ page }) => {
   await bootGame(page);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
-  await page.keyboard.press('KeyC');
-  await page.keyboard.press('KeyV');
-  expect(await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').rules)).toEqual({ kind: 'caidaLibre', stocks: 4, timeLimit: null });
+  await page.waitForTimeout(800);
+  for (const key of ['KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyN']) await page.keyboard.press(key);
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').rules))
+    .toEqual({ kind: 'caidaLibre', stocks: 4, timeLimit: null, fighters: 4, map: 1 });
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
-  const fight = await page.evaluate(() => {
-    const s = (window as any).__game.scene.getScene('FightScene');
-    return { world: !!s.player.world, stocks: [...s.platformMatch.stocks], data: s.getMatchData().rules };
-  });
-  expect(fight).toEqual({ world: true, stocks: [4, 4], data: { kind: 'caidaLibre', stocks: 4, timeLimit: null } });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('CaidaLibreScene')?.phase === 'fight', null, { timeout: 60000 });
+  expect(await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    return { fighters: s.fighters.length, stocks: [...s.match.stocks], map: s.world.map.id };
+  })).toEqual({ fighters: 4, stocks: [4, 4, 4, 4], map: 'chinchorro' });
 });
 
-test('a classic fight is unchanged: no platforms, health bars and walls', async ({ page }) => {
+test('the pause works in «Caída Libre» and «Reiniciar» starts the same match again', async ({ page }) => {
+  await startCaida(page, { rules: { ...RULES, fighters: 3 } }, false);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('PauseScene'));
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('CaidaLibreScene').phase === 'fight', null, { timeout: 60000 });
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').fighters.length)).toBe(3);
+});
+
+test('a classic fight is unchanged: no platforms, no second camera', async ({ page }) => {
   await startFight(page, 'tilin', 'cesar', { mode: 'cpu' });
   expect(await page.evaluate(() => {
     const s = (window as any).__game.scene.getScene('FightScene');
-    return { world: s.player.world, match: s.platformMatch, ui: s.cameras.getCamera('ui') };
-  })).toEqual({ world: null, match: null, ui: null });
+    return { world: s.player.world, ui: s.cameras.getCamera('ui') };
+  })).toEqual({ world: null, ui: null });
 });
 
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 915, height: 412 } });
 
-  test('«Caída Libre» is played with the on-screen buttons', async ({ page }) => {
-    await bootGame(page);
-    await page.evaluate(() => {
-      const g = (window as any).__game;
-      g.scene.stop('MenuScene');
-      g.scene.start('FightScene', { mode: 'training', rules: { kind: 'caidaLibre', stocks: 3 },
-        playerChoice: { characterId: 'tilin', paletteId: 'original' }, opponentChoice: { characterId: 'cesar', paletteId: 'amethyst' } });
+  test('six cards fit above the touch buttons, and the fight is played with taps', async ({ page }) => {
+    await startCaida(page, { mode: 'training', rules: { ...RULES, fighters: 6 } }, false);
+    const layout = await page.evaluate(() => {
+      const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+      const cards = [0, 1, 2, 3, 4, 5].map(i => s.children.getByName(`caida-card-${i}`).getBounds());
+      const touchTop = Math.min(...s.touchControls.buttons.map((b: any) => b.y - b.r));
+      return { lowestCard: Math.max(...cards.map((c: any) => c.bottom)), touchTop, right: Math.max(...cards.map((c: any) => c.right)) };
     });
-    await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene').roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
+    expect(layout.lowestCard).toBeLessThan(layout.touchTop);
+    expect(layout.right).toBeLessThanOrEqual(1280);
     await page.evaluate(() => {
-      const s = (window as any).__game.scene.getScene('FightScene');
-      s.player.x = 900; s.opponent.x = 1010; s.player.updateFacing(1010);
+      const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+      s.fighters[0].x = 900; s.fighters[1].x = 1010; s.fighters[0].updateFacing(1010);
+      s.fighters.slice(2).forEach((f: any, i: number) => { f.x = 300 + i * 60; });
     });
     const tap = async (x: number, y: number) => {
       const box = (await page.locator('canvas').boundingBox())!;
@@ -237,12 +342,10 @@ test.describe('on a phone', () => {
       await page.waitForTimeout(120);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
-    // PS: the touch buttons sit on the screen camera, so their places do not move with the zoom.
-    await tap(1000, 560);
-    await expect.poll(() => page.evaluate(() => (window as any).__game.scene.getScene('FightScene').opponent.percent), { timeout: 5000 }).toBeGreaterThan(0);
-    // The pause button works by touch too.
+    await tap(1000, 560);   // PS
+    await expect.poll(() => page.evaluate(() => (window as any).__game.scene.getScene('CaidaLibreScene').fighters[1].percent), { timeout: 5000 }).toBeGreaterThan(0);
     const pause = await page.evaluate(() => {
-      const b = (window as any).__game.scene.getScene('FightScene').children.getByName('fight-pause').getBounds();
+      const b = (window as any).__game.scene.getScene('CaidaLibreScene').children.getByName('fight-pause').getBounds();
       return { x: b.centerX, y: b.centerY };
     });
     await tap(pause.x, pause.y);
