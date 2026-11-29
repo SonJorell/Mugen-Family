@@ -282,20 +282,63 @@ test.describe('with reduced motion', () => {
   });
 });
 
-test('Selección: C, V, B and N set «Caída Libre», stocks, map and fighters; Enter starts it', async ({ page }) => {
+test('Elegir modo → Caída Libre → 6 luchadores, 2 personas → its own selection → the fight', async ({ page }) => {
   await bootGame(page);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
-  await page.waitForTimeout(800);
-  for (const key of ['KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyN']) await page.keyboard.press(key);
-  expect(await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').rules))
-    .toEqual({ kind: 'caidaLibre', stocks: 4, timeLimit: null, fighters: 4, map: 1 });
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('ModeSelectScene').step === 'setup');
+  // Rows: Dónde · Luchadores · Personas · Volver · Continuar (highlighted).
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');            // Luchadores
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); // 4 → 6
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Personas 1 → 2
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('ModeSelectScene').setup))
+    .toEqual({ kind: 'caidaLibre', where: 'local', humans: 2, fighters: 6 });
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('CaidaSelectScene'));
+  // Seat 3 becomes Mai; map → Playa Chinchorro; stocks → 4.
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('KeyE');
+  await page.keyboard.press('KeyB'); await page.keyboard.press('KeyV');
+  const pick = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaSelectScene');
+    return { seats: s.seats.map((x: any) => x.human), third: s.seats[2].characterId, data: s.matchData() };
+  });
+  expect(pick.seats).toEqual([true, true, false, false, false, false]);
+  expect(pick.data.slots.map((x: any) => x.control)).toEqual(['p1', 'p2', 'cpu', 'cpu', 'cpu', 'cpu']);
+  expect(pick.data.rules).toEqual({ kind: 'caidaLibre', stocks: 4, timeLimit: null, fighters: 6, map: 1 });
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('CaidaLibreScene')?.phase === 'fight', null, { timeout: 60000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('CaidaLibreScene')?.phase === 'fight', null, { timeout: 90000 });
   expect(await page.evaluate(() => {
     const s = (window as any).__game.scene.getScene('CaidaLibreScene');
-    return { fighters: s.fighters.length, stocks: [...s.match.stocks], map: s.world.map.id };
-  })).toEqual({ fighters: 4, stocks: [4, 4, 4, 4], map: 'chinchorro' });
+    return { fighters: s.fighters.length, stocks: [...s.match.stocks], map: s.world.map.id, tags: s.slots.map((x: any) => x.tag), third: s.slots[2].characterId };
+  })).toEqual({ fighters: 6, stocks: [4, 4, 4, 4, 4, 4], map: 'chinchorro', tags: ['J1', 'J2', 'CPU', 'CPU', 'CPU', 'CPU'], third: pick.third });
+});
+
+test.describe('selection on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 915, height: 412 } });
+  test('the Caída Libre selection is used with taps: a face for a seat, Person/CPU, then fight', async ({ page }) => {
+    await bootGame(page);
+    await page.evaluate(() => {
+      const g = (window as any).__game; g.scene.stop('MenuScene');
+      g.scene.start('CaidaSelectScene', { setup: { kind: 'caidaLibre', where: 'local', humans: 1, fighters: 3 } });
+    });
+    await page.waitForFunction(() => (window as any).__game.scene.isActive('CaidaSelectScene'));
+    const tapNamed = async (name: string) => {
+      const c = await page.evaluate(name => {
+        const s = (window as any).__game.scene.getScene('CaidaSelectScene');
+        const b = s.input._list.find((o: any) => o.name === name).getBounds();
+        return { x: b.centerX, y: b.centerY };
+      }, name);
+      const box = (await page.locator('canvas').boundingBox())!;
+      await page.touchscreen.tap(box.x + c.x * box.width / 1280, box.y + c.y * box.height / 720);
+    };
+    await tapNamed('caida-seat-1'); await tapNamed('caida-pick-pai'); await tapNamed('caida-control-2');
+    expect(await page.evaluate(() => (window as any).__game.scene.getScene('CaidaSelectScene').seats))
+      .toEqual([{ characterId: 'tilin', human: true }, { characterId: 'pai', human: false }, { characterId: 'joako', human: true }]);
+    await tapNamed('caida-start');
+    await page.waitForFunction(() => (window as any).__game.scene.getScene('CaidaLibreScene')?.phase === 'fight', null, { timeout: 90000 });
+  });
 });
 
 test('the pause works in «Caída Libre» and «Reiniciar» starts the same match again', async ({ page }) => {

@@ -9,6 +9,8 @@ import { PreloadScene } from './scenes/PreloadScene';
 import { MenuScene } from './scenes/MenuScene';
 import { FightScene } from './scenes/FightScene';
 import { CaidaLibreScene } from './scenes/CaidaLibreScene';
+import { ModeSelectScene } from './scenes/ModeSelectScene';
+import { CaidaSelectScene } from './scenes/CaidaSelectScene';
 import { CharacterTestScene } from './scenes/CharacterTestScene';
 import { PauseScene } from './scenes/PauseScene';
 import { SelectionScene } from './scenes/SelectionScene';
@@ -37,6 +39,8 @@ const config: Phaser.Types.Core.GameConfig = {
     SelectionScene,
     FightScene,
     CaidaLibreScene,
+    ModeSelectScene,
+    CaidaSelectScene,
     CharacterTestScene,
     PauseScene,
     SettingsScene,

@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 import { FIGHTER_ROSTER } from '../src/config/roster';
 
 async function menu(page: Page) {
@@ -59,6 +60,7 @@ test('reduced motion shows the finished menu at once and navigates without a tra
   expect(s.zoom).toBe(1);
   expect(s.embers).toEqual([false, false]);
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'), undefined, { timeout: 1000 });
 });
 
@@ -67,11 +69,11 @@ test('confirming twice during the exit transition opens the next screen only onc
   await page.evaluate(() => {
     const game = (window as any).__game;
     (window as any).__starts = 0;
-    game.scene.getScene('SelectionScene').events.on('create', () => { (window as any).__starts++; });
+    game.scene.getScene('ModeSelectScene').events.on('create', () => { (window as any).__starts++; });
     const s = game.scene.getScene('MenuScene');
     s.options[0].action(); s.options[1].action();
   });
-  await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => ({ starts: (window as any).__starts, gallery: (window as any).__game.scene.isActive('CharacterTestScene') })))
     .toEqual({ starts: 1, gallery: false });

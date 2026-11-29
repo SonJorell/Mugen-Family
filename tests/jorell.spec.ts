@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 import { confirmSelection } from './selection-helper';
 
 async function fight(page: Page, live = false, mirror = false, cpu = false) {
@@ -9,6 +10,7 @@ async function fight(page: Page, live = false, mirror = false, cpu = false) {
   await page.goto('/');
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   for (let i = 0; i < 3; i++) await page.keyboard.press('KeyE');
   expect(await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').playerChoice.characterId)).toBe('jorell');

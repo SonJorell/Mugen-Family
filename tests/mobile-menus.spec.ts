@@ -47,7 +47,11 @@ test('menu → selection → fight → pause → rematch using only taps', async
   await bootGame(page);
   await waitMenu(page);
   // The first touch unlocks the audio (iOS needs it inside a touch).
-  await tap(page, 320, 356);                                         // Elegir luchadores
+  await tap(page, 320, 356);                                         // Elegir modo
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
+  await tapNamed(page, 'ModeSelectScene', 'mode-card-classic');      // Combate clásico
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('ModeSelectScene').step === 'setup');
+  await tapNamed(page, 'ModeSelectScene', 'mode-continue');          // Local, 1 jugador → Continuar
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   expect(await game(page, `(window.__game.sound.context?.state ?? 'running')`)).toBe('running');
   expect(await game(page, 'window.__game.sound.locked')).toBe(false);
@@ -92,6 +96,12 @@ test('every menu target is at least TOUCH.MIN_TARGET on a touch screen', async (
     expect(await game(page, `window.__game.scene.getScene('SettingsScene').page`)).toBe(p);
     expect(await smallTargets(page, 'SettingsScene')).toEqual([]);
   }
+  await open('ModeSelectScene');
+  expect(await smallTargets(page, 'ModeSelectScene')).toEqual([]);
+  await page.evaluate(() => (window as any).__game.scene.getScene('ModeSelectScene').confirm());
+  expect(await smallTargets(page, 'ModeSelectScene')).toEqual([]);
+  await open('CaidaSelectScene');
+  expect(await smallTargets(page, 'CaidaSelectScene')).toEqual([]);
   await open('ControlsScene');
   expect(await smallTargets(page, 'ControlsScene')).toEqual([]);
   await open('StatsScene');

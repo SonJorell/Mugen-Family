@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { bootGame, startFight } from './fight-helper';
+import { bootGame, startFight, passModeSelect } from './fight-helper';
 
 /** Starts a running (not stepped) two-player fight and waits for FIGHT. */
 async function versusFight(page: Page) {
@@ -19,6 +19,7 @@ async function hold(page: Page, key: string, ms = 350) {
 test('selection cycles CPU → Práctica → Jugador 2 and starts a two-player match', async ({ page }) => {
   await bootGame(page);
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   const mode = () => page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').mode);
   await page.mouse.click(524, 528); await expect.poll(mode).toBe('training');

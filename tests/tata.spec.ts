@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { bootGame, startFight } from './fight-helper';
+import { bootGame, startFight, passModeSelect } from './fight-helper';
 
 // Cold loads decode the complete roster and create hundreds of canvas textures.
 test.setTimeout(90000);
@@ -21,6 +21,7 @@ test('Tata is selectable as the fifth fighter with complete transparent animatio
   const ids = await page.evaluate(async () => (await import('/src/config/roster.ts')).FIGHTER_ROSTER.map((f: any) => f.id));
   expect(ids).toContain('tata');
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   for (let i = 0; i < 4; i++) await page.keyboard.press('KeyE');
   expect(await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').playerChoice.characterId)).toBe('tata');

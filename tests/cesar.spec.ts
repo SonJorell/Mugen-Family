@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 test('César can be picked with E, is bigger and sturdier, and his close grab opens the i30 super', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -10,6 +11,7 @@ test('César can be picked with E, is bigger and sturdier, and his close grab op
   await page.goto('/');
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   await page.keyboard.press('e');
   await page.waitForTimeout(300);

@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 
 async function openSelection(page: Page) {
   await page.route(/\/src\/main\.ts(?:\?.*)?$/, async route => {
@@ -8,6 +9,7 @@ async function openSelection(page: Page) {
   await page.goto('/');
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
 }
 
@@ -35,6 +37,7 @@ test('selection entrances settle on the same layout that reduced motion shows at
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('MenuScene'));
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   expect(await tweens(page)).toBeGreaterThan(5);
   // Only the endless VS pulse remains once the entrances finish.

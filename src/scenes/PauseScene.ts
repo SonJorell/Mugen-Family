@@ -254,6 +254,6 @@ export class PauseScene extends Phaser.Scene {
     this.scene.stop(this.fightKey);
     // In the arcade the matchup belongs to the ladder: go back to it instead of the free selection.
     if (data.arcade) { this.scene.start('ArcadeScene', { run: data.arcade }); return; }
-    this.scene.start('SelectionScene', data);
+    this.scene.start(this.fightKey === 'CaidaLibreScene' ? 'CaidaSelectScene' : 'SelectionScene', data);
   }
 }

@@ -1,10 +1,9 @@
 import Phaser from 'phaser';
 import { isTouchDevice } from '../ui/TouchControls';
-import { platformMap } from '../systems/PlatformWorld';
 import { performanceMode } from '../systems/DeviceSettings';
 import { CLASSIC_STAGES, REGIONAL_STAGES, neighbouringStage } from '../config/stageRoute';
 import { ASSET_BASE } from '../config/assetBase';
-import { CPU_DIFFICULTIES, CpuDifficulty, GAME_CONFIG, GAME_MODES, GameMode, MatchRules, normalizeDifficulty, normalizeMode, normalizeRules } from '../config/gameConfig';
+import { CPU_DIFFICULTIES, CpuDifficulty, GAME_CONFIG, GAME_MODES, GameMode, normalizeDifficulty, normalizeMode } from '../config/gameConfig';
 import { FighterChoice, FIGHTER_PALETTES, FIGHTER_ROSTER, fighterPalette, normalizeChoice, rosterEntry } from '../config/roster';
 import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { SpriteSheetLoader, SpriteSheetOptions } from '../animation/SpriteSheetLoader';
@@ -26,7 +25,6 @@ interface SelectionData {
   playerChoice?: FighterChoice;
   opponentChoice?: FighterChoice;
   selectionPhase?: 'fighters' | 'stage';
-  rules?: Partial<MatchRules>;
 }
 
 /** Fire colours of the VS, matching the fighters' names: extrusion (far, near) and face (top, bottom). */
@@ -44,12 +42,6 @@ type EnterFrom = Partial<Record<'x' | 'y' | 'scaleX' | 'scaleY' | 'alpha', numbe
  */
 export class SelectionScene extends Phaser.Scene {
   private manifest!: NonNullable<SelectionData['manifest']>;
-  private rules: MatchRules = normalizeRules();
-  private lastStocks: number = GAME_CONFIG.PLATFORM.STOCKS.DEFAULT;
-  private get lastFighters(): number { return this.lastPlatform.fighters; }
-  private get lastMap(): number { return this.lastPlatform.map; }
-  /** Last «Caída Libre» settings, kept while switching to classic and back. */
-  private lastPlatform = { fighters: 2, map: 0 };
   private playerChoice = normalizeChoice();
   private opponentChoice = normalizeChoice(undefined, 'amethyst');
   private stageIndex = 0;
@@ -88,7 +80,6 @@ export class SelectionScene extends Phaser.Scene {
     this.opponentChoice = normalizeChoice(data?.opponentChoice, 'amethyst');
     this.stageIndex = GAME_CONFIG.STAGES[data?.stageIndex ?? 0] ? data?.stageIndex ?? 0 : 0;
     this.mode = normalizeMode(data?.mode);
-    this.rules = normalizeRules(data?.rules);
     this.difficulty = normalizeDifficulty(data?.difficulty);
     this.phase = data?.selectionPhase === 'stage' ? 'stage' : 'fighters';
     this.activeSide = 'player'; this.transition = undefined;
@@ -125,10 +116,6 @@ export class SelectionScene extends Phaser.Scene {
     key('Q', () => this.cycleFighter(-1));
     key('E', () => this.cycleFighter(1));
     key('X', () => this.cycleDifficulty());
-    key('C', () => { if (this.phase === 'fighters') this.toggleRules(); });
-    key('V', () => { if (this.phase === 'fighters') this.cycleStocks(); });
-    key('B', () => { if (this.phase === 'fighters') this.cycleMap(); });
-    key('N', () => { if (this.phase === 'fighters') this.cycleFighters(); });
     for (const k of ['UP', 'W']) key(k, () => this.phase === 'stage' ? this.navigate(-3) : this.changeSide());
     for (const k of ['DOWN', 'S']) key(k, () => this.phase === 'stage' ? this.navigate(3) : this.changeSide());
     for (const k of ['ENTER', 'SPACE']) key(k, () => this.confirm());
@@ -307,7 +294,7 @@ export class SelectionScene extends Phaser.Scene {
   private renderFighters(fresh: boolean, changed: { player: boolean; opponent: boolean }): void {
     this.title.setText('ELIGE TU LUCHADOR');
     this.steps.setText('Luchadores   /   Escenario');
-    this.help.setText('Q E / ← →  Luchador     Tab / ↑ ↓  Lado     X  Dificultad     C  Combate     V  Vidas     B  Mapa     N  Jugadores     Enter  Confirmar     Esc  Volver')
+    this.help.setText('Q E / ← →  Luchador     Tab / ↑ ↓  Lado     X  Dificultad     Enter  Confirmar     Esc  Volver')
       .setOrigin(0.5, 0).setX(640);
     const rivalTag = this.mode === 'cpu' ? 'CPU' : this.mode === 'versus' ? '2P' : 'PRÁCTICA';
     // Each chosen fighter stands large on its side, cut by the bottom edge, with a big name in the corner.
@@ -382,16 +369,6 @@ export class SelectionScene extends Phaser.Scene {
         this.arcadeButton(left, top, W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode);
         this.arcadeButton(right, top, W, 'CPU: ' + GAME_CONFIG.CPU_DIFFICULTY[this.difficulty].label, () => this.cycleDifficulty());
       } else this.arcadeButton(640, top, COL + W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode);
-      // Kind of fight (FUN-10): classic, or «Caída Libre» with its number of stocks.
-      const platform = this.rules.kind === 'caidaLibre', rulesY = top - (this.touch ? 80 : 56);
-      if (platform) {
-        this.arcadeButton(left, rulesY, W, 'Combate: Caída Libre', () => this.toggleRules());
-        this.arcadeButton(right, rulesY, W, `Vidas: ${this.rules.stocks}`, () => this.cycleStocks());
-        // Map and number of fighters (2–6, everyone against everyone).
-        const mapY = this.touch ? 346 : 416;
-        this.arcadeButton(left, mapY, W, `Mapa: ${platformMap(this.rules.map).name}`, () => this.cycleMap());
-        this.arcadeButton(right, mapY, W, `Jugadores: ${this.rules.fighters}`, () => this.cycleFighters());
-      } else this.arcadeButton(640, rulesY, COL + W, 'Combate: Clásico', () => this.toggleRules());
       this.arcadeButton(left, bottom, W, 'Volver', () => this.back());
       this.arcadeButton(right, bottom, W, 'Continuar', () => this.confirm(), true);
     });
@@ -526,44 +503,8 @@ export class SelectionScene extends Phaser.Scene {
     if (this.phase !== 'fighters') return;
     this.activeSide = this.activeSide === 'player' ? 'opponent' : 'player'; this.render();
   }
-  /** Classic ↔ «Caída Libre». */
-  private toggleRules(): void {
-    if (this.rules.kind === 'caidaLibre') this.lastPlatform = { fighters: this.rules.fighters, map: this.rules.map };
-    this.rules = normalizeRules(this.rules.kind === 'caidaLibre' ? undefined
-      : { kind: 'caidaLibre', stocks: this.lastStocks, timeLimit: null, fighters: this.lastFighters, map: this.lastMap });
-    this.render();
-  }
-  /** Maps of «Caída Libre», in turn. */
-  private cycleMap(): void {
-    if (this.rules.kind !== 'caidaLibre') return;
-    this.rules = normalizeRules({ ...this.rules, map: (this.rules.map + 1) % GAME_CONFIG.PLATFORM.MAPS.length });
-    this.render();
-  }
-  /** Fighters in «Caída Libre»: 2 → 6, then back to 2. */
-  private cycleFighters(): void {
-    if (this.rules.kind !== 'caidaLibre') return;
-    this.rules = normalizeRules({ ...this.rules, fighters: this.rules.fighters >= GAME_CONFIG.PLATFORM.MAX_FIGHTERS ? 2 : this.rules.fighters + 1 });
-    this.render();
-  }
-  /** Stocks of «Caída Libre»: 1 → 5, then back to 1. */
-  private cycleStocks(): void {
-    if (this.rules.kind !== 'caidaLibre') return;
-    const { MIN, MAX } = GAME_CONFIG.PLATFORM.STOCKS;
-    this.lastStocks = this.rules.stocks >= MAX ? MIN : this.rules.stocks + 1;
-    this.rules = normalizeRules({ ...this.rules, stocks: this.lastStocks });
-    this.render();
-  }
-
   private confirm(): void {
     if (this.phase === 'versus') return;
-    if (this.phase === 'fighters' && this.rules.kind === 'caidaLibre') {
-      // «Caída Libre» has its own island: no arena to choose.
-      this.phase = 'versus';
-      this.acceptBurst();
-      this.transition = this.time.delayedCall(1000, () => this.scene.start('CaidaLibreScene', this.matchData()));
-      this.render();
-      return;
-    }
     if (this.phase === 'fighters') {
       this.phase = 'stage';
       this.render();
@@ -611,7 +552,7 @@ export class SelectionScene extends Phaser.Scene {
     this.phase = this.phase === 'versus' ? 'stage' : 'fighters'; this.render();
   }
   private matchData() {
-    return { manifest: this.manifest, rules: { ...this.rules }, stageIndex: this.stageIndex, mode: this.mode, difficulty: this.difficulty,
+    return { manifest: this.manifest, stageIndex: this.stageIndex, mode: this.mode, difficulty: this.difficulty,
       playerChoice: { ...this.playerChoice }, opponentChoice: { ...this.opponentChoice } };
   }
 }

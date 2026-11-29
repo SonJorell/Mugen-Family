@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { bootGame, startFight } from './fight-helper';
+import { bootGame, startFight, passModeSelect } from './fight-helper';
 
 test.setTimeout(90000);
 
@@ -8,6 +8,7 @@ test('Mai can be selected at 180 cm and the gallery loads her complete painted m
   const entry = await page.evaluate(async () => (await import('/src/config/roster.ts')).FIGHTER_ROSTER.find((r: any) => r.id === 'mai'));
   expect(entry?.heightCm).toBe(180);
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   for (let i = 0; i < 6; i++) await page.keyboard.press('KeyE');
   const report = await page.evaluate(async () => {

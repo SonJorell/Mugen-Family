@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 import { confirmSelection } from './selection-helper';
 
 async function selectJoako(page: Page) {
@@ -9,6 +10,7 @@ async function selectJoako(page: Page) {
   await page.goto('/');
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   await page.keyboard.press('KeyE'); await page.keyboard.press('KeyE');
   expect(await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').playerChoice.characterId)).toBe('joako');

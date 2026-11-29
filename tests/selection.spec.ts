@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 
 async function openSelection(page: Page) {
   await page.route(/\/src\/main\.ts(?:\?.*)?$/, async route => {
@@ -8,6 +9,7 @@ async function openSelection(page: Page) {
   await page.goto('/');
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await expect.poll(() => page.evaluate(() => (window as any).__game.scene.isActive('SelectionScene'))).toBe(true);
 }
 
@@ -53,12 +55,17 @@ test('returning to menu preserves the selection and holding Enter does not skip 
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('MenuScene'));
+  // Holding Enter (the browser repeats it) opens «Elegir modo» and stops on its cards.
   await page.keyboard.down('Enter'); await page.keyboard.down('Enter');
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('ModeSelectScene').step)).toBe('mode');
+  await page.keyboard.up('Enter');
+  await passModeSelect(page);
   await expect.poll(() => page.evaluate(() => {
     const s = (window as any).__game.scene.getScene('SelectionScene');
     return (window as any).__game.scene.isActive('SelectionScene') && s.phase;
   })).toBe('fighters');
-  await page.keyboard.up('Enter');
   expect(await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').playerChoice.characterId)).toBe('cesar');
 });
 

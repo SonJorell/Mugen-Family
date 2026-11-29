@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 import { confirmSelection } from './selection-helper';
 
 async function boot(page: Page, fight = true) {
@@ -115,6 +116,7 @@ test('music switches with scenes, pauses with combat, and mute survives restart'
 test('stage selection after the fighters uses the chosen arena', async ({ page }) => {
   await boot(page, false);
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');

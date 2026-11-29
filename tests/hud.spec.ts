@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 import { confirmSelection } from './selection-helper';
 
 async function fight(page: Page, training = true) {
@@ -9,6 +10,7 @@ async function fight(page: Page, training = true) {
   await page.goto('/');
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   if (training) await page.mouse.click(524, 528); // Rival: CPU → Práctica
   await confirmSelection(page);

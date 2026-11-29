@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 import { confirmSelection } from './selection-helper';
 
 // Instrument the entry at the network boundary; production needs no testing API.
@@ -228,6 +229,7 @@ test('menu and fight fit a narrow viewport without stretching', async ({ page })
 test('practice mode can be selected and stays passive', async ({ page }) => {
   await boot(page);
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   await page.mouse.click(524, 528); // Rival: CPU → Práctica
   await expect.poll(() => page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').mode)).toBe('training');

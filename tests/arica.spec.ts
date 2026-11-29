@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 
 async function menu(page: Page) {
   await page.route(/\/src\/main\.ts(?:\?.*)?$/, async route => {
@@ -12,6 +13,7 @@ async function menu(page: Page) {
 test('both arena pages are reachable and all nine backdrops can be used in combat', async ({ page }) => {
   await menu(page);
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');

@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { bootGame, startFight } from './fight-helper';
+import { bootGame, startFight, passModeSelect } from './fight-helper';
 
 const selection = (page: Page) => page.evaluate(() => {
   const s = (window as any).__game.scene.getScene('SelectionScene');
@@ -9,6 +9,7 @@ const selection = (page: Page) => page.evaluate(() => {
 test('X cycles the CPU difficulty on the fighter screen and the fight uses it', async ({ page }) => {
   await bootGame(page);
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   expect((await selection(page)).difficulty).toBe('normal');
   expect((await selection(page)).labels).toContain('CPU: Normal');

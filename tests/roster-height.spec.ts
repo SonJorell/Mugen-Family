@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { passModeSelect } from './fight-helper';
 
 const heights: Record<string, number> = { tilin: 167, cesar: 183, joako: 181, jorell: 182, tata: 165, pai: 170, mai: 180 };
 test.setTimeout(90000);
@@ -12,6 +13,7 @@ async function select(page: Page) {
   await page.goto('/');
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
   await page.keyboard.press('Enter');
+  await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
 }
 
