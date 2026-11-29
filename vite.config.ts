@@ -51,6 +51,9 @@ function precacheList(): Plugin {
 export default defineConfig({
   base: process.env.BASE_PATH || './',
   plugins: [precacheList()],
+  optimizeDeps: {
+    include: ['trystero'],
+  },
   server: {
     port: 3000,
     open: false,
@@ -70,8 +73,11 @@ export default defineConfig({
     chunkSizeWarningLimit: 1600,
     rollupOptions: {
       output: {
-        manualChunks: {
-          phaser: ['phaser'],
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('/node_modules/phaser/')) return 'phaser';
+          if (normalized.includes('/node_modules/trystero/') || normalized.includes('/node_modules/@trystero-p2p/')) return 'p2p';
+          return undefined;
         },
       },
     },

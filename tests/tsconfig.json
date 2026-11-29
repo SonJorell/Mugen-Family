@@ -9,5 +9,5 @@
       "/src/*": ["src/*"]
     }
   },
-  "include": ["./**/*.ts"]
+  "include": ["./**/*.ts", "../src/vite-env.d.ts"]
 }

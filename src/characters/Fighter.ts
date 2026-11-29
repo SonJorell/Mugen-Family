@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import type { FighterVoice } from '../systems/FighterVoice';
 import { attackVoiceEvent } from '../config/voices';
-import type { PlatformWorld } from '../systems/PlatformWorld';
+import type { Platform, PlatformWorld } from '../systems/PlatformWorld';
 import { GAME_CONFIG } from '../config/gameConfig';
 import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { AnimationDefinition } from '../animation/AnimationDefinition';
@@ -49,6 +49,18 @@ export class Fighter {
   recoveryUsed = false;
   /** Time left falling through one-way platforms after ↓ (ms). */
   private dropThroughMs = 0;
+  /** Moving/static platform currently supporting this fighter while grounded. */
+  private standingPlatform: Platform | null = null;
+  /** Ledge grab state in «Caída Libre»: clinging to a solid island lip before climbing or dropping. */
+  private ledgeHoldMs = 0;
+  private ledgeCooldownMs = 0;
+  ledgeSide: -1 | 1 = 1;
+  /** True while clinging to a solid island ledge. */
+  get onLedge(): boolean { return this.ledgeHoldMs > 0; }
+  /** Temporary speed & damage boost from the «Energética» pickup (ms left). */
+  private boostMs = 0;
+  /** True while Energética boost is active. */
+  get boosted(): boolean { return this.boostMs > 0; }
   sprite!: Phaser.GameObjects.Image;
 
   // Physics state
@@ -177,22 +189,25 @@ export class Fighter {
   get standingHurtbox() { return this.sizedBox(DEFAULT_HURTBOX); }
   /** Crouching hurtbox grown with the fighter's size. */
   get crouchHurtbox() { return this.sizedBox({ x: -45, y: -160, width: 90, height: 160 }); }
-  get walkSpeed(): number { return GAME_CONFIG.WALK_SPEED * this.stats.walkSpeed; }
+  get walkSpeed(): number {
+    return GAME_CONFIG.WALK_SPEED * this.stats.walkSpeed * (this.boosted ? GAME_CONFIG.PLATFORM.ITEMS.ENERGETICA_SPEED : 1);
+  }
 
   private sizedBox(box: { x: number; y: number; width: number; height: number }) {
     const k = this.stats?.size ?? 1;
     return k === 1 ? box : { x: box.x * k, y: box.y * k, width: box.width * k, height: box.height * k };
   }
 
-  /** Applies the fighter's speed, damage and reach to a shared attack definition. */
+  /** Applies the fighter's speed, damage (including Energética boost) and reach to a shared attack definition. */
   private scaleAttack(def: AttackDefinition): AttackDefinition {
     const s = this.stats;
-    if (s.attackSpeed === 1 && s.damage === 1 && s.size === 1) return def;
+    const dmgMult = s.damage * (this.boosted ? GAME_CONFIG.PLATFORM.ITEMS.ENERGETICA_DAMAGE : 1);
+    if (s.attackSpeed === 1 && dmgMult === 1 && s.size === 1) return def;
     const frames = (n: number) => Math.max(1, Math.round(n / s.attackSpeed));
     return {
       ...def,
       startup: frames(def.startup), active: frames(def.active), recovery: frames(def.recovery),
-      damage: Math.round(def.damage * s.damage),
+      damage: Math.round(def.damage * dmgMult),
       hitbox: this.sizedBox(def.hitbox),
     };
   }
@@ -405,7 +420,10 @@ export class Fighter {
   }
 
   executeAttack(attackName: string): void {
-    if (attackName === 'SPECIAL_ATTACK' && this.world) { this.recover(); return; }
+    if (attackName === 'SPECIAL_ATTACK' && this.world) {
+      // In «Caída Libre», Special is rising recovery unless grounded with Completo Super charge!
+      if (!this.superReady || !this.isGrounded) { this.recover(); return; }
+    }
     if (!this.combatState.canAct() && !this.canCancelInto(attackName)) return;
     if (attackName === 'SPECIAL_ATTACK' && (!this.superReady || !this.isGrounded)) return;
 
@@ -610,6 +628,8 @@ export class Fighter {
    */
   private receivePlatformHit(damage: number, hitstun: number, fromRight: boolean): 'hit' {
     const kb = GAME_CONFIG.PLATFORM.KNOCKBACK;
+    this.ledgeHoldMs = 0;
+    this.standingPlatform = null;
     this.cancelAttack();
     this.clearSonicWaves();
     this.hurtbox.rect = this.standingHurtbox;
@@ -659,6 +679,11 @@ export class Fighter {
   /** Back on stage after losing a stock: no damage, invulnerable for a moment. */
   respawn(x: number, y: number): void {
     this.percent = 0;
+    this.energyValue = 0;
+    this.boostMs = 0;
+    this.ledgeHoldMs = 0;
+    this.ledgeCooldownMs = 0;
+    this.standingPlatform = null;
     this.resetForRound(x);
     this.y = y;
     this.sprite.setPosition(this.x, this.y);
@@ -666,8 +691,46 @@ export class Fighter {
     this.recoveryUsed = false;
   }
 
+  /** Grants full Super charge in «Caída Libre» after breaking the flying Completo! */
+  grantCompletoPower(): void {
+    this.energyValue = 100;
+  }
+
+  /** Lowers damage percent in «Caída Libre» (Empanada de pino). */
+  healPercent(amount = GAME_CONFIG.PLATFORM.ITEMS.EMPANADA_HEAL): number {
+    const before = this.percent;
+    this.percent = Math.max(0, this.percent - amount);
+    return before - this.percent;
+  }
+
+  /** Temporary speed & damage buff in «Caída Libre» (Energética). */
+  applyEnergyBoost(ms = GAME_CONFIG.PLATFORM.ITEMS.ENERGETICA_MS): void {
+    this.boostMs = Math.max(this.boostMs, ms);
+  }
+
+  /** Climbs up onto the island (`hop = true`) or drops from a grabbed ledge (`hop = false`). */
+  climbLedge(hop = true): boolean {
+    if (!this.onLedge) return false;
+    const cfg = GAME_CONFIG.PLATFORM.LEDGE_GRAB;
+    this.ledgeHoldMs = 0;
+    this.ledgeCooldownMs = cfg.COOLDOWN_MS;
+    this.isGrounded = false;
+    this.standingPlatform = null;
+    if (hop) {
+      this.velocityY = -cfg.HOP_VY;
+      this.velocityX = -this.ledgeSide * cfg.HOP_VX;
+      this.jumpsUsed = 1;
+    } else {
+      this.velocityY = 60;
+      this.velocityX = this.ledgeSide * 40;
+    }
+    this.combatState.setState('JUMPING');
+    this.playAnimation(this.jumpAnimation, true);
+    return true;
+  }
+
   gainEnergy(amount: number): void {
-    // No super in «Caída Libre»: the special button is the recovery there.
+    // In «Caída Libre», Super charge comes only from breaking the flying Completo.
     if (this.world) return;
     if (!Number.isFinite(amount) || amount <= 0 || this.inSuper || this.currentHealth <= 0) return;
     this.energyValue = Math.min(100, this.energyValue + amount);
@@ -687,6 +750,11 @@ export class Fighter {
 
   takeSuperDamage(damage: number): number {
     if (this.combatState.state !== 'SUPER_CAUGHT') return 0;
+    if (this.world) {
+      const added = Math.max(0, damage);
+      this.percent = Math.min(999, this.percent + added);
+      return added;
+    }
     const lost = Math.min(this.currentHealth, Math.max(0, damage));
     this.currentHealth -= lost;
     return lost;
@@ -696,6 +764,20 @@ export class Fighter {
     if (!this.inSuper) return;
     this.sprite.setVisible(true);
     if (caster) { this.endAttack(); return; }
+    if (this.world) {
+      // Explosive platform launch at the end of a Completo Super!
+      const cfg = GAME_CONFIG.PLATFORM.COMPLETO;
+      const kb = GAME_CONFIG.PLATFORM.KNOCKBACK;
+      const speed = platformKnockback(this.percent, cfg.SUPER_LAUNCH_DAMAGE, this.stats.weight) * cfg.SUPER_LAUNCH_MULT;
+      this.velocityX = (fromRight ? -1 : 1) * speed;
+      this.velocityY = -Math.max(460, speed * (kb.LIFT + 0.14));
+      this.isGrounded = false;
+      this.jumpsUsed = Math.max(this.jumpsUsed, 1);
+      this.combatState.setState('HIT');
+      this.playAnimation('HIT_REACTION', true);
+      this.stunDuration = Math.min(1200, Math.max(380, speed * kb.HITSTUN_PER_SPEED));
+      return;
+    }
     if (this.currentHealth <= 0) { this.finishRound('DEFEAT'); return; }
     this.combatState.setState('STUNNED'); this.stunDuration = 900;
     this.playAnimation('STUN', true);
@@ -710,8 +792,12 @@ export class Fighter {
     this.knockdownDuration = (def?.available ? def.frames.length * 1000 / def.frameRate : 500) + 800;
   }
 
+  /** Optional callback for mirroring non-hit sounds (e.g. sonic wave) to multiplayer guests. */
+  onSound?: (key: string) => void;
+
   protected playImpactSound(key: string): void {
     if (this.scene.cache.audio.exists(key)) this.scene.sound.play(key, { volume: 0.65 });
+    this.onSound?.(key);
   }
 
   private getUp(): void {
@@ -740,6 +826,8 @@ export class Fighter {
     this.clearSonicWaves();
     this.stunArt.clear();
     this.crouchGuarding = false;
+    this.ledgeHoldMs = 0;
+    this.standingPlatform = null;
     this.velocityX = 0;
     this.velocityY = 0;
     this.y = GAME_CONFIG.FLOOR_Y;
@@ -754,6 +842,7 @@ export class Fighter {
   // ── Physics ──────────────────────────────────────────────
 
   applyGravity(delta: number): void {
+    if (this.onLedge) return;
     if (!this.isGrounded) {
       // Each air hit of a juggle makes the fall faster, so juggles stay short.
       const juggle = this.combatState.state === 'JUGGLED' ? 1 + this.juggleHits * GAME_CONFIG.JUGGLE.GRAVITY_STEP : 1;
@@ -791,32 +880,69 @@ export class Fighter {
 
   /**
    * «Caída Libre»: land on platforms from above (one-way ones can be passed from below or dropped
-   * through), fall off the edges, no walls, and a little air drag after a launch.
+   * through), ride moving platforms, grab island ledges when falling past a rim, and apply air drag.
    */
   private applyPlatformMovement(delta: number): void {
     const world = this.world!, dt = delta / 1000, frames = delta / (1000 / 60);
     this.dropThroughMs = Math.max(0, this.dropThroughMs - delta);
+    if (this.onLedge) {
+      this.velocityX = 0;
+      this.velocityY = 0;
+      this.sprite.setPosition(this.x, this.y);
+      return;
+    }
+    // Ride a moving platform smoothly while standing on it.
+    if (this.isGrounded && this.standingPlatform && (this.standingPlatform.dx || this.standingPlatform.dy)) {
+      this.x += this.standingPlatform.dx ?? 0;
+      this.y = this.standingPlatform.top;
+    }
     const prevY = this.y;
     this.x += this.velocityX * dt;
     this.y += this.velocityY * dt;
     if (this.isGrounded) {
-      if (!world.support(this.x, this.y)) {
-        // Walked (or was pushed) off the edge.
+      const sup = world.support(this.x, this.y);
+      if (sup) {
+        this.standingPlatform = sup;
+        this.y = sup.top;
+      } else {
+        // Walked (or was pushed) off the edge: short ledge cooldown so stepping off never re-snaps immediately.
+        this.standingPlatform = null;
         this.isGrounded = false;
+        this.ledgeCooldownMs = Math.max(this.ledgeCooldownMs, 360);
         if (this.combatState.canAct()) { this.combatState.setState('JUMPING'); this.playAnimation(this.jumpAnimation, true); }
       }
     } else if (this.velocityY >= 0) {
       const platform = world.landing(this.x, prevY, this.y, this.dropThroughMs > 0);
       if (platform) {
+        this.standingPlatform = platform;
         this.y = platform.top;
         this.velocityY = 0;
         this.land();
+      } else if (
+        this.velocityY > 40 && this.ledgeCooldownMs <= 0 && this.dropThroughMs <= 0
+        && (this.combatState.canAct() || this.combatState.state === 'JUMPING')
+      ) {
+        const ledge = world.ledgeNear(this.x, this.y);
+        if (ledge) {
+          this.x = ledge.x;
+          this.y = ledge.y;
+          this.velocityX = 0;
+          this.velocityY = 0;
+          this.ledgeHoldMs = GAME_CONFIG.PLATFORM.LEDGE_GRAB.MAX_MS;
+          this.ledgeSide = ledge.side;
+          this.jumpsUsed = 0;
+          this.recoveryUsed = false;
+          this.facingRight = ledge.side < 0;
+          this.sprite.setFlipX(!this.facingRight);
+          this.combatState.setState('JUMPING');
+          this.playAnimation(this.registry.has('CROUCH') ? 'CROUCH' : 'JUMP', true);
+        }
       }
     }
     if (this.isGrounded) {
       this.velocityX *= Math.pow(0.7, frames);
       if (Math.abs(this.velocityX) < 1) this.velocityX = 0;
-    } else {
+    } else if (!this.onLedge) {
       this.velocityX *= Math.pow(GAME_CONFIG.PLATFORM.AIR_DRAG, frames);
     }
     this.sprite.setPosition(this.x, this.y);
@@ -885,6 +1011,12 @@ export class Fighter {
       // Blinks while it cannot be hit.
       this.sprite.setAlpha(this.invulnerableMs > 0 && Math.floor(this.invulnerableMs / 90) % 2 === 0 ? 0.45 : 1);
     }
+    if (this.boostMs > 0) this.boostMs = Math.max(0, this.boostMs - delta);
+    if (this.ledgeCooldownMs > 0) this.ledgeCooldownMs = Math.max(0, this.ledgeCooldownMs - delta);
+    if (this.ledgeHoldMs > 0) {
+      this.ledgeHoldMs = Math.max(0, this.ledgeHoldMs - delta);
+      if (this.ledgeHoldMs === 0) this.climbLedge(false);
+    }
     this.advanceAnimation(delta);
     this.applyGravity(delta);
     this.updateDash();
@@ -892,6 +1024,11 @@ export class Fighter {
     this.updateAttackFrames(delta);
     this.applyMovement(delta);
     this.stunArt.clear();
+    if (this.onLedge) {
+      const gx = this.x - this.ledgeSide * 14, gy = this.y - GAME_CONFIG.PLATFORM.LEDGE_GRAB.HANG_OFFSET_Y;
+      this.stunArt.lineStyle(3, 0x7fd4ff, 0.9).strokeCircle(gx, gy, 13);
+      this.stunArt.fillStyle(0xffd24d, 0.9).fillCircle(gx, gy, 5);
+    }
     if (this.currentAttackDef?.name === 'SPECIAL_ATTACK' && !this.sonicReleased) {
       const charge = Math.min(1, this.combatState.stateTimer / 350);
       this.stunArt.lineStyle(3, 0xf5bd75, 0.8).strokeCircle(this.x, this.y - 140, 40 + charge * 55);

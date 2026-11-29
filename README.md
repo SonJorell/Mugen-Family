@@ -11,11 +11,11 @@ npm ci
 npm run dev
 ```
 
-Abrir http://localhost:3000. Se juega con teclado, mando (hasta dos) o controles táctiles en pantalla (J1); ver «Jugar en el celular». El lienzo se adapta al tamaño de la ventana manteniendo 16:9; no hay juego en línea.
+Abrir http://localhost:3000. Se juega con teclado, mando (hasta cuatro en Caída Libre) o controles táctiles con joystick virtual en pantalla (J1); ver «Jugar en el celular». El lienzo se adapta al tamaño de la ventana manteniendo 16:9. Incluye multijugador en red local (`npm run lan`) y salas P2P gratuitas directamente desde itch.io / GitHub Pages.
 
 ## Modos y escenarios
 
-**Elegir luchadores** abre el selector con los siete personajes. En combates espejo, el rival toma un tono alternativo. **Modo arcade** ofrece los colores Original, Amatista, Menta y Coral.
+Para jugar el circuito de Arica, entra en **Elegir modo → Combate clásico**, escoge **Local** y pulsa **Continuar**. Ahí puedes elegir entre siete luchadores. En combates espejo, el rival toma un tono alternativo. **Modo arcade** ofrece los colores Original, Amatista, Menta y Coral.
 
 - **Tilin:** ágil, con canto sónico.
 - **César:** grande y pesado. Tiene 125 de vida y pega un 20 % más fuerte, pero camina, salta y ataca más lento, y casi no retrocede al recibir golpes. Su súper, *Furia del i30*, comienza con un agarre cercano: lanza al rival al extremo opuesto, sube a su Hyundai i30, lo atropella en una secuencia arcade y vuelve a su posición con una Monster. La serie inicial aportó 276 cuadros redibujados. La dirección visual y las referencias están en `art/cesar-v2/`. Los recursos de la cinemática están documentados en `art/cesar-drive/`.
@@ -32,7 +32,7 @@ Q / E cambia de luchador en el lado activo. Los colores no cambian las estadíst
 2. Confirma con Enter o **Continuar**. Elige uno de los seis sectores de Arica o pulsa **Tab** para ver las tres arenas clásicas. Las flechas recorren las miniaturas.
 3. Pulsa **¡A pelear!** o Enter: se muestra el versus y comienza el combate. Esc permite volver atrás, incluso durante el versus.
 
-Las elecciones se conservan al volver al menú y reiniciar. **Cambiar selección**, en el menú de pausa, permite modificar el enfrentamiento. El menú principal tiene cinco opciones: **Elegir luchadores**, **Modo arcade**, **Galería de movimientos**, **Configuración** y **Estadísticas**. El escenario, el rival y la dificultad se eligen en el selector.
+Las elecciones se conservan al volver al menú y reiniciar. Desde la pausa, **Cambiar selección** permite elegir otro personaje, rival o escenario.
 
 **Configuración** permite activar la pantalla completa, encender o apagar la música, ajustar volúmenes independientes (música, general, efectos y locutor) y elegir entre las pistas creadas con IA por Jorell (*Cinturão de Elite* en el menú y *Hardline Beatdown* en combate) o las pistas originales sintetizadas. Se navega con ↑ / ↓, se ajusta con ← / → y se cambia con Enter. Los ajustes se guardan en el navegador. En pantalla completa el juego ocupa toda la pantalla y mantiene la proporción 16:9.
 
@@ -72,47 +72,66 @@ El HUD de combate está animado. Las barras de vida se llenan al abrir la ronda,
 
 Pelea de plataformas de **2 a 6 luchadores**, todos contra todos, sobre islas frente a Arica. En el
 menú, **Elegir modo → Caída Libre**; luego cuántos luchadores y cuántas personas, y en su selección:
-cada puesto (luchador y Jugador o CPU), **Mapa** (Isla del Morro, Playa Chinchorro o Plaza de la
-Catedral), **Vidas** (1 a 5), **Tiempo** y la dificultad de la CPU.
+cada puesto (luchador y Jugador o CPU), **Mapa** (6 arenas amplias sin cortes de cámara: *Isla del
+Morro*, *Playa Chinchorro*, *Plaza de la Catedral*, *Muelle de Pescadores* con plataforma móvil
+horizontal, *Templo Antiguo* y *Azotea de Rascacielos* con elevador vertical), **Vidas** (1 a 5),
+**Tiempo**, **Objetos** (*Todos*, *Solo Completo* o *Ninguno*) y la dificultad de la CPU.
 
 - Los golpes no quitan vida: suman **%**. Mientras más % tiene un luchador, más lejos sale volando
   (los livianos vuelan más).
 - Salir por los lados, por arriba o caer al vacío quita una vida; el luchador vuelve sin daño y
   parpadeando, invulnerable por 2 segundos. Gana el último que conserve vidas.
-- Para volver: doble salto y, en el aire, el botón **especial** (O / RT / SP) es un salto fuerte
-  hacia arriba, una vez por cada viaje al aire. **↓** sobre una plataforma flotante la atraviesa.
-- Quién juega: J1 con su teclado, el primer mando o los botones táctiles; J2 con su teclado o el
+- Para volver: doble salto, **agarre de borde** (*ledge grab*) automático al caer junto a una orilla
+  sólida (salta o pulsa hacia adentro para subir, ↓ para soltarte) y, en el aire, el botón
+  **especial** (O / RT / SP) es un salto fuerte hacia arriba, una vez por cada viaje al aire. **↓**
+  sobre una plataforma flotante la atraviesa.
+- **Objetos chilenos en combate:**
+  - **El Completo Italiano volador:** aparece al azar cruzando la arena con alas doradas. La CPU y
+    los jugadores pueden perseguirlo y golpearlo; quien lo rompe recibe carga completa de **Súper**
+    (aura dorada y etiqueta `★ SÚPER`) y puede lanzar la cinemática de su personaje en tierra con
+    **O / RT / SP** para rematar y mandar a volar al rival.
+  - **Empanada de pino:** cae sobre las plataformas y recupera **−25 %** de daño acumulado.
+  - **Energética:** otorga **+25 % de velocidad y daño** durante 8 segundos con aura celeste.
+- Quién juega: J1 con su teclado, el primer mando o el joystick táctil; J2 con su teclado o el
   segundo mando si el rival es «Jugador 2»; un tercer y cuarto mando conectados se suman como J3 y
   J4. Los demás puestos son CPU (en práctica, muñecos). Arriba, una tarjeta por luchador con su %
   y sus vidas; sobre cada uno, su etiqueta, y una flecha en el borde si sale de la pantalla.
-- En este modo no hay súper.
 
-## Jugar en red (misma Wi-Fi)
+## Jugar en red (misma Wi-Fi o desde itch.io sin servidor)
 
-1. En un PC de la casa, en la carpeta del juego: `npm run lan`. Compila el juego y muestra
-   direcciones como `http://192.168.1.87:3030`.
-2. En ese PC y en cada celular o computador conectado **a la misma Wi-Fi**, abre esa dirección.
-3. Menú → **Elegir modo** → el modo → **Dónde: En red** → **Continuar**.
-4. Uno toca **Crear sala** y comparte el código de 4 letras; los demás tocan la sala en la lista (o
-   **Unirse con código**). Cada uno elige su luchador y el anfitrión toca **¡A pelear!**.
+El modo **En red** funciona de dos formas automáticas, sin encender ningún servidor externo:
 
-El clásico es para 2 personas; Caída Libre, hasta 6 (los puestos que falten los juega la CPU). El
-equipo que crea la sala calcula la pelea: conviene que sea el más potente. Si alguien se va, en el
-clásico la pelea termina con un aviso y en Caída Libre su luchador sigue como CPU. La versión
-publicada en internet no incluye el servidor, así que allí «En red» explica estos pasos. Si Windows
-pregunta por el firewall al iniciar `npm run lan`, permite las redes privadas.
+- **Desde itch.io / GitHub Pages (P2P WebRTC gratuito):** al entrar a **Elegir modo → En red**, el
+  juego usa `P2pTransport` (WebRTC P2P con señalización descentralizada por Nostr). Uno crea la sala,
+  toca **Copiar enlace** (o comparte el código de 4 letras) y el otro entra abriendo el enlace
+  directo `?room=XXXX` o tocando **Pegar código**. En la misma Wi-Fi, WebRTC conecta los dispositivos
+  directamente en red local.
+- **Sin internet en la misma Wi-Fi (`npm run lan`):**
+  1. En un PC de la casa: `npm run lan`. Compila el juego y muestra direcciones como
+     `http://192.168.1.87:3030`.
+  2. Abre esa dirección en cada celular o PC conectado a la misma Wi-Fi.
+  3. Entra a **Elegir modo → En red**: las salas abiertas aparecen en la lista automáticamente.
+
+En la sala cada jugador elige su luchador y su **color** (Original, Amatista, Menta o Coral).
+Durante la pelea, todos los jugadores ven las **cinemáticas completas de Súper**, escuchan las
+**voces y efectos** de cada personaje, ven el **contador de combos**, los anuncios de **El Completo**
+y los objetos, y un indicador de latencia (`Red: XX ms`). El clásico es para 2 personas; Caída Libre,
+hasta 6 (los puestos que falten los juega la CPU). Al terminar, todos vuelven juntos a la sala para
+revancha. Si alguien se va en Caída Libre, su luchador continúa como CPU.
 
 ## Jugar en el celular
 
 Se juega en horizontal: en vertical aparece «Gira el teléfono» y, si había una pelea, queda en
 pausa. En la portada, el botón de la esquina activa la pantalla completa (en Android también fija la
 orientación horizontal; iOS no lo permite y basta con girar el teléfono). Todos los menús se usan
-con toques y en la pelea el botón **II** abre la pausa.
+con toques, el movimiento usa un **joystick virtual analógico** (con deslizamiento de 360°,
+diagonales y doble toque para dash), el botón **SP** brilla en dorado pulsante cuando el Súper está
+listo, y el botón **II** abre la pausa.
 
 En **Configuración → Táctil y calidad**: tamaño de los botones (80 / 100 / 120 %), opacidad, modo
-zurdo (cruceta a la derecha), vibración al golpear (Android; iOS no tiene vibración web) y
-**Calidad gráfica**: «Rendimiento» (por defecto en pantallas táctiles) quita los efectos caros y el
-video de la selección; «Alta» los mantiene.
+zurdo (**joystick a la derecha**), **joystick flotante** (aparece donde apoyas el pulgar), vibración
+al golpear (Android; iOS no tiene vibración web) y **Calidad gráfica**: «Rendimiento» (por defecto
+en pantallas táctiles) quita los efectos caros y el video de la selección; «Alta» los mantiene.
 
 Al abrir el juego solo se descarga lo del menú (~9 MB); cada luchador se baja la primera vez que
 pelea, con la pantalla de carga.

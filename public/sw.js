@@ -40,7 +40,11 @@ self.addEventListener('activate', event => {
     const response = await fetch(new URL('precache.json', self.registration.scope), { cache: 'no-store' }).catch(() => null);
     const current = response ? SHELL + (await response.json()).version : null;
     if (current) {
-      for (const key of await caches.keys()) if (key.startsWith(SHELL) && key !== current) await caches.delete(key);
+      let replaced = false;
+      for (const key of await caches.keys()) {
+        if (key.startsWith(SHELL) && key !== current) { await caches.delete(key); replaced = true; }
+      }
+      if (replaced) await caches.delete(RUNTIME);
     }
     await self.clients.claim();
   })());
@@ -49,7 +53,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.endsWith('/precache.json')) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.endsWith('/precache.json')
+    || url.pathname === '/lan' || url.pathname.startsWith('/lan/')) return;
   // Range requests (video) go straight to the network.
   if (request.headers.has('range')) return;
 

@@ -133,11 +133,18 @@ export class SettingsScene extends Phaser.Scene {
         adjust: direction => { this.device = saveDeviceSettings({ touchAlpha: stepOption(TOUCH.OPACITIES, this.device.touchAlpha, direction) }); },
       },
       {
-        label: 'Modo zurdo (cruceta a la derecha)',
+        label: 'Modo zurdo (joystick a la derecha)',
         page: 2,
         value: () => this.device.leftHanded ? 'Sí' : 'No',
         activate: () => { this.device = saveDeviceSettings({ leftHanded: !this.device.leftHanded }); },
         adjust: () => { this.device = saveDeviceSettings({ leftHanded: !this.device.leftHanded }); },
+      },
+      {
+        label: 'Joystick flotante (sigue al pulgar)',
+        page: 2,
+        value: () => this.device.floatingJoystick ? 'Sí' : 'No',
+        activate: () => { this.device = saveDeviceSettings({ floatingJoystick: !this.device.floatingJoystick }); },
+        adjust: () => { this.device = saveDeviceSettings({ floatingJoystick: !this.device.floatingJoystick }); },
       },
       {
         label: 'Vibración al golpear',

@@ -194,7 +194,7 @@ test('↓ on a floating platform drops through it, and falling onto it lands on 
   expect(st.fighters[0].y).toBeGreaterThan(top + 20);
 });
 
-for (const map of [0, 1, 2]) {
+for (const map of [0, 1, 2, 3, 4, 5]) {
   test(`map ${map}: the CPU heads back to solid ground instead of falling into the void`, async ({ page }) => {
     await startCaida(page, { cpuSeed: 3, rules: { ...RULES, map } });
     await page.evaluate(() => {
@@ -236,21 +236,145 @@ test('every map: all platforms are within a double jump of the one below, for ev
       return { id: map.id, unreachable: unreachable.length, inside, reach: reach >= GAME_CONFIG.PLATFORM.PLATFORM_REACH };
     });
   });
+  expect(report.length).toBe(6);
   for (const map of report) expect(map).toEqual({ id: map.id, unreachable: 0, inside: true, reach: true });
 });
 
-for (const map of [0, 1, 2]) {
-  test(`map ${map} loads with its backdrop and platforms`, async ({ page }) => {
+for (const map of [0, 1, 2, 3, 4, 5]) {
+  test(`map ${map} loads with its seamless backdrop and platforms without clipping at min zoom`, async ({ page }) => {
     await startCaida(page, { rules: { ...RULES, map, fighters: 4 } });
     const info = await page.evaluate(() => {
       const s = (window as any).__game.scene.getScene('CaidaLibreScene');
-      return { platforms: s.world.platforms.length, backdrop: !!s.children.getByName('caida-libre-backdrop'),
-        drawn: !!s.children.getByName('caida-libre-platforms'), onGround: s.fighters.every((f: any) => f.isGrounded) };
+      const cam = s.cameras.main;
+      cam.setZoom(0.38);
+      cam.centerOn((s.world.main.left + s.world.main.right) / 2, s.world.main.top - 160);
+      cam.preRender();
+      const view = cam.worldView;
+      const bg = s.children.getByName('caida-libre-backdrop');
+      const b = bg.getBounds();
+      return {
+        platforms: s.world.platforms.length,
+        backdrop: !!bg,
+        drawn: !!s.children.getByName('caida-libre-platforms'),
+        onGround: s.fighters.every((f: any) => f.isGrounded),
+        coversHorizontal: b.left <= view.left && b.right >= view.right,
+      };
     });
     expect(info.platforms).toBeGreaterThanOrEqual(4);
-    expect(info).toMatchObject({ backdrop: true, drawn: true, onGround: true });
+    expect(info).toMatchObject({ backdrop: true, drawn: true, onGround: true, coversHorizontal: true });
   });
 }
+
+test('flying Completo item spawns, breaks when struck, grants Super charge and launches the rival with a Super Move', async ({ page }) => {
+  await startCaida(page, { mode: 'training' });
+  // Spawn El Completo right in front of J1 and break it with punches.
+  const afterBreak = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), [p, o] = s.fighters;
+    p.input.getState = () => ({});
+    o.invulnerableMs = 0;
+    p.finishRound('IDLE'); o.finishRound('IDLE');
+    p.x = 700; p.y = s.world.main.top; p.isGrounded = true; p.updateFacing(1100);
+    o.x = 1150; o.y = s.world.main.top; o.isGrounded = true; o.updateFacing(700);
+    s.completo.spawnNow(p.x + 95, p.y - 160);
+    const spawned = s.completo.active;
+    for (let swing = 0; swing < 6 && s.completo.active; swing++) {
+      s.completo.x = p.x + 95; s.completo.y = p.y - 160;
+      p.executeAttack('HEAVY_PUNCH');
+      for (let f = 0; f < 30 && p.combatState.state === 'ATTACKING'; f++) {
+        s.completo.x = p.x + 95; s.completo.y = p.y - 160;
+        s.update(0, 1000 / 60);
+      }
+      for (let f = 0; f < 14; f++) s.update(0, 1000 / 60);
+    }
+    return { spawned, stillActive: s.completo.active, energy: p.energy, superReady: p.superReady, badge: s.children.getByName('caida-super-0').visible };
+  });
+  expect(afterBreak).toEqual({ spawned: true, stillActive: false, energy: 100, superReady: true, badge: true });
+
+  // Press Special on ground -> fires Tilin's sonic wave -> triggers SuperMove -> adds % and launches rival!
+  const afterSuper = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), [p, o] = s.fighters;
+    o.x = p.x + 260; o.y = s.world.main.top; o.isGrounded = true; o.percent = 40; o.invulnerableMs = 0;
+    p.executeAttack('SPECIAL_ATTACK');
+    let superStarted = false;
+    for (let i = 0; i < 420; i++) {
+      s.update(0, 1000 / 60);
+      if (s.superMove.active) superStarted = true;
+      if (superStarted && !s.superMove.active) break;
+    }
+    return { superStarted, percent: o.percent, vx: o.velocityX, vy: o.velocityY, energyLeft: p.energy };
+  });
+  expect(afterSuper.superStarted).toBe(true);
+  expect(afterSuper.percent).toBeGreaterThanOrEqual(95);
+  expect(Math.abs(afterSuper.vx)).toBeGreaterThan(400);
+  expect(afterSuper.vy).toBeLessThan(-400);
+  expect(afterSuper.energyLeft).toBe(0);
+});
+
+test('moving platforms carry grounded fighters, ledge grab saves falling fighters, pickups heal/boost and CPU chases El Completo', async ({ page }) => {
+  // 1. Moving platform in Muelle (map 3) moves horizontally and carries a fighter standing on it.
+  await startCaida(page, { mode: 'training', rules: { ...RULES, map: 3 } });
+  const moved = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), p = s.fighters[0];
+    p.input.getState = () => ({});
+    const plat = s.world.moving[0];
+    p.x = (plat.left + plat.right) / 2; p.y = plat.top; p.isGrounded = true; p.velocityX = 0; p.velocityY = 0;
+    const x0 = p.x;
+    for (let i = 0; i < 60; i++) s.update(0, 1000 / 60);
+    return { dx: Math.abs(p.x - x0), grounded: p.isGrounded, platCount: s.world.moving.length };
+  });
+  expect(moved.platCount).toBe(1);
+  expect(moved.grounded).toBe(true);
+  expect(moved.dx).toBeGreaterThan(25);
+
+  // 2. Ledge grab catches a falling fighter near the island edge and climbing hops back up.
+  const ledge = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), p = s.fighters[0];
+    p.finishRound('IDLE');
+    p.x = s.world.main.left - 8; p.y = s.world.main.top + 8; p.isGrounded = false; p.velocityX = 0; p.velocityY = 140;
+    for (let i = 0; i < 10 && !p.onLedge; i++) s.update(0, 1000 / 60);
+    const grabbed = p.onLedge;
+    const climbed = p.climbLedge(true);
+    return { grabbed, climbed, vy: p.velocityY, vx: p.velocityX };
+  });
+  expect(ledge.grabbed).toBe(true);
+  expect(ledge.climbed).toBe(true);
+  expect(ledge.vy).toBeLessThan(-400);
+  expect(ledge.vx).toBeGreaterThan(100);
+
+  // 3. Empanada heals -25% and Energética boosts walkSpeed & active boost flag.
+  const items = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), p = s.fighters[0];
+    p.finishRound('IDLE');
+    p.x = 400; p.y = s.world.main.top; p.isGrounded = true; p.percent = 60;
+    const baseSpeed = p.walkSpeed;
+    s.pickups.spawnNow('empanada', p.x, p.y - 60);
+    for (let i = 0; i < 30; i++) s.update(0, 1000 / 60);
+    const afterEmpanada = p.percent;
+    s.pickups.spawnNow('energetica', p.x, p.y - 60);
+    for (let i = 0; i < 30; i++) s.update(0, 1000 / 60);
+    return { afterEmpanada, boosted: p.boosted, boostedSpeed: p.walkSpeed, baseSpeed };
+  });
+  expect(items.afterEmpanada).toBe(35);
+  expect(items.boosted).toBe(true);
+  expect(items.boostedSpeed).toBeGreaterThan(items.baseSpeed * 1.15);
+
+  // 4. CPU actively chases El Completo when it hovers over solid ground.
+  await startCaida(page, { mode: 'cpu', rules: { ...RULES, map: 0 } });
+  const chased = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), [p, cpu] = s.fighters;
+    p.input.getState = () => ({});
+    p.finishRound('IDLE'); cpu.finishRound('IDLE');
+    p.x = 200; p.y = s.world.main.top; p.isGrounded = true;
+    cpu.x = 1200; cpu.y = s.world.main.top; cpu.isGrounded = true;
+    s.completo.spawnNow(1520, s.world.main.top - 90);
+    for (let i = 0; i < 70; i++) {
+      s.completo.x = 1520; s.completo.y = s.world.main.top - 90;
+      s.update(0, 1000 / 60);
+    }
+    return cpu.x;
+  });
+  expect(chased).toBeGreaterThan(1280);
+});
 
 test('the camera frames everyone and zooms out as they spread; the interface is never zoomed', async ({ page }) => {
   await startCaida(page, { mode: 'training', rules: { ...RULES, fighters: 4 } });

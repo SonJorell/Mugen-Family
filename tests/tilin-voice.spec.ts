@@ -80,10 +80,10 @@ test('each moment of a fight plays its Tilin line, variants in turn, one at a ti
   await step(page, 5);
   expect((await spoken(page)).player.at(-1)).toBe('voice-tilin-taunt-1');
 
-  // César never uses Tilin's lines (he has no voice of his own yet).
+  // César tiene su propia voz (y jamás reproduce líneas de Tilin).
   const s = await spoken(page);
-  expect(s.hasOpponentVoice).toBe(false);
-  expect(s.opponent).toEqual([]);
+  expect(s.hasOpponentVoice).toBe(true);
+  expect(s.opponent.every((k: string) => k.startsWith('voice-cesar-'))).toBe(true);
 });
 
 test('the sonic wave and the super announce themselves, and the round and result lines play', async ({ page }) => {
@@ -106,7 +106,7 @@ test('the sonic wave and the super announce themselves, and the round and result
   expect(result.said.at(-1)).toBe('voice-tilin-super-1');
 });
 
-test('Tilin says the victory line when winning and the defeat line when losing, and others stay quiet', async ({ page }) => {
+test('Tilin says the victory line when winning and César says his own defeat line', async ({ page }) => {
   test.setTimeout(90000);
   await startFight(page, 'cesar', 'tilin', { mode: 'cpu' });
   expect((await spoken(page)).hasOpponentVoice).toBe(true);
@@ -121,7 +121,7 @@ test('Tilin says the victory line when winning and the defeat line when losing, 
     if (round === 0) await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene').roundSystem.phase !== 'END', null, { timeout: 30000 });
   }
   await expect.poll(async () => (await spoken(page)).opponent.at(-1), { timeout: 10000 }).toBe('voice-tilin-victory-1');
-  expect((await spoken(page)).player).toEqual([]);
+  await expect.poll(async () => (await spoken(page)).player.at(-1), { timeout: 10000 }).toBe('voice-cesar-defeat-1');
 });
 
 test('Tilin says the defeat line when losing the match', async ({ page }) => {

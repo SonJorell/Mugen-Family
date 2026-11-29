@@ -23,6 +23,8 @@ const HERO_X = 970, HERO_FOOT = 650, HERO_W = 400, HERO_H = 600;
 const SUN_OFFSET = { x: 128, y: -72 };
 /** How long each fighter stays on the title screen before the next one turns in. */
 const SHOWCASE_INTERVAL = 6500;
+/** Consumed once per page load so returning from a room to MenuScene does not auto-rejoin. */
+let consumedRoomInvite = false;
 
 /**
  * Animated Arica title scene with a 3D look: a cinematic intro (camera dolly, title slam,
@@ -98,6 +100,20 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     isolateSceneKeyboard(this);
+    // Direct invite link (?room=XXXX): jump straight into LobbyScene and join automatically.
+    if (!consumedRoomInvite) {
+      consumedRoomInvite = true;
+      const room = new URLSearchParams(window.location.search).get('room')?.trim().toUpperCase();
+      if (room && /^[A-Z0-9]{4}$/.test(room)) {
+        this.scene.start('LobbyScene', {
+          manifest: this.manifest, stageIndex: this.selectedStageIndex, mode: this.mode, difficulty: this.difficulty,
+          playerChoice: this.playerChoice, opponentChoice: this.opponentChoice,
+          setup: { kind: 'classic', where: 'lan', humans: 2, fighters: 2 },
+          autoJoin: room,
+        });
+        return;
+      }
+    }
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.drawBackground();
     const credit = this.add.text(68, 35, 'Creado por Jorell', { fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'bold', color: CSS.ink }).setDepth(10);

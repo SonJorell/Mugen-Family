@@ -1,0 +1,42 @@
+{
+  "profile": "JOAKO",
+  "placeholder": true,
+  "events": {
+    "light": [
+      { "file": "light-1", "text": "¡Ya!" },
+      { "file": "light-2", "text": "¡Rápido!" }
+    ],
+    "heavy": [
+      { "file": "heavy-1", "text": "¡Remate!" },
+      { "file": "heavy-2", "text": "¡Con ángulo!" }
+    ],
+    "kick": [
+      { "file": "kick-1", "text": "¡Chilena!" }
+    ],
+    "hurt": [
+      { "file": "hurt-1", "text": "¡Ey!" },
+      { "file": "hurt-2", "text": "¡Falta!" }
+    ],
+    "knockdown": [
+      { "file": "knockdown-1", "text": "¡Uh, me caí de la rampa!" }
+    ],
+    "taunt": [
+      { "file": "taunt-1", "text": "¡Demasiado lento!" }
+    ],
+    "special": [
+      { "file": "special-1", "text": "¡Pelotazo!" }
+    ],
+    "super": [
+      { "file": "super-1", "text": "¡Cancha y construcción!" }
+    ],
+    "roundStart": [
+      { "file": "round-1", "text": "¡Piensa rápido, llega primero!" }
+    ],
+    "victory": [
+      { "file": "victory-1", "text": "¡Golazo! Y todavía me sobró tiempo para construir." }
+    ],
+    "defeat": [
+      { "file": "defeat-1", "text": "Me faltó material..." }
+    ]
+  }
+}

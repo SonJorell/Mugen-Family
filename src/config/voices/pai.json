@@ -1,0 +1,42 @@
+{
+  "profile": "PAI",
+  "placeholder": true,
+  "events": {
+    "light": [
+      { "file": "light-1", "text": "¡Hya!" },
+      { "file": "light-2", "text": "¡Toma!" }
+    ],
+    "heavy": [
+      { "file": "heavy-1", "text": "¡Impacto!" },
+      { "file": "heavy-2", "text": "¡Con fuerza!" }
+    ],
+    "kick": [
+      { "file": "kick-1", "text": "¡Barrida!" }
+    ],
+    "hurt": [
+      { "file": "hurt-1", "text": "¡Ah!" },
+      { "file": "hurt-2", "text": "¡Agh!" }
+    ],
+    "knockdown": [
+      { "file": "knockdown-1", "text": "¡Sigo en juego!" }
+    ],
+    "taunt": [
+      { "file": "taunt-1", "text": "¡Dejaste el área abierta!" }
+    ],
+    "special": [
+      { "file": "special-1", "text": "¡Al piso!" }
+    ],
+    "super": [
+      { "file": "super-1", "text": "¡Barrida blindada!" }
+    ],
+    "roundStart": [
+      { "file": "round-1", "text": "¡Primero la barrida, después el tanque!" }
+    ],
+    "victory": [
+      { "file": "victory-1", "text": "¡Barrida limpia! El tanque era por si acaso." }
+    ],
+    "defeat": [
+      { "file": "defeat-1", "text": "Pitazo final..." }
+    ]
+  }
+}

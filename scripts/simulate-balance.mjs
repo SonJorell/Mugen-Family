@@ -1,9 +1,9 @@
-// Simulates all roster matchups (5×5) with the CPU driving both sides, to check roster balance.
+// Simulates all roster matchups (7×7) with the CPU driving both sides, to check roster balance.
 // Usage (dev server running): node scripts/simulate-balance.mjs [rounds-per-side] [difficulty]
 // Each round starts from full health; sides are swapped so the left/right start does not bias it.
 import { chromium } from '@playwright/test';
 
-const FIGHTERS = ['tilin', 'cesar', 'joako', 'jorell', 'tata'];
+const FIGHTERS = ['tilin', 'cesar', 'joako', 'jorell', 'tata', 'pai', 'mai'];
 const ROUNDS = Number(process.argv[2] ?? 10);
 const DIFFICULTIES = process.argv[3] ? [process.argv[3]] : ['normal', 'hard'];
 const URL = process.env.GAME_URL ?? 'http://127.0.0.1:3000';

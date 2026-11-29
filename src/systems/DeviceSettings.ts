@@ -17,6 +17,8 @@ export interface DeviceSettings {
   touchAlpha: number;
   /** Pad on the right and attack buttons on the left. */
   leftHanded: boolean;
+  /** Virtual joystick snaps to wherever your thumb touches the movement half of the screen. */
+  floatingJoystick: boolean;
   /** Short buzz when player 1 lands or takes a hit (only where navigator.vibrate exists). */
   vibration: boolean;
   /** Graphics quality. Until the player picks one: «Rendimiento» on touch screens, «Alta» elsewhere. */
@@ -24,7 +26,7 @@ export interface DeviceSettings {
 }
 
 export function defaultDeviceSettings(): DeviceSettings {
-  return { touchScale: 1, touchAlpha: GAME_CONFIG.TOUCH.ALPHA, leftHanded: false, vibration: true,
+  return { touchScale: 1, touchAlpha: GAME_CONFIG.TOUCH.ALPHA, leftHanded: false, floatingJoystick: false, vibration: true,
     quality: isTouchScreen() ? 'performance' : 'high' };
 }
 
@@ -43,6 +45,7 @@ export function loadDeviceSettings(): DeviceSettings {
       touchScale: nearest(saved.touchScale, GAME_CONFIG.TOUCH.SCALES, base.touchScale),
       touchAlpha: nearest(saved.touchAlpha, GAME_CONFIG.TOUCH.OPACITIES, base.touchAlpha),
       leftHanded: typeof saved.leftHanded === 'boolean' ? saved.leftHanded : base.leftHanded,
+      floatingJoystick: typeof saved.floatingJoystick === 'boolean' ? saved.floatingJoystick : base.floatingJoystick,
       vibration: typeof saved.vibration === 'boolean' ? saved.vibration : base.vibration,
       quality: saved.quality === 'high' || saved.quality === 'performance' ? saved.quality : base.quality,
     };

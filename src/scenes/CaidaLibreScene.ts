@@ -3,7 +3,7 @@
 // ============================================================
 
 import Phaser from 'phaser';
-import { CpuDifficulty, GAME_CONFIG, GameMode, MatchRules, normalizeDifficulty, normalizeMode, normalizeRules } from '../config/gameConfig';
+import { CpuDifficulty, effectiveItemMode, GAME_CONFIG, GameMode, MatchRules, normalizeDifficulty, normalizeMode, normalizeRules } from '../config/gameConfig';
 import { FIGHTER_PALETTES, FIGHTER_ROSTER, FighterChoice, fighterPalette, normalizeChoice, rosterEntry } from '../config/roster';
 import { createAliasLoader, createCharacterLoader, getManifest } from '../config/characters';
 import { activeKeys, keyNameFromCode, loadBindings, REMAPPABLE } from '../input/Bindings';
@@ -39,6 +39,9 @@ import { VOICE_RESULT_DELAY_MS, VOICE_ROUND_DELAY_MS } from '../config/voices';
 import { LanClient } from '../net/LanClient';
 import { NetConfig, NetHost, snapFighter } from '../net/NetHost';
 import { platformBot } from '../net/RemoteInput';
+import { CompletoItem } from '../combat/CompletoItem';
+import { ArenaPickups } from '../combat/ArenaPickups';
+import { SuperMove } from '../combat/SuperMove';
 
 /** Who drives a slot: keyboard (and pad and touch) of J1 or J2, an extra gamepad, the CPU, or a practice dummy. */
 export type SlotControl = 'p1' | 'p2' | 'pad' | 'cpu' | 'dummy' | 'remote';
@@ -123,6 +126,10 @@ export class CaidaLibreScene extends Phaser.Scene {
   private clock?: Phaser.GameObjects.Text;
   private net?: NetConfig;
   private netHost: NetHost | null = null;
+  completo!: CompletoItem;
+  pickups!: ArenaPickups;
+  superMove!: SuperMove;
+  private backdropKey = GAME_CONFIG.STAGES[0].textureKey;
 
   constructor() { super({ key: 'CaidaLibreScene' }); }
 
@@ -168,6 +175,7 @@ export class CaidaLibreScene extends Phaser.Scene {
 
     if (this.net && LanClient.active) this.netHost = new NetHost(this, LanClient.active, this.net.seats, slot => this.onNetLeft(slot));
     this.world = new PlatformWorld(platformMap(this.rules.map));
+    this.backdropKey = (GAME_CONFIG.STAGES.find(stage => stage.id === this.world.map.backdrop) ?? GAME_CONFIG.STAGES[0]).textureKey;
     this.arena = new PlatformArena(this, this.world);
     this.createFighters();
     this.createSystems();
@@ -221,7 +229,8 @@ export class CaidaLibreScene extends Phaser.Scene {
       const choice = { characterId: setup.characterId, paletteId: setup.paletteId ?? 'original' };
       const tint = fighterPalette(choice).tint;
       fighter.sprite.setTint(tint);
-      fighter.voice = FighterVoice.for(this, setup.characterId);
+      fighter.voice = FighterVoice.for(this, setup.characterId, key => this.netHost?.event({ k: 'voice', x: i, y: 0, s: key }));
+      fighter.onSound = key => { if (key === 'voice-canto' || key === 'hit-special') this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: key }); };
       const humanNumber = setup.control === 'p1' ? 1 : setup.control === 'p2' ? 2 : setup.control === 'pad' ? (setup.pad ?? i) + 1
         : setup.control === 'remote' ? i + 1 : 0;
       const tag = humanNumber ? `J${humanNumber}` : setup.control === 'dummy' ? 'MUÑECO' : 'CPU';
@@ -237,18 +246,68 @@ export class CaidaLibreScene extends Phaser.Scene {
     this.impacts = GAME_CONFIG.HIT_EFFECTS && !performanceMode(this.device) ? new HitEffects(this) : new ImpactEffects(this);
     this.juice = new CombatJuice(this);
     this.fighters.forEach(f => this.juice.register(f));
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.impacts.destroy(); this.juice.destroy(); this.comboDisplay?.destroy(); });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.impacts.destroy(); this.juice.destroy(); this.comboDisplay?.destroy(); this.completo?.destroy(); this.pickups?.destroy();
+    });
+    this.superMove = new SuperMove(this, f => rosterEntry(f.characterId), () => this.backdropKey);
+    this.controller.onSuperHit = (attacker, defender) => {
+      if (this.phase !== 'fight') return;
+      this.combos.reset(); this.comboDisplay.clear();
+      this.netHost?.event({ k: 'combo-clear', x: 0, y: 0 });
+      this.superMove.start(attacker, defender);
+      this.netHost?.update(0, () => this.netSnapshot(), true);
+    };
     this.controller.onImpact = event => this.onImpact(event);
     this.controller.scaleHit = (attacker, defender, damage) => this.scaleComboHit(attacker, defender, damage);
+    const itemsMode = effectiveItemMode(this.rules);
+    this.completo = new CompletoItem(this, this.world, itemsMode !== 'none');
+    this.completo.onSpawn = () => {
+      if (this.cache.audio.exists('menu-whoosh')) this.sound.play('menu-whoosh', { volume: 0.6 });
+      this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'menu-whoosh' });
+      this.netHost?.event({ k: 'banner', x: 0, y: 0, s: '¡EL COMPLETO!', c: 'Rómpelo para lanzar tu Súper' });
+      showBanner(this, '¡EL COMPLETO!', { ...BANNER_STYLES.fight, caption: 'Rómpelo para lanzar tu Súper', hold: 1100, depth: 200 });
+    };
+    this.completo.onHit = (_attacker, x, y) => {
+      this.impacts.spawn(x, y, 'light', true, false);
+      if (this.cache.audio.exists('hit-light')) this.sound.play('hit-light', { volume: 0.7 });
+      this.netHost?.event({ k: 'hit', x: Math.round(x), y: Math.round(y), s: 'light' });
+    };
+    this.completo.onBroken = (attacker, x, y) => {
+      this.impacts.spawn(x, y, 'heavy', true, false);
+      this.juice.spawnKoFlash(x, y);
+      if (this.cache.audio.exists('hit-special')) this.sound.play('hit-special', { volume: 0.85 });
+      this.netHost?.event({ k: 'hit', x: Math.round(x), y: Math.round(y), s: 'heavy' });
+      this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'hit-special' });
+      const name = rosterEntry(attacker.characterId).name.toUpperCase();
+      this.netHost?.event({ k: 'banner', x: 1, y: 0, s: `¡COMPLETO DE ${name}!`, c: 'Pulsa O / Súper en tierra para lanzarlo' });
+      showBanner(this, `¡COMPLETO DE ${name}!`, { ...BANNER_STYLES.victory, caption: 'Pulsa O / Súper en tierra para lanzarlo', hold: 1300, depth: 200 });
+    };
+    this.pickups = new ArenaPickups(this, this.world, itemsMode === 'all');
+    this.pickups.onCollect = (fighter, kind, x, y) => {
+      this.impacts.spawn(x, y, 'block', true, false);
+      if (this.cache.audio.exists('menu-move')) this.sound.play('menu-move', { volume: 0.8 });
+      this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'menu-move' });
+      const name = rosterEntry(fighter.characterId).name.toUpperCase();
+      const title = kind === 'empanada' ? `¡EMPANADA · ${name}!` : `¡ENERGÉTICA · ${name}!`;
+      const caption = kind === 'empanada' ? '-25% de daño acumulado' : '+25% velocidad y daño por 8 s';
+      this.netHost?.event({ k: 'banner', x: 0, y: 0, s: title, c: caption });
+      showBanner(this, title, { ...BANNER_STYLES.fight, caption, hold: 850, depth: 200 });
+    };
     this.comboDisplay = new ComboDisplay(this);
-    // The combo counter shows J1's and J2's combos, on their sides.
+    // The combo counter shows J1's and J2's combos (local or network), on their sides.
     this.combos.onChange = (attacker, combo) => {
       const side = this.slots.findIndex(s => s.fighter === attacker);
-      if (side === 0 || (side === 1 && this.slots[1].control === 'p2')) this.comboDisplay.show(side, combo);
+      if (side === 0 || (side === 1 && (this.slots[1].control === 'p2' || this.slots[1].control === 'remote'))) {
+        this.comboDisplay.show(side, combo);
+        this.netHost?.event({ k: 'combo', x: side, y: combo.hits, s: String(combo.damage) });
+      }
     };
     this.combos.onEnd = attacker => {
       const side = this.slots.findIndex(s => s.fighter === attacker);
-      if (side === 0 || side === 1) this.comboDisplay.end(side);
+      if (side === 0 || side === 1) {
+        this.comboDisplay.end(side);
+        this.netHost?.event({ k: 'combo-end', x: side, y: 0 });
+      }
     };
     this.match = new PlatformMatch(this.world, this.fighters, this.rules.stocks);
     this.match.onStockLost = (slot, x, y) => this.onStockLost(slot, x, y);
@@ -340,6 +399,7 @@ export class CaidaLibreScene extends Phaser.Scene {
     this.impacts.spawn(at.x, at.y, 'heavy', x < at.x, false);
     this.juice.spawnKoFlash(at.x, at.y);
     if (this.cache.audio.exists('hit-special')) this.sound.play('hit-special', { volume: 0.9 });
+    this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'hit-special' });
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.cameras.main.shake(260, 0.012);
     if (this.match.stocks[slot] > 0) this.fighters[slot].voice?.say('knockdown');
   }
@@ -359,6 +419,9 @@ export class CaidaLibreScene extends Phaser.Scene {
   }
 
   private endMatch(winner: number | null, timeout: boolean): void {
+    this.superMove?.cancel();
+    this.completo?.hide();
+    this.pickups?.clear();
     this.phase = 'end';
     this.winner = winner;
     this.hitstopMs = 0;
@@ -381,9 +444,14 @@ export class CaidaLibreScene extends Phaser.Scene {
     // finishRound puts fighters on the main floor: keep them where they stood.
     this.fighters.forEach((f, i) => { if (this.match.stocks[i] > 0) { f.y = this.world.groundAt(f.x); f.sprite.setPosition(f.x, f.y); } });
     this.netHost?.update(0, () => this.netSnapshot(), true);
-    this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.net
-      ? this.scene.start('LobbyScene', { setup: this.net.setup, rematch: true })
-      : this.scene.start('MenuScene', this.getMatchData()));
+    this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => {
+      if (this.net) {
+        LanClient.active?.send({ t: 'end' });
+        this.scene.start('LobbyScene', { setup: this.net.setup, rematch: true });
+      } else {
+        this.scene.start('MenuScene', this.getMatchData());
+      }
+    });
   }
 
   // ── Network (NET-LAN) ─────────────────────────────────────
@@ -395,6 +463,11 @@ export class CaidaLibreScene extends Phaser.Scene {
       kind: 'caidaLibre' as const, phase: this.phase, time: Number.isFinite(this.timeLeft) ? Math.ceil(this.timeLeft) : 0,
       cam: { x: cam.scrollX, y: cam.scrollY, zoom: cam.zoom },
       f: this.fighters.map((f, i) => snapFighter(f, this.match.stocks[i])),
+      super: this.superMove?.active ?? false,
+      superInfo: this.superMove?.syncState(f => this.fighters.indexOf(f)) ?? null,
+      item: this.completo?.snapshot() ?? null,
+      pickups: this.pickups?.snapshot() ?? [],
+      worldTime: Number(this.world.time.toFixed(3)),
       winner: this.phase === 'end' ? (this.winner === null ? null : this.slots[this.winner].tag) : undefined,
     };
   }
@@ -443,6 +516,11 @@ export class CaidaLibreScene extends Phaser.Scene {
       this.arena.updateCamera(this.alive());
       return;
     }
+    if (this.superMove.active) {
+      this.superMove.update(delta);
+      this.arena.updateHud(this.match.stocks);
+      return;
+    }
     if (this.hitstopMs > 0) {
       this.hitstopMs = Math.max(0, this.hitstopMs - delta);
       this.arena.updateHud(this.match.stocks);
@@ -450,22 +528,30 @@ export class CaidaLibreScene extends Phaser.Scene {
       return;
     }
     const alive = this.alive();
+    this.world.update(delta);
+    this.arena.updateMovingPlatforms();
     this.faceNearest();
+    const completoTarget = this.completo.active ? { x: this.completo.x, y: this.completo.y } : null;
     for (const fighter of alive) {
       if (fighter instanceof ComputerOpponent) {
         const target = this.targetFor(fighter);
-        if (target) fighter.think(delta, target);
+        if (target) fighter.think(delta, target, completoTarget);
       }
       fighter.update(delta);
     }
     for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) this.bodies.resolve(alive[i], alive[j]);
     for (const attacker of alive) for (const defender of alive) if (attacker !== defender) this.controller.checkCollisions(attacker, defender);
+    if (!this.superMove.active) {
+      this.completo.update(delta, alive);
+      this.pickups.update(delta, alive);
+    }
     this.match.update();
     this.combos.update();
     if (Number.isFinite(this.timeLeft)) {
       this.timeLeft = Math.max(0, this.timeLeft - delta / 1000);
       this.clock?.setText(String(Math.ceil(this.timeLeft)));
     }
+    this.touchControls?.setSuperReady(this.slots[0]?.fighter.superReady ?? false);
     this.arena.updateHud(this.match.stocks);
     this.arena.updateCamera(this.alive());
     if (this.slots.some(s => s.fighter instanceof PlayerFighter && s.fighter.lastInput?.pause)) { this.pauseFight(); return; }

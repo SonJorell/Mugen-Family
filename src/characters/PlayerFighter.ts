@@ -40,6 +40,14 @@ export class PlayerFighter extends Fighter {
     }
     const state = this.input.getState();
     this.lastInput = state;
+    if (this.onLedge) {
+      const inward = this.ledgeSide < 0 ? !!state.moveRight : !!state.moveLeft;
+      const attack = !!(state.lightPunch || state.heavyPunch || state.lightKick || state.heavyKick || state.special);
+      if (state.crouch) this.climbLedge(false);
+      else if (state.jump || inward || attack) this.climbLedge(true);
+      this.wasDown = !!state.crouch;
+      return;
+    }
     this.trackMotion(state, delta);
     this.trackDash(state);
     // «Caída Libre»: pressing ↓ on a floating platform drops through it.

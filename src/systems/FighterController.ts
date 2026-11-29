@@ -66,8 +66,8 @@ export class FighterController {
         return;
       }
       if (attackDef.name === 'SPECIAL_ATTACK' && CONTACT_SUPERS[attacker.stats.special]) {
-        // These close grounded openers must connect before starting their cinematic.
-        if (!defender.isGrounded || !defender.canReceiveHit) return;
+        // Classic close openers require grounded targets; in «Caída Libre» they can catch jumping rivals too.
+        if ((!defender.isGrounded && !attacker.world) || !defender.canReceiveHit) return;
         attacker.hasHitThisSwing = true;
         attacker.hitbox.active = false;
         if (defender.isGuarding && defender.facingRight === fromRight) {

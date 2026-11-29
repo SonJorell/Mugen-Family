@@ -187,7 +187,7 @@ export class ModeSelectScene extends Phaser.Scene {
       }).setOrigin(0.5));
     });
     if (this.setup.where === 'lan') {
-      add(this.add.text(W / 2, 200 + this.rows.length * pitch + 10, 'En red: un PC de la casa debe tener abierto «npm run lan»; los demás entran a la dirección que muestra.', {
+      add(this.add.text(W / 2, 200 + this.rows.length * pitch + 10, 'En red: crea una sala y comparte el código de 4 letras (funciona directo en itch.io y en tu Wi-Fi).', {
         fontFamily: FONT_UI, fontSize: '17px', color: '#ffb02e', align: 'center', wordWrap: { width: 900 },
       }).setOrigin(0.5, 0));
     }

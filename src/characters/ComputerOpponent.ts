@@ -49,10 +49,11 @@ export class ComputerOpponent extends Fighter {
     return min + (max - min) * this.random();
   }
 
-  think(delta: number, target: Fighter): void {
+  think(delta: number, target: Fighter, itemTarget?: { x: number; y: number } | null): void {
     this.decisionTimer -= delta;
     this.attackCooldown -= delta;
     this.jumpCooldown -= delta;
+    if (this.onLedge) { this.climbLedge(true); return; }
     const targetAttack = target.getActiveAttackDef();
     if (target.isGrounded) this.judgedJump = false;
     const recovering = !!targetAttack && target.combatState.stateTimer * 60 / 1000 >= targetAttack.startup + targetAttack.active;
@@ -76,6 +77,7 @@ export class ComputerOpponent extends Fighter {
       if (this.chance(this.profile.comboChance * 0.5)) { this.executeAttack('COMMAND_SPECIAL'); return; }
     }
     if (this.world && this.combatState.canAct() && this.keepOnStage(target)) return;
+    if (this.world && itemTarget && !this.superReady && this.combatState.canAct() && this.chaseCompleto(itemTarget)) return;
     if (!this.combatState.canAct() || this.decisionTimer > 0) return;
     this.decisionTimer = this.profile.reactionMs;
     // Keep the original direction in the air so crossing over does not turn into orbiting.
@@ -185,6 +187,56 @@ export class ComputerOpponent extends Fighter {
       }
     }
     return false;
+  }
+
+  /**
+   * «Caída Libre»: actively pursues and strikes the flying Completo when it passes over safe ground.
+   * Returns true while taking control of movement/attacks toward the item.
+   */
+  private chaseCompleto(item: { x: number; y: number }): boolean {
+    const world = this.world!;
+    if (!world.overGround(item.x)) return false;
+    const dx = item.x - this.x;
+    const absDx = Math.abs(dx);
+    if (absDx > 560) return false;
+    const dy = item.y - (this.y - 115);
+
+    this.updateFacing(item.x);
+    // In range to strike El Completo!
+    if (absDx < 120 && Math.abs(dy) < 110 && this.attackCooldown <= 0) {
+      this.strike(this.isGrounded ? 'HEAVY_PUNCH' : 'LIGHT_PUNCH');
+      return true;
+    }
+    if (!this.isGrounded) {
+      this.velocityX = Math.sign(dx) * this.walkSpeed;
+      if (dy < -40 && this.velocityY > -40 && this.jumpCount < GAME_CONFIG.MAX_JUMPS) this.jump();
+      return true;
+    }
+    // Check we won't walk off our current island chasing El Completo.
+    const ground = world.support(this.x, this.y);
+    const margin = 75;
+    if (ground && !ground.passThrough) {
+      const ahead = dx >= 0 ? 1 : -1;
+      const nearEdge = ahead > 0 ? this.x > ground.right - margin : this.x < ground.left + margin;
+      if (nearEdge && ((ahead > 0 && item.x > ground.right) || (ahead < 0 && item.x < ground.left))) {
+        return false;
+      }
+    }
+    if (dy < -85 && absDx < 220 && this.jumpCooldown <= 0) {
+      this.velocityX = Math.sign(dx) * this.walkSpeed;
+      this.jump();
+      this.jumpCooldown = 650;
+      return true;
+    }
+    if (absDx > 65) {
+      this.combatState.setState('WALKING_FORWARD');
+      this.playAnimation('WALK_FORWARD');
+    } else {
+      this.combatState.setState('IDLE');
+      this.playAnimation('IDLE');
+      this.velocityX = 0;
+    }
+    return true;
   }
 
   private strike(attack: string): void {

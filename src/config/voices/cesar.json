@@ -1,0 +1,42 @@
+{
+  "profile": "CESAR",
+  "placeholder": true,
+  "events": {
+    "light": [
+      { "file": "light-1", "text": "¡Pum!" },
+      { "file": "light-2", "text": "¡Toma!" }
+    ],
+    "heavy": [
+      { "file": "heavy-1", "text": "¡Con todo!" },
+      { "file": "heavy-2", "text": "¡A fondo!" }
+    ],
+    "kick": [
+      { "file": "kick-1", "text": "¡Fuera de pista!" }
+    ],
+    "hurt": [
+      { "file": "hurt-1", "text": "¡Ghh!" },
+      { "file": "hurt-2", "text": "¡Oye!" }
+    ],
+    "knockdown": [
+      { "file": "knockdown-1", "text": "¡Ay, el parachoques!" }
+    ],
+    "taunt": [
+      { "file": "taunt-1", "text": "¿Eso es todo? ¡Acelera!" }
+    ],
+    "special": [
+      { "file": "special-1", "text": "¡Agárrate!" }
+    ],
+    "super": [
+      { "file": "super-1", "text": "¡Furia del i30!" }
+    ],
+    "roundStart": [
+      { "file": "round-1", "text": "¡A fondo por Arica!" }
+    ],
+    "victory": [
+      { "file": "victory-1", "text": "Súbete al i30, que te llevo a casa." }
+    ],
+    "defeat": [
+      { "file": "defeat-1", "text": "Me quedé sin bencina..." }
+    ]
+  }
+}

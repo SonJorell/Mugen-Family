@@ -3,6 +3,12 @@
 // ============================================================
 
 import tilin from './voices/tilin.json';
+import cesar from './voices/cesar.json';
+import joako from './voices/joako.json';
+import jorell from './voices/jorell.json';
+import tata from './voices/tata.json';
+import pai from './voices/pai.json';
+import mai from './voices/mai.json';
 
 /** Moments a fighter speaks. */
 export type VoiceEvent = 'light' | 'heavy' | 'kick' | 'hurt' | 'knockdown' | 'taunt' | 'special' | 'super'
@@ -12,11 +18,18 @@ export interface VoiceLine { file: string; text: string }
 export type VoiceSet = Partial<Record<VoiceEvent, VoiceLine[]>>;
 
 /**
- * Fighters with recorded lines. Each file is public/assets/characters/<id>/voice/<file>.wav,
- * made by a script (Tilin: scripts/generate-tilin-voice.py). A fighter without an entry is silent.
+ * Fighters with voice lines. Each file is public/assets/characters/<id>/voice/<file>.wav.
+ * Tilin uses real Voicebox recordings (scripts/generate-tilin-voice.py); the remaining six
+ * use synthesized placeholder voices (scripts/generate-fighter-voices.mjs) until real recordings replace them.
  */
 export const FIGHTER_VOICES: Record<string, VoiceSet> = {
   tilin: tilin.events as VoiceSet,
+  cesar: cesar.events as VoiceSet,
+  joako: joako.events as VoiceSet,
+  jorell: jorell.events as VoiceSet,
+  tata: tata.events as VoiceSet,
+  pai: pai.events as VoiceSet,
+  mai: mai.events as VoiceSet,
 };
 
 /** Delay after the round call before a fighter's round line, so it does not talk over the announcer (ms). */

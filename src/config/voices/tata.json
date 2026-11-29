@@ -1,0 +1,42 @@
+{
+  "profile": "TATA",
+  "placeholder": true,
+  "events": {
+    "light": [
+      { "file": "light-1", "text": "¡Epa!" },
+      { "file": "light-2", "text": "¡Hop!" }
+    ],
+    "heavy": [
+      { "file": "heavy-1", "text": "¡A la antigua!" },
+      { "file": "heavy-2", "text": "¡Con maña!" }
+    ],
+    "kick": [
+      { "file": "kick-1", "text": "¡Pedalazo!" }
+    ],
+    "hurt": [
+      { "file": "hurt-1", "text": "¡Uy!" },
+      { "file": "hurt-2", "text": "¡Oiga!" }
+    ],
+    "knockdown": [
+      { "file": "knockdown-1", "text": "¡Cuidado con la bici!" }
+    ],
+    "taunt": [
+      { "file": "taunt-1", "text": "¡Salud, pues!" }
+    ],
+    "special": [
+      { "file": "special-1", "text": "¡Permiso!" }
+    ],
+    "super": [
+      { "file": "super-1", "text": "¡Brindis a pedales!" }
+    ],
+    "roundStart": [
+      { "file": "round-1", "text": "¡La experiencia va sobre ruedas!" }
+    ],
+    "victory": [
+      { "file": "victory-1", "text": "¡Permiso, que el Tata todavía tiene pedal!" }
+    ],
+    "defeat": [
+      { "file": "defeat-1", "text": "Se me pinchó la rueda..." }
+    ]
+  }
+}

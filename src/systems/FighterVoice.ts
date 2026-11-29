@@ -11,12 +11,17 @@ export class FighterVoice {
   /** Keys played, newest last (tests read it). */
   readonly history: string[] = [];
 
-  private constructor(private readonly scene: Phaser.Scene, private readonly characterId: string, private readonly lines: VoiceSet) {}
+  private constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly characterId: string,
+    private readonly lines: VoiceSet,
+    private readonly onSay?: (key: string) => void,
+  ) {}
 
   /** The voice of a fighter, or null when that fighter has no lines. */
-  static for(scene: Phaser.Scene, characterId: string): FighterVoice | null {
+  static for(scene: Phaser.Scene, characterId: string, onSay?: (key: string) => void): FighterVoice | null {
     const lines = FIGHTER_VOICES[characterId];
-    return lines ? new FighterVoice(scene, characterId, lines) : null;
+    return lines ? new FighterVoice(scene, characterId, lines, onSay) : null;
   }
 
   /**
@@ -36,6 +41,7 @@ export class FighterVoice {
     sound.play();
     this.current = sound;
     this.history.push(key);
+    this.onSay?.(key);
     return key;
   }
 

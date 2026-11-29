@@ -7,6 +7,8 @@ import type { Fighter } from '../characters/Fighter';
 import type { InputState } from '../input/InputManager';
 import { LanClient, LanMessage } from './LanClient';
 import { RemoteInput } from './RemoteInput';
+import type { CompletoSnapshot } from '../combat/CompletoItem';
+import type { SuperSync } from '../combat/SuperMove';
 
 /** Which seat each guest plays. */
 export interface NetSeat { slot: number; peer: string }
@@ -18,11 +20,17 @@ export interface NetConfig { role: 'host'; seats: NetSeat[]; setup?: unknown }
 export interface SnapFighter {
   k: string; x: number; y: number; fx: boolean; tint: number; a: number; v: boolean; s: number; sy: number; d: number;
   hp: number; mhp: number; e: number; pct: number; st: number; state: string; waves: [number, number, number][];
+  boost?: boolean;
 }
+
+export interface SnapPickup { id: number; k: 'empanada' | 'energetica'; x: number; y: number; t: number }
+
 export interface Snapshot {
   type: 'snap'; kind: 'classic' | 'caidaLibre'; phase: string; time: number; cam: { x: number; y: number; zoom: number };
-  stage?: number; wins?: [number, number]; f: SnapFighter[]; ev: { k: string; x: number; y: number; s?: string }[];
-  winner?: string | null; super?: boolean; note?: string;
+  stage?: number; round?: number; wins?: [number, number]; f: SnapFighter[];
+  ev: { k: string; x: number; y: number; s?: string; c?: string }[];
+  winner?: string | null; super?: boolean; superInfo?: SuperSync | null;
+  item?: CompletoSnapshot | null; pickups?: SnapPickup[]; worldTime?: number; note?: string;
 }
 
 /** Snapshots per second sent to the guests (about every other frame). */
@@ -35,6 +43,7 @@ export function snapFighter(f: Fighter, stocks = 0): SnapFighter {
     s: s.scaleX, sy: s.scaleY, d: s.depth, hp: f.currentHealth, mhp: f.maxHealth, e: Math.floor(f.energy), pct: Math.floor(f.percent),
     st: stocks, state: f.combatState.state,
     waves: f.sonicWaves.filter(w => w.active).map(w => [Math.round(w.x), Math.round(w.y), w.direction] as [number, number, number]),
+    ...(f.boosted ? { boost: true } : {}),
   };
 }
 
@@ -48,7 +57,11 @@ export class NetHost {
     onPeerLeft: (slot: number) => void) {
     for (const seat of seats) this.inputs.set(seat.slot, new RemoteInput());
     this.offs.push(client.on('relay', (message: LanMessage) => {
-      const data = message.data as { type?: string; state?: Partial<InputState> } | undefined;
+      const data = message.data as { type?: string; state?: Partial<InputState>; t?: number } | undefined;
+      if (data?.type === 'ping' && typeof data.t === 'number' && message.from) {
+        this.client.relay({ type: 'pong', t: data.t }, String(message.from));
+        return;
+      }
       const seat = seats.find(s => s.peer === message.from);
       if (seat && data?.type === 'input' && data.state) this.inputs.get(seat.slot)?.push(data.state);
     }));

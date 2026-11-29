@@ -4,7 +4,7 @@
 // ============================================================
 
 import Phaser from 'phaser';
-import { CPU_DIFFICULTIES, CpuDifficulty, GAME_CONFIG, normalizeDifficulty } from '../config/gameConfig';
+import { CPU_DIFFICULTIES, CpuDifficulty, GAME_CONFIG, ITEM_MODES, ItemMode, normalizeDifficulty, normalizeItemMode } from '../config/gameConfig';
 import { FIGHTER_PALETTES, FIGHTER_ROSTER, FighterChoice, fighterPalette, normalizeChoice, rosterEntry } from '../config/roster';
 import { menuArtKey, playUiSound } from '../config/characters';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
@@ -24,6 +24,7 @@ export interface Seat { characterId: string; human: boolean }
 
 /** Time limits offered (seconds; 0 = none). */
 const TIMES = [0, 120, 180, 300];
+const ITEM_LABELS: Record<ItemMode, string> = { all: 'Todos', completo: 'Completo', none: 'Ninguno' };
 
 /**
  * Seat controls for the fight: people take J1, J2 (their keyboards, pads and touch) and then the
@@ -50,12 +51,13 @@ export class CaidaSelectScene extends Phaser.Scene {
   stocks: number = GAME_CONFIG.PLATFORM.STOCKS.DEFAULT;
   timeLimit = 0;
   difficulty: CpuDifficulty = 'normal';
+  items: ItemMode = 'all';
   private returnData: Record<string, unknown> = {};
   private content!: Phaser.GameObjects.Container;
 
   constructor() { super({ key: 'CaidaSelectScene' }); }
 
-  init(data: Record<string, unknown> & { setup?: PlaySetup; playerChoice?: FighterChoice; difficulty?: string; seats?: Seat[]; map?: number; stocks?: number; time?: number }): void {
+  init(data: Record<string, unknown> & { setup?: PlaySetup; playerChoice?: FighterChoice; difficulty?: string; seats?: Seat[]; map?: number; stocks?: number; time?: number; items?: string }): void {
     this.returnData = { ...(data ?? {}) };
     const setup = data?.setup ?? { kind: 'caidaLibre', where: 'local', humans: 1, fighters: 4 };
     const first = normalizeChoice(data?.playerChoice).characterId;
@@ -67,6 +69,7 @@ export class CaidaSelectScene extends Phaser.Scene {
     this.stocks = data?.stocks ?? GAME_CONFIG.PLATFORM.STOCKS.DEFAULT;
     this.timeLimit = data?.time ?? 0;
     this.difficulty = normalizeDifficulty(data?.difficulty);
+    this.items = normalizeItemMode(data?.items);
   }
 
   create(): void {
@@ -87,6 +90,7 @@ export class CaidaSelectScene extends Phaser.Scene {
     key('V', () => this.cycleStocks());
     key('T', () => this.cycleTime());
     key('C', () => this.cycleDifficulty());
+    key('G', () => this.cycleItems());
     for (const k of ['ENTER', 'SPACE']) key(k, () => this.start());
     key('ESC', () => this.back());
     this.render();
@@ -106,6 +110,7 @@ export class CaidaSelectScene extends Phaser.Scene {
   cycleStocks(): void { const { MIN, MAX } = GAME_CONFIG.PLATFORM.STOCKS; this.stocks = this.stocks >= MAX ? MIN : this.stocks + 1; this.render(); }
   cycleTime(): void { this.timeLimit = TIMES[(TIMES.indexOf(this.timeLimit) + 1) % TIMES.length]; this.render(); }
   cycleDifficulty(): void { this.difficulty = CPU_DIFFICULTIES[(CPU_DIFFICULTIES.indexOf(this.difficulty) + 1) % CPU_DIFFICULTIES.length]; this.render(); }
+  cycleItems(): void { this.items = ITEM_MODES[(ITEM_MODES.indexOf(this.items) + 1) % ITEM_MODES.length]; this.render(); }
 
   private back(): void { this.scene.start('ModeSelectScene', { ...this.returnData, lastMode: 'caidaLibre' }); }
 
@@ -114,11 +119,14 @@ export class CaidaSelectScene extends Phaser.Scene {
     const slots = seatsToSlots(this.seats);
     return {
       ...this.returnData,
-      rules: { kind: 'caidaLibre', stocks: this.stocks, timeLimit: this.timeLimit || null, fighters: this.seats.length, map: this.map },
+      rules: {
+        kind: 'caidaLibre', stocks: this.stocks, timeLimit: this.timeLimit || null, fighters: this.seats.length, map: this.map,
+        ...(this.items !== 'all' ? { items: this.items } : {}),
+      },
       mode: slots.some(s => s.control === 'p2') ? 'versus' : 'cpu', difficulty: this.difficulty, slots,
       playerChoice: { characterId: this.seats[0].characterId, paletteId: 'original' },
       opponentChoice: { characterId: this.seats[1].characterId, paletteId: slots[1].paletteId ?? 'original' },
-      seats: this.seats.map(s => ({ ...s })), map: this.map, stocks: this.stocks, time: this.timeLimit,
+      seats: this.seats.map(s => ({ ...s })), map: this.map, stocks: this.stocks, time: this.timeLimit, items: this.items,
     };
   }
 
@@ -133,7 +141,7 @@ export class CaidaSelectScene extends Phaser.Scene {
       .setName(name).setInteractive({ useHandCursor: true });
     bg.on('pointerdown', action);
     this.content.add([bg, this.add.text(x, y, label, {
-      fontFamily: primary ? FONT_IMPACT : FONT_UI, fontSize: primary ? '28px' : '20px', fontStyle: primary ? 'normal' : 'bold', color: '#ffffff',
+      fontFamily: primary ? FONT_IMPACT : FONT_UI, fontSize: primary ? '28px' : '17px', fontStyle: primary ? 'normal' : 'bold', color: '#ffffff',
     }).setOrigin(0.5)]);
   }
 
@@ -181,14 +189,16 @@ export class CaidaSelectScene extends Phaser.Scene {
     });
     // Match settings and buttons.
     const y1 = this.touch ? 560 : 548, y2 = this.touch ? 652 : 620;
-    this.button(W / 2 - 450, y1, 280, `Mapa: ${platformMap(this.map).name}`, 'caida-map', () => this.cycleMap());
-    this.button(W / 2 - 150, y1, 280, `Vidas: ${this.stocks}`, 'caida-stocks', () => this.cycleStocks());
-    this.button(W / 2 + 150, y1, 280, `Tiempo: ${this.timeLimit ? `${this.timeLimit / 60} min` : 'Sin límite'}`, 'caida-time', () => this.cycleTime());
-    this.button(W / 2 + 450, y1, 280, `CPU: ${GAME_CONFIG.CPU_DIFFICULTY[this.difficulty].label}`, 'caida-difficulty', () => this.cycleDifficulty());
+    const bw = 232, stepX = 244;
+    this.button(W / 2 - stepX * 2, y1, bw, `Mapa: ${platformMap(this.map).name}`, 'caida-map', () => this.cycleMap());
+    this.button(W / 2 - stepX, y1, bw, `Vidas: ${this.stocks}`, 'caida-stocks', () => this.cycleStocks());
+    this.button(W / 2, y1, bw, `Tiempo: ${this.timeLimit ? `${this.timeLimit / 60} min` : 'Sin límite'}`, 'caida-time', () => this.cycleTime());
+    this.button(W / 2 + stepX, y1, bw, `Objetos: ${ITEM_LABELS[this.items]}`, 'caida-items', () => this.cycleItems());
+    this.button(W / 2 + stepX * 2, y1, bw, `CPU: ${GAME_CONFIG.CPU_DIFFICULTY[this.difficulty].label}`, 'caida-difficulty', () => this.cycleDifficulty());
     this.button(W / 2 - 230, y2, 300, 'Volver', 'caida-back', () => this.back());
     this.button(W / 2 + 230, y2, 300, '¡A pelear!', 'caida-start', () => this.start(), true);
-    if (!this.touch) add(this.add.text(W / 2, 690, '← →  Puesto     ↑ ↓ / Q E  Luchador     X  Jugador/CPU     B  Mapa     V  Vidas     T  Tiempo     C  CPU     Enter  Pelear     Esc  Volver', {
-      fontFamily: FONT_UI, fontSize: '14px', color: '#d3dce2',
+    if (!this.touch) add(this.add.text(W / 2, 690, '← → Puesto   ↑ ↓ / Q E Luchador   X Jugador/CPU   B Mapa   V Vidas   T Tiempo   G Objetos   C CPU   Enter Pelear   Esc Volver', {
+      fontFamily: FONT_UI, fontSize: '13px', color: '#d3dce2',
     }).setOrigin(0.5, 0.5));
   }
 }

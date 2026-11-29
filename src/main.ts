@@ -75,8 +75,8 @@ const config: Phaser.Types.Core.GameConfig = {
 const game = new Phaser.Game(config);
 installMobileShell(game);
 
-// PWA (MOB-06): only in the build, so the dev server never serves cached modules. Relative to the
-// page, so it also works under BASE_PATH (GitHub Pages).
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// PWA (MOB-06): only in the top-level build (skip inside third-party iframes like itch.io so
+// precache.json doesn't compete with initial game downloads). Relative so BASE_PATH still works.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && window.self === window.top) {
   window.addEventListener('load', () => { void navigator.serviceWorker.register('./sw.js').catch(() => undefined); });
 }

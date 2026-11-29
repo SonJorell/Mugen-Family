@@ -4,9 +4,12 @@ import { bootGame, startFight } from './fight-helper';
 test.use({ hasTouch: true });
 
 const device = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('fighter-device') ?? 'null'));
-const buttons = (page: Page) => page.evaluate(() => {
+const controls = (page: Page) => page.evaluate(() => {
   const s = (window as any).__game.scene.getScene('FightScene');
-  return Object.fromEntries(s.touchControls.buttons.map((b: any) => [b.action, { x: b.x, y: b.y, r: b.r, alpha: b.shape.fillAlpha }]));
+  const tc = s.touchControls;
+  const map = Object.fromEntries(tc.buttons.map((b: any) => [b.action, { x: b.x, y: b.y, r: b.r, alpha: b.shape.fillAlpha }]));
+  map.joystick = { x: tc.joystick.x, y: tc.joystick.y, r: tc.joystick.r, alpha: tc.joystick.base.fillAlpha };
+  return map;
 });
 
 /** Taps a point given in canvas units. */
@@ -29,7 +32,7 @@ const rowIndex = (page: Page, label: string) => page.evaluate(label =>
 test('size, opacity, left-handed mode and vibration are set by touch and survive a reload', async ({ page }) => {
   await bootGame(page);
   const defaults = (await startFightAndRead(page));
-  expect(defaults.moveLeft.x).toBeLessThan(640);
+  expect(defaults.joystick.x).toBeLessThan(640);
   expect(defaults.lightPunch.x).toBeGreaterThan(640);
   expect(defaults.lightPunch.r).toBeCloseTo(46, 0);
 
@@ -46,8 +49,8 @@ test('size, opacity, left-handed mode and vibration are set by touch and survive
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
   expect(await device(page)).toEqual({ touchScale: 1.2, touchAlpha: 0.7, leftHanded: true, vibration: false });
   const custom = await startFightAndRead(page);
-  // Left-handed: the pad on the right, the attacks on the left, larger and more opaque, all on screen.
-  expect(custom.moveLeft.x).toBeGreaterThan(640);
+  // Left-handed: the joystick on the right, the attacks on the left, larger and more opaque, all on screen.
+  expect(custom.joystick.x).toBeGreaterThan(640);
   expect(custom.lightPunch.x).toBeLessThan(640);
   expect(custom.lightPunch.r).toBeCloseTo(46 * 1.2, 0);
   expect(custom.lightPunch.alpha).toBeCloseTo(0.7, 2);
@@ -58,7 +61,7 @@ test('size, opacity, left-handed mode and vibration are set by touch and survive
   }
   // The Settings screen shows the saved values.
   await page.evaluate(() => { const g = (window as any).__game; g.scene.getScenes(true).forEach((s: any) => g.scene.stop(s.scene.key)); g.scene.start('SettingsScene'); });
-  await page.waitForFunction(() => (window as any).__game.scene.isActive('SettingsScene'));
+  await page.waitForFunction(() => (window as any).__game?.scene?.isActive('SettingsScene'));
   const values = await page.evaluate(() => (window as any).__game.scene.getScene('SettingsScene').rows.map((r: any) => r.value()));
   expect(values).toEqual(expect.arrayContaining(['120 %', '70 %', 'Sí']));
 });
@@ -71,7 +74,7 @@ async function startFightAndRead(page: Page) {
       playerChoice: { characterId: 'tilin', paletteId: 'original' }, opponentChoice: { characterId: 'cesar', paletteId: 'amethyst' } });
   });
   await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene').touchControls?.buttons.length > 0, null, { timeout: 30000 });
-  return buttons(page);
+  return controls(page);
 }
 
 /** Lands a real light punch with player 1 and returns the vibrations requested. */
@@ -122,5 +125,5 @@ test('a broken save falls back to the defaults', async ({ page }) => {
   const b = await startFightAndRead(page);
   expect(b.lightPunch.r).toBeCloseTo(46 * 1.2, 0);   // nearest allowed size
   expect(b.lightPunch.alpha).toBeCloseTo(0.42, 2);
-  expect(b.moveLeft.x).toBeLessThan(640);
+  expect(b.joystick.x).toBeLessThan(640);
 });

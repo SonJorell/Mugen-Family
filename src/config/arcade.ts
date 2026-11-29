@@ -81,6 +81,7 @@ export const CREDITS: readonly { heading: string; lines: string[] }[] = [
     'generate-bike-sound.mjs · botella, pedales, campanilla e impacto de Tata',
     'generate-tank-sound.mjs · motor, disparo y explosión de Pai',
     'generate-broom-sound.mjs · cerdas y golpes de escoba de Mai',
+    'generate-fighter-voices.mjs · voces formánticas provisionales para César, Joako, Jorell, Tata, Pai y Mai',
   ] },
   { heading: 'Tipografías', lines: [
     'Chivo · Anton · Black Ops One',

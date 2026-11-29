@@ -24,6 +24,21 @@ const SUPER_SEQUENCES: Record<FighterStats['special'], SequenceFactory> = {
   broom: ctx => new MaiBroomSequence(ctx),
 };
 
+/** Snapshot metadata needed by multiplayer guests (NetViewScene) to play the exact same cinematic. */
+export interface SuperSync {
+  a: number;
+  d: number;
+  r: boolean;
+  t: number;
+  dmg: number;
+  bg: string;
+}
+
+/** Instantiates the fighter's super cinematic (shared by host SuperMove and guest NetViewScene). */
+export function createSuperSequence(ctx: SuperContext): SuperSequence {
+  return (SUPER_SEQUENCES[ctx.attackerEntry.stats.special] ?? SUPER_SEQUENCES.sonic)(ctx);
+}
+
 /** One simulation-clock timeline owns visuals, damage and cleanup. No delayed damage callbacks. */
 export class SuperMove {
   active = false;
@@ -45,6 +60,14 @@ export class SuperMove {
   get build(): JoakoBuildSequence | undefined { return this.sequence instanceof JoakoBuildSequence ? this.sequence : undefined; }
   get kame(): JorellKameSequence | undefined { return this.sequence instanceof JorellKameSequence ? this.sequence : undefined; }
   get bike(): TataBikeSequence | undefined { return this.sequence instanceof TataBikeSequence ? this.sequence : undefined; }
+
+  /** Live cinematic state for multiplayer snapshots, or null while no super is running. */
+  syncState(slotOf: (fighter: Fighter) => number): SuperSync | null {
+    if (!this.active || !this.attacker || !this.defender || !this.context) return null;
+    const a = slotOf(this.attacker), d = slotOf(this.defender);
+    if (a < 0 || d < 0) return null;
+    return { a, d, r: this.fromRight, t: Math.round(this.elapsed), dmg: Math.round(this.damage), bg: this.context.stageTexture };
+  }
 
   constructor(private scene: Phaser.Scene, private identify: (fighter: Fighter) => RosterEntry,
     private stageTexture: () => string = () => GAME_CONFIG.STAGES[0].textureKey) {
@@ -101,7 +124,7 @@ export class SuperMove {
     this.attacker.updatePresentation(delta); this.defender.updatePresentation(delta);
     this.sequence.render(this.elapsed, this.damage, this.motion.matches);
     if (this.elapsed >= duration) {
-      if (this.sequence.commitPosition) {
+      if (this.sequence.commitPosition && !this.attacker.world) {
         this.sequence.commitPosition(this.context);
         // Stun and defeat lock normal turning: commit the cinematic's facing with its landing.
         this.defender.facingRight = this.attacker.x > this.defender.x;

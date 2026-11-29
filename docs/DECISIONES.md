@@ -372,3 +372,61 @@ Formato: fecha · contexto · decisión · motivo. Las más recientes van al fin
   invitado. Para jugar por internet hará falta otro diseño (WebRTC con servidor de señalización y
   probablemente rollback).
 
+## 2026-11-29 · Multijugador híbrido LAN + WebRTC P2P sin servidor propio (NET-P2P)
+- **Contexto:** Jorell pidió jugar multijugador en la misma red directamente desde itch.io (sitio
+  estático HTTPS), gratis y sin tener que encender un servidor Node en su PC.
+- **Decisión:** `LanClient` intenta primero `/lan` en hosts locales (`npm run lan`) y, cuando no hay
+  servidor local (como en itch.io o GitHub Pages), carga en diferido `P2pTransport` sobre `trystero`
+  (MIT, señalización descentralizada por relays Nostr públicos con redundancia de 5). Una vez
+  emparejados con el código de 4 letras, WebRTC selecciona candidatos locales en la misma Wi-Fi
+  (o STUN por internet) y transmite botones e instantáneas directo navegador-a-navegador.
+- **Ajustes complementarios:** `scripts/lan-server.mjs` ahora sirve archivos en streaming con HTTP
+  `Range` (206) y reinicia `room.started` al volver a la sala (`end`); `NetViewScene` regresa
+  automáticamente a `LobbyScene` al terminar o volver desde pausa; `LobbyScene` añade entrada de
+  código nativa para teclado táctil móvil y selector de escenario en clásico; `main.ts` omite el
+  Service Worker dentro de iframes (itch.io) y `sw.js` excluye `/lan` y limpia caché runtime al
+  actualizar versión.
+
+## 2026-11-29 · 6 mapas ampliados sin cortes y «El Completo» en Caída Libre
+- **Contexto:** Jorell detectó cortes en los fondos de Caída Libre al alejar la cámara y pidió mapas
+  más grandes con plataformas variadas y un objeto volador aleatorio (un completo) que habilite el
+  Súper del personaje.
+- **Decisión:** `PlatformArena` dibuja el cielo y el abismo con desborde amplio (`BLEED_X/Y`) y una
+  copia difuminada verticalmente del escenario sin costuras al hacer zoom o sacudir la cámara; se
+  ampliaron los 3 mapas existentes y se sumaron 3 nuevos (`muelle`, `templo`, `azotea`, 6 en total)
+  respetando `PLATFORM_REACH`. `CompletoItem` (`src/combat/CompletoItem.ts`) dibuja un completo
+  italiano con alas y aura dorada que cruza el mapa; al romperlo a golpes, el luchador recibe carga
+  completa para lanzar su `SuperMove` en tierra (que suma `%` y lanza al rival con empuje de súper)
+  y también se sincroniza en `NetViewScene` para partidas en red.
+
+
+## 2026-11-29 · Cinemáticas de Súper, voces en red y joystick táctil
+- **Súpers en multijugador:** `SuperMove.syncState` expone el estado de la cinemática activa en las
+  instantáneas (`superInfo`); `NetViewScene` instancia localmente la misma `SuperSequence` (los 7
+  luchadores) a 60 fps sincronizada con el reloj del anfitrión y reproduce `super-*.wav`.
+- **Voces y SFX en ambos jugadores:** `FighterVoice` y los efectos especiales (`voice-canto`,
+  `hit-special`, `menu-whoosh`) se retransmiten como eventos `voice` / `sfx` por `NetHost`; el
+  invitado reproduce cada voz en un canal independiente por puesto para no cortar al rival.
+- **Joystick virtual en celular:** `TouchControls` reemplaza la cruceta de 4 botones por un joystick
+  analógico arrastrable con bloqueo de puntero (soporta diagonales, saltos direccionales, modo
+  zurdo, escala y opacidad) junto a los 7 botones de acción.
+
+## 2026-11-29 · Voces provisionales (7/7), pulido en red, Caída Libre avanzada y UX móvil
+- **Voces provisionales para los 6 luchadores restantes:** `scripts/generate-fighter-voices.mjs`
+  genera 84 WAV mono de 16 kHz (~1,3 MB total) por síntesis formántica con timbre propio por
+  personaje (César, Joako, Jorell, Tata, Pai y Mai) y guiones en `src/config/voices/<id>.json`,
+  listos para sustituirse por grabaciones reales sin cambiar código; Tilin conserva sus grabaciones
+  reales de Voicebox.
+- **Multijugador pulido:** enlaces de invitación directa (`?room=XXXX` con auto-unión desde
+  `MenuScene` → `LobbyScene`), botones *Copiar enlace* y *Pegar código*, elección de color por
+  jugador sincronizada, indicador de latencia (`Red: XX ms`), `ComboDisplay` y anuncios de objetos
+  espejados en `NetViewScene`.
+- **Caída Libre avanzada:** plataformas móviles en *Muelle de Pescadores* (horizontal) y *Azotea de
+  Rascacielos* (vertical) sincronizadas en red, agarre de borde (*ledge grab*) con enfriamiento al
+  caminar fuera del borde, persecución activa de *El Completo* por la CPU, y objetos adicionales
+  (**Empanada de pino** `−25 %` y **Energética** `+25 %` velocidad y daño por 8 s) configurables
+  con `Objetos: Todos / Solo Completo / Ninguno`.
+- **Controles táctiles mejorados:** brillo dorado pulsante en el botón `SP` cuando el Súper está
+  listo (Clásico y Caída Libre) y opción *Joystick flotante* en `DeviceSettings` / `SettingsScene`.
+- **Balance 7×7:** `scripts/simulate-balance.mjs` ampliado a los 7 luchadores (168 rounds en
+  `docs/BALANCE.md`).

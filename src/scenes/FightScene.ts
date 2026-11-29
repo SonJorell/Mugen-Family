@@ -370,9 +370,13 @@ export class FightScene extends Phaser.Scene {
     this.player.sprite.setTint(fighterPalette(this.playerChoice).tint);
     this.opponent.sprite.setTint(fighterPalette(this.opponentChoice).tint);
     this.facingSystem.update(this.player, this.opponent);
-    // Voice lines (AUD-02): only fighters with recorded lines speak.
-    this.player.voice = FighterVoice.for(this, this.playerChoice.characterId);
-    this.opponent.voice = FighterVoice.for(this, this.opponentChoice.characterId);
+    // Voice lines (AUD-02): only fighters with recorded lines speak; forward to guests in multiplayer.
+    const relayVoice = (slot: number) => (key: string) => this.netHost?.event({ k: 'voice', x: slot, y: 0, s: key });
+    const relaySfx = (key: string) => { if (key === 'voice-canto' || key === 'hit-special') this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: key }); };
+    this.player.voice = FighterVoice.for(this, this.playerChoice.characterId, relayVoice(0));
+    this.opponent.voice = FighterVoice.for(this, this.opponentChoice.characterId, relayVoice(1));
+    this.player.onSound = relaySfx;
+    this.opponent.onSound = relaySfx;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.player?.voice?.stop(); this.opponent?.voice?.stop(); });
   }
 
@@ -391,14 +395,22 @@ export class FightScene extends Phaser.Scene {
     this.fighterController.onSuperHit = (attacker, defender) => {
       this.props.endAction();
       this.hitstopMs = 0; this.combos.reset(); this.comboDisplay.clear();
+      this.netHost?.event({ k: 'combo-clear', x: 0, y: 0 });
       this.juice.clearFlashes([this.player, this.opponent]);
       this.superMove.start(attacker, defender);
+      this.netHost?.update(0, () => this.netSnapshot(), true);
     };
     this.comboDisplay = new ComboDisplay(this);
     this.combos = new ComboTracker();
-    this.combos.onChange = (attacker, combo) => this.comboDisplay.show(attacker === this.player ? 0 : 1, combo);
+    this.combos.onChange = (attacker, combo) => {
+      const side = attacker === this.player ? 0 : 1;
+      this.comboDisplay.show(side, combo);
+      this.netHost?.event({ k: 'combo', x: side, y: combo.hits, s: String(combo.damage) });
+    };
     this.combos.onEnd = (attacker, combo) => {
-      this.comboDisplay.end(attacker === this.player ? 0 : 1);
+      const side = attacker === this.player ? 0 : 1;
+      this.comboDisplay.end(side);
+      this.netHost?.event({ k: 'combo-end', x: side, y: 0 });
       // Only human players set records: player 1 always, the rival only in a two-player match.
       if (attacker === this.player) recordCombo(combo.hits, combo.damage, this.playerChoice.characterId);
       else if (this.mode === 'versus') recordCombo(combo.hits, combo.damage, this.opponentChoice.characterId);
@@ -584,6 +596,7 @@ export class FightScene extends Phaser.Scene {
       const winnerChoice = matchWinner === 'player' ? this.playerChoice : matchWinner === 'opponent' ? this.opponentChoice : null;
       const winnerEntry = winnerChoice ? rosterEntry(winnerChoice.characterId) : null;
       this.messages.showResult(matchWinner, reason, winnerEntry ? `${winnerEntry.name}: «${winnerEntry.victoryQuote}»` : undefined);
+      this.netHost?.update(0, () => this.netSnapshot(), true);
       const winner = this.roundSystem.matchWinner;
       if (winner !== 'draw') this.time.delayedCall(VOICE_RESULT_DELAY_MS, () => {
         (winner === 'player' ? this.player : this.opponent)?.voice?.say('victory');
@@ -594,12 +607,17 @@ export class FightScene extends Phaser.Scene {
     }
 
     this.messages.showRoundResult(winner, reason, wins);
+    this.netHost?.update(0, () => this.netSnapshot(), true);
     this.time.delayedCall(GAME_CONFIG.ROUND_TRANSITION_MS, () => this.startNextRound());
   }
 
   /** After the deciding round: back to the arcade ladder, or to the menu for a free match. */
   leaveMatch(winner: RoundWinner): void {
-    if (this.net) { this.scene.start('LobbyScene', { setup: this.net.setup, rematch: true }); return; }
+    if (this.net) {
+      LanClient.active?.send({ t: 'end' });
+      this.scene.start('LobbyScene', { setup: this.net.setup, rematch: true });
+      return;
+    }
     if (this.arcade) this.scene.start('ArcadeScene', { run: this.arcade, result: winner });
     else this.scene.start('MenuScene', this.getMatchData());
   }
@@ -633,8 +651,9 @@ export class FightScene extends Phaser.Scene {
     const winner = this.roundSystem.matchWinner;
     return {
       kind: 'classic' as const, phase, time: this.roundSystem.timeLeft, cam: { x: cam.scrollX, y: cam.scrollY, zoom: cam.zoom },
-      stage: this.stageIndex, wins: [this.roundSystem.wins.player, this.roundSystem.wins.opponent] as [number, number],
+      stage: this.stageIndex, round: this.roundSystem.round, wins: [this.roundSystem.wins.player, this.roundSystem.wins.opponent] as [number, number],
       f: [snapFighter(this.player), snapFighter(this.opponent)], super: this.superMove?.active ?? false,
+      superInfo: this.superMove?.syncState(f => f === this.player ? 0 : f === this.opponent ? 1 : -1) ?? null,
       winner: over ? (winner === 'draw' ? null : winner === 'player' ? 'J1' : 'J2') : undefined,
     };
   }
@@ -759,6 +778,7 @@ export class FightScene extends Phaser.Scene {
     this.roundSystem.update(delta, this.healthPct(this.player), this.healthPct(this.opponent));
 
     // HUD
+    this.touchControls?.setSuperReady(this.player.superReady);
     this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft);
 
     // Camera

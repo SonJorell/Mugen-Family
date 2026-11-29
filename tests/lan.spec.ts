@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { bootGame } from './fight-helper';
 
 /**
- * Network play (NET-LAN) with the real room server (scripts/lan-server.mjs) serving a real build,
- * and two browsers: the host simulates, the guest sends buttons and draws what the host sends.
+ * Network play (NET-LAN & serverless WebRTC P2P) with the real room server (scripts/lan-server.mjs)
+ * serving a real build, and two browsers: the host simulates, the guest sends buttons and draws
+ * what the host sends.
  */
 test.describe('on the local network', () => {
   test.describe.configure({ mode: 'serial' });
@@ -60,23 +61,52 @@ test.describe('on the local network', () => {
     await host.waitForFunction(() => (window as any).__game.scene.getScene('LobbyScene').client.players.length === 2);
     await L(guest, "s.pick('cesar')");
     await host.waitForFunction(() => Object.values((window as any).__game.scene.getScene('LobbyScene').picks).includes('cesar'));
-    return { host, guest };
+    return { host, guest, code };
   }
 
-  test('classic for two: the guest drives player 2, sees the fight, and leaving ends it with a notice', async ({ browser }) => {
-    const { host, guest } = await room(browser, { kind: 'classic', where: 'lan', humans: 2, fighters: 2 });
+  test('lan-server supports HTTP Range (206) for mobile video streaming', async () => {
+    const res = await fetch(`http://127.0.0.1:${PORT}/index.html`, { headers: { Range: 'bytes=0-63' } });
+    expect(res.status).toBe(206);
+    expect(res.headers.get('accept-ranges')).toBe('bytes');
+    expect((await res.arrayBuffer()).byteLength).toBe(64);
+  });
+
+  test('classic for two: guest drives P2, both return to the room for rematch, and leaving ends it with a notice', async ({ browser }) => {
+    const { host, guest, code } = await room(browser, { kind: 'classic', where: 'lan', humans: 2, fighters: 2 });
     await L(host, 's.start()');
     await host.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 90000 });
     await guest.waitForFunction(() => (window as any).__game.scene.getScene('NetViewScene')?.last?.phase === 'FIGHT', null, { timeout: 90000 });
     expect(await host.evaluate(() => (window as any).__game.scene.getScene('FightScene').getMatchData().opponentChoice.characterId)).toBe('cesar');
-    // The guest's D walks player 2 on the host.
+    // The guest's A walks player 2 on the host.
     const x0 = await host.evaluate(() => (window as any).__game.scene.getScene('FightScene').opponent.x);
     await guest.keyboard.down('KeyA'); await guest.waitForTimeout(800); await guest.keyboard.up('KeyA');
     await expect.poll(() => host.evaluate(() => (window as any).__game.scene.getScene('FightScene').opponent.x)).toBeLessThan(x0 - 20);
     // The guest draws both fighters where the host has them.
     const view = await guest.evaluate(() => (window as any).__game.scene.getScene('NetViewScene').last.f.map((f: any) => f.k.split('_')[0]));
     expect(view).toEqual(['tilin', 'cesar']);
-    // The guest leaves: the host gets a notice and goes back to the lobby.
+    // Live latency ping indicator updates on the guest.
+    await expect.poll(() => guest.evaluate(() => (window as any).__game.scene.getScene('NetViewScene').pingMs), { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+    // Trigger Tilin's Super on the host: the guest plays BOTH the full cinematic AND character voice/super audio!
+    await host.evaluate(() => {
+      const s = (window as any).__game.scene.getScene('FightScene');
+      s.player.x = 800; s.opponent.x = 1000; s.player.updateFacing(1000); s.opponent.updateFacing(800);
+      s.player.gainEnergy(100); s.player.executeAttack('SPECIAL_ATTACK');
+    });
+    await guest.waitForFunction(() => !!(window as any).__game.scene.getScene('NetViewScene')?.netSuper, null, { timeout: 15000 });
+    const guestAudio = await guest.evaluate(() => [...(window as any).__game.scene.getScene('NetViewScene').playedAudio]);
+    expect(guestAudio).toContain('super-canto');
+    expect(guestAudio.some((k: string) => k.startsWith('voice-tilin-'))).toBe(true);
+    // Wait for the super to finish and verify guest cleans up its super layer.
+    await guest.waitForFunction(() => !(window as any).__game.scene.getScene('NetViewScene')?.netSuper, null, { timeout: 15000 });
+    // Ending the match returns BOTH host and guest to the open room (and re-opens the room on /lan/rooms).
+    await host.evaluate(() => (window as any).__game.scene.getScene('FightScene').leaveMatch('player'));
+    await host.waitForFunction(() => (window as any).__game.scene.isActive('LobbyScene') && (window as any).__game.scene.getScene('LobbyScene').view === 'room', null, { timeout: 15000 });
+    await guest.waitForFunction(() => (window as any).__game.scene.isActive('LobbyScene') && (window as any).__game.scene.getScene('LobbyScene').view === 'room', null, { timeout: 15000 });
+    const openRooms = await (await fetch(`http://127.0.0.1:${PORT}/lan/rooms`)).json() as { code: string }[];
+    expect(openRooms.some(r => r.code === code)).toBe(true);
+    // Start a rematch and verify disconnect notice when guest closes.
+    await L(host, 's.start()');
+    await host.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 90000 });
     await guest.context().close();
     await host.waitForFunction(() => (window as any).__game.scene.isActive('LobbyScene'), null, { timeout: 15000 });
     await host.context().close();
@@ -98,16 +128,51 @@ test.describe('on the local network', () => {
     expect(await host.evaluate(() => (window as any).__game.scene.isActive('CaidaLibreScene'))).toBe(true);
     await host.context().close();
   });
+
+  test('direct invite link (?room=XXXX) auto-joins the room and syncs palette choice', async ({ browser }) => {
+    const host = await open(browser);
+    await lobby(host, { kind: 'classic', where: 'lan', humans: 2, fighters: 2 });
+    await host.waitForFunction(() => (window as any).__game.scene.getScene('LobbyScene').view === 'menu');
+    await L(host, 's.createRoom()');
+    await host.waitForFunction(() => (window as any).__game.scene.getScene('LobbyScene').view === 'room');
+    const inviteUrl = await host.evaluate(() => (window as any).__game.scene.getScene('LobbyScene').inviteUrl()) as string;
+    expect(inviteUrl).toMatch(/\?room=[A-Z0-9]{4}$/);
+
+    const guestCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' });
+    const guest = await guestCtx.newPage();
+    await guest.goto(inviteUrl);
+    await guest.waitForFunction(() => (window as any).__game?.scene.isActive('LobbyScene') && (window as any).__game.scene.getScene('LobbyScene').view === 'room', null, { timeout: 90000 });
+    await L(guest, 's.cyclePalette()');
+    await host.waitForFunction(() => Object.values((window as any).__game.scene.getScene('LobbyScene').palettes).includes('mint') || Object.values((window as any).__game.scene.getScene('LobbyScene').palettes).includes('amethyst'), null, { timeout: 10000 });
+    await guestCtx.close();
+    await host.context().close();
+  });
 });
 
-test('without the room server (like the published site), «En red» explains how to start one', async ({ page }) => {
-  // No server answers at /lan (the published site has none).
+test('without the local /lan server (like itch.io), «En red» activates serverless WebRTC P2P automatically', async ({ page }) => {
   await page.routeWebSocket(/\/lan$/, ws => ws.close());
   await bootGame(page);
   await page.evaluate(() => {
     const g = (window as any).__game; g.scene.stop('MenuScene');
     g.scene.start('LobbyScene', { setup: { kind: 'classic', where: 'lan', humans: 2, fighters: 2 } });
   });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('LobbyScene').view === 'menu', null, { timeout: 15000 });
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('LobbyScene').client.mode)).toBe('p2p');
+  await page.evaluate(() => (window as any).__game.scene.getScene('LobbyScene').createRoom());
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('LobbyScene').view === 'room', null, { timeout: 15000 });
+  const code = await page.evaluate(() => (window as any).__game.scene.getScene('LobbyScene').client.code) as string;
+  expect(code).toMatch(/^[A-Z0-9]{4}$/);
+});
+
+test('when completely offline with no /lan server, «En red» shows the offline notice', async ({ page, context }) => {
+  await page.routeWebSocket(/\/lan$/, ws => ws.close());
+  await bootGame(page);
+  await context.setOffline(true);
+  await page.evaluate(() => {
+    const g = (window as any).__game; g.scene.stop('MenuScene');
+    g.scene.start('LobbyScene', { setup: { kind: 'classic', where: 'lan', humans: 2, fighters: 2 } });
+  });
   await page.waitForFunction(() => (window as any).__game.scene.getScene('LobbyScene').view === 'offline', null, { timeout: 15000 });
   expect(await page.evaluate(() => (window as any).__game.scene.getScene('LobbyScene').content.list.some((o: any) => o.name === 'lobby-offline'))).toBe(true);
+  await context.setOffline(false);
 });

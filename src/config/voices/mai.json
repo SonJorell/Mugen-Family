@@ -1,0 +1,42 @@
+{
+  "profile": "MAI",
+  "placeholder": true,
+  "events": {
+    "light": [
+      { "file": "light-1", "text": "¡Hiya!" },
+      { "file": "light-2", "text": "¡Listo!" }
+    ],
+    "heavy": [
+      { "file": "heavy-1", "text": "¡A barrer!" },
+      { "file": "heavy-2", "text": "¡Fuera polvo!" }
+    ],
+    "kick": [
+      { "file": "kick-1", "text": "¡Zas!" }
+    ],
+    "hurt": [
+      { "file": "hurt-1", "text": "¡Ay!" },
+      { "file": "hurt-2", "text": "¡Oye!" }
+    ],
+    "knockdown": [
+      { "file": "knockdown-1", "text": "¡Me ensuciaste el piso!" }
+    ],
+    "taunt": [
+      { "file": "taunt-1", "text": "Aquí hace falta una limpieza." }
+    ],
+    "special": [
+      { "file": "special-1", "text": "¡Escobazo!" }
+    ],
+    "super": [
+      { "file": "super-1", "text": "¡Barrida impecable!" }
+    ],
+    "roundStart": [
+      { "file": "round-1", "text": "¡Por aquí paso yo!" }
+    ],
+    "victory": [
+      { "file": "victory-1", "text": "Ahora sí quedó impecable." }
+    ],
+    "defeat": [
+      { "file": "defeat-1", "text": "Volveré a dejarlo brillante..." }
+    ]
+  }
+}

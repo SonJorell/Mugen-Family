@@ -39,6 +39,15 @@ export function normalizeDifficulty(value?: string): CpuDifficulty {
 
 /** Kind of fight: the classic best of 3 with health bars, or «Caída Libre» on platforms with stocks (FUN-10). */
 export type RuleKind = 'classic' | 'caidaLibre';
+/** Which arena items appear in «Caída Libre»: all (Completo + Empanada + Energética), only El Completo, or none. */
+export type ItemMode = 'all' | 'completo' | 'none';
+export const ITEM_MODES: readonly ItemMode[] = ['all', 'completo', 'none'];
+export function normalizeItemMode(value?: string): ItemMode {
+  return ITEM_MODES.includes(value as ItemMode) ? value as ItemMode : 'all';
+}
+export function effectiveItemMode(rules?: Partial<MatchRules>): ItemMode {
+  return normalizeItemMode(rules?.items);
+}
 export interface MatchRules {
   kind: RuleKind;
   /** Stocks per fighter in «Caída Libre» (PLATFORM.STOCKS.MIN–MAX). */
@@ -49,17 +58,21 @@ export interface MatchRules {
   fighters: number;
   /** «Caída Libre»: index in PLATFORM.MAPS. */
   map: number;
+  /** «Caída Libre»: arena items toggle (omitted when default 'all'). */
+  items?: ItemMode;
 }
 export function normalizeRules(value?: Partial<MatchRules>): MatchRules {
   if (value?.kind !== 'caidaLibre') return { kind: 'classic', stocks: 1, timeLimit: null, fighters: 2, map: 0 };
   const P = GAME_CONFIG.PLATFORM, clamp = (v: unknown, min: number, max: number, fallback: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(max, Math.max(min, v))) : fallback;
   const timeLimit = typeof value.timeLimit === 'number' && value.timeLimit > 0 ? Math.round(value.timeLimit) : null;
+  const items = normalizeItemMode(value.items);
   return {
     kind: 'caidaLibre', timeLimit,
     stocks: clamp(value.stocks, P.STOCKS.MIN, P.STOCKS.MAX, P.STOCKS.DEFAULT),
     fighters: clamp(value.fighters, 2, P.MAX_FIGHTERS, 2),
     map: clamp(value.map, 0, P.MAPS.length - 1, 0),
+    ...(items !== 'all' ? { items } : {}),
   };
 }
 
@@ -245,57 +258,159 @@ export const GAME_CONFIG = {
     MAPS: [
       {
         id: 'morro', name: 'Isla del Morro', backdrop: 'arica_morro',
-        main: { left: 200, right: 1720, top: 600 },
+        theme: { skyTop: 0x1a2852, skyBottom: 0xeb8c54, abyssTop: 0x1d4a6b, abyssBottom: 0x06111f, rock: 0x623f2a, deck: 0xcfa878, plank: 0x694932, trim: 0xffd8a0 },
+        main: { left: 40, right: 1960, top: 610 },
         solid: [] as { left: number; right: number; top: number }[],
         floating: [
-          { left: 320, right: 640, top: 455 },
-          { left: 1280, right: 1600, top: 455 },
-          { left: 800, right: 1120, top: 330 },
-          { left: 540, right: 800, top: 200 },
-          { left: 1120, right: 1380, top: 200 },
+          { left: 200, right: 560, top: 460 },
+          { left: 1440, right: 1800, top: 460 },
+          { left: 780, right: 1220, top: 340 },
+          { left: 420, right: 740, top: 210 },
+          { left: 1260, right: 1580, top: 210 },
         ],
-        respawn: [460, 1460, 800, 1120, 640, 1280],
-        blast: { left: -620, right: 2540, top: -760, bottom: 1180 },
+        respawn: [320, 1680, 740, 1260, 540, 1460],
+        blast: { left: -780, right: 2780, top: -880, bottom: 1280 },
       },
       {
         id: 'chinchorro', name: 'Playa Chinchorro', backdrop: 'arica_chinchorro',
-        main: { left: 560, right: 1360, top: 600 },
+        theme: { skyTop: 0x1d78b5, skyBottom: 0x99dcff, abyssTop: 0x136a8a, abyssBottom: 0x05283d, rock: 0x8f6b47, deck: 0xebd29e, plank: 0x7c5534, trim: 0xfff0c4 },
+        main: { left: 520, right: 1480, top: 600 },
         solid: [
-          { left: 60, right: 420, top: 640 },
-          { left: 1500, right: 1860, top: 640 },
+          { left: -120, right: 340, top: 640 },
+          { left: 1660, right: 2120, top: 640 },
         ],
         floating: [
-          { left: 700, right: 1220, top: 450 },
-          { left: 160, right: 400, top: 500 },
-          { left: 1520, right: 1760, top: 500 },
-          { left: 840, right: 1080, top: 300 },
+          { left: 140, right: 540, top: 480 },
+          { left: 1460, right: 1860, top: 480 },
+          { left: 720, right: 1280, top: 440 },
+          { left: 820, right: 1180, top: 280 },
+          { left: 320, right: 620, top: 320 },
+          { left: 1380, right: 1680, top: 320 },
         ],
-        respawn: [700, 1220, 240, 1680, 860, 1060],
-        blast: { left: -700, right: 2620, top: -760, bottom: 1180 },
+        respawn: [700, 1300, 110, 1890, 900, 1100],
+        blast: { left: -940, right: 2940, top: -880, bottom: 1280 },
       },
       {
         id: 'catedral', name: 'Plaza de la Catedral', backdrop: 'arica_catedral',
-        main: { left: 300, right: 1620, top: 620 },
+        theme: { skyTop: 0x16193b, skyBottom: 0x874e6c, abyssTop: 0x20213d, abyssBottom: 0x090a17, rock: 0x4b4252, deck: 0xd9cbb8, plank: 0x5c475e, trim: 0xffe4be },
+        main: { left: 140, right: 1860, top: 630 },
         solid: [] as { left: number; right: number; top: number }[],
         floating: [
-          { left: 400, right: 680, top: 480 },
-          { left: 1240, right: 1520, top: 480 },
-          { left: 820, right: 1100, top: 380 },
-          { left: 460, right: 720, top: 250 },
-          { left: 1200, right: 1460, top: 250 },
-          { left: 840, right: 1080, top: 130 },
+          { left: 260, right: 620, top: 480 },
+          { left: 1380, right: 1740, top: 480 },
+          { left: 780, right: 1220, top: 370 },
+          { left: 380, right: 700, top: 240 },
+          { left: 1300, right: 1620, top: 240 },
+          { left: 820, right: 1180, top: 100 },
         ],
-        respawn: [500, 1420, 760, 1160, 960, 360],
-        blast: { left: -620, right: 2540, top: -820, bottom: 1200 },
+        respawn: [380, 1620, 740, 1260, 1000, 560],
+        blast: { left: -780, right: 2680, top: -960, bottom: 1300 },
+      },
+      {
+        id: 'muelle', name: 'Muelle de Pescadores', backdrop: 'arica_muelle',
+        theme: { skyTop: 0x153559, skyBottom: 0xd6966b, abyssTop: 0x13425c, abyssBottom: 0x041624, rock: 0x4a392d, deck: 0xb98d62, plank: 0x455a6e, trim: 0x9ce3ff },
+        main: { left: -40, right: 980, top: 630 },
+        solid: [
+          { left: 1160, right: 2040, top: 530 },
+        ],
+        floating: [
+          { left: 860, right: 1260, top: 480 },
+          { left: 120, right: 480, top: 470 },
+          { left: 520, right: 860, top: 330 },
+          { left: 1320, right: 1720, top: 370 },
+          { left: 960, right: 1320, top: 220 },
+        ],
+        moving: [
+          { width: 260, x0: 560, y0: 410, ampX: 340, ampY: 0, speed: 0.72, phase: 0 },
+        ],
+        respawn: [220, 1580, 540, 1340, 820, 1840],
+        blast: { left: -860, right: 2860, top: -900, bottom: 1300 },
+      },
+      {
+        id: 'templo', name: 'Templo Antiguo', backdrop: 'templo_antiguo',
+        theme: { skyTop: 0x122229, skyBottom: 0x5c7c74, abyssTop: 0x172b2a, abyssBottom: 0x071012, rock: 0x474f4c, deck: 0xb8b59f, plank: 0x593a28, trim: 0xf5cc7a },
+        main: { left: 320, right: 1680, top: 640 },
+        solid: [
+          { left: -180, right: 200, top: 520 },
+          { left: 1800, right: 2180, top: 520 },
+        ],
+        floating: [
+          { left: 460, right: 840, top: 480 },
+          { left: 1160, right: 1540, top: 480 },
+          { left: 800, right: 1200, top: 340 },
+          { left: 60, right: 420, top: 360 },
+          { left: 1580, right: 1940, top: 360 },
+          { left: 760, right: 1240, top: 180 },
+        ],
+        respawn: [540, 1460, 0, 1980, 860, 1140],
+        blast: { left: -980, right: 2980, top: -920, bottom: 1320 },
+      },
+      {
+        id: 'azotea', name: 'Azotea de Rascacielos', backdrop: 'azotea',
+        theme: { skyTop: 0x0b1026, skyBottom: 0x2c4270, abyssTop: 0x111a33, abyssBottom: 0x050712, rock: 0x2b3142, deck: 0x8e99ad, plank: 0x3b485e, trim: 0x6ce5ff },
+        main: { left: -80, right: 860, top: 610 },
+        solid: [
+          { left: 1140, right: 2080, top: 610 },
+        ],
+        floating: [
+          { left: 780, right: 1220, top: 470 },
+          { left: 140, right: 520, top: 460 },
+          { left: 1480, right: 1860, top: 460 },
+          { left: 460, right: 820, top: 310 },
+          { left: 1180, right: 1540, top: 310 },
+          { left: 820, right: 1180, top: 165 },
+        ],
+        moving: [
+          { width: 220, x0: 1000, y0: 410, ampX: 0, ampY: 165, speed: 0.92, phase: 0 },
+        ],
+        respawn: [220, 1780, 620, 1380, 420, 1580],
+        blast: { left: -900, right: 2900, top: -900, bottom: 1300 },
       },
     ],
     /** Highest step between platforms (px): every fighter clears it with the double jump. */
     PLATFORM_REACH: 190,
     /** Most fighters in a match. */
     MAX_FIGHTERS: 6,
-    CAMERA: { MIN_ZOOM: 0.4, MAX_ZOOM: 1, PADDING_X: 380, PADDING_Y: 300, HEAD: 280, LERP: 0.08 },
+    CAMERA: { MIN_ZOOM: 0.38, MAX_ZOOM: 1, PADDING_X: 380, PADDING_Y: 300, HEAD: 280, LERP: 0.08 },
     /** % at which the HUD number turns fully red. */
     PERCENT_RED: 150,
+    /** Ledge grab on solid island edges when falling near a lip. */
+    LEDGE_GRAB: {
+      MAX_MS: 1200,
+      COOLDOWN_MS: 650,
+      RANGE_X: 34,
+      RANGE_Y_UP: 22,
+      RANGE_Y_DOWN: 64,
+      HOP_VY: 640,
+      HOP_VX: 250,
+      HANG_OFFSET_Y: 42,
+    },
+    /** Flying «Completo Italiano» power item: break it to unleash your character's Super Move. */
+    COMPLETO: {
+      FIRST_SPAWN_MS: [9000, 15000] as readonly [number, number],
+      RESPAWN_MS: [17000, 26000] as readonly [number, number],
+      LIFETIME_MS: 20000,
+      MAX_HP: 22,
+      HIT_COOLDOWN_MS: 180,
+      RADIUS: 42,
+      SPEED_X: 165,
+      WAVE_AMPLITUDE: 110,
+      WAVE_FREQ: 1.45,
+      SUPER_LAUNCH_MULT: 1.35,
+      SUPER_LAUNCH_DAMAGE: 34,
+    },
+    /** Extra Chilean arena pickups in «Caída Libre»: Empanada (-25% damage) & Energética (+25% speed/damage). */
+    ITEMS: {
+      FIRST_SPAWN_MS: [8000, 13000] as readonly [number, number],
+      RESPAWN_MS: [11000, 18000] as readonly [number, number],
+      LIFETIME_MS: 16000,
+      MAX_ACTIVE: 2,
+      RADIUS: 34,
+      EMPANADA_HEAL: 25,
+      ENERGETICA_MS: 8000,
+      ENERGETICA_SPEED: 1.25,
+      ENERGETICA_DAMAGE: 1.25,
+    },
   },
 
   /**

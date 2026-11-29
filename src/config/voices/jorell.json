@@ -1,0 +1,42 @@
+{
+  "profile": "JORELL",
+  "placeholder": true,
+  "events": {
+    "light": [
+      { "file": "light-1", "text": "¡Ha!" },
+      { "file": "light-2", "text": "¡Firme!" }
+    ],
+    "heavy": [
+      { "file": "heavy-1", "text": "¡Kiai!" },
+      { "file": "heavy-2", "text": "¡Siente esto!" }
+    ],
+    "kick": [
+      { "file": "kick-1", "text": "¡Arriba!" }
+    ],
+    "hurt": [
+      { "file": "hurt-1", "text": "¡Tch!" },
+      { "file": "hurt-2", "text": "¡Bien dado!" }
+    ],
+    "knockdown": [
+      { "file": "knockdown-1", "text": "¡No está mal!" }
+    ],
+    "taunt": [
+      { "file": "taunt-1", "text": "Apenas estoy calentando." }
+    ],
+    "special": [
+      { "file": "special-1", "text": "¡Ahora!" }
+    ],
+    "super": [
+      { "file": "super-1", "text": "¡Kamehameha!" }
+    ],
+    "roundStart": [
+      { "file": "round-1", "text": "Calma por fuera, poder por dentro." }
+    ],
+    "victory": [
+      { "file": "victory-1", "text": "Y eso que todavía estoy calentando." }
+    ],
+    "defeat": [
+      { "file": "defeat-1", "text": "Debo entrenar más..." }
+    ]
+  }
+}

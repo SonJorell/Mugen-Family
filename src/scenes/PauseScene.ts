@@ -15,6 +15,7 @@ import { comboExamples, describeCombo } from '../config/combos';
 import type { TrainingOptions } from '../ui/TrainingOverlay';
 import { FONT_UI, FONT_NAME, FONT_IMPACT } from '../ui/fonts';
 import { C, CSS, MUTED_INK, TERTIARY_INK, drawGlass } from '../ui/theme';
+import { LanClient } from '../net/LanClient';
 
 export class PauseScene extends Phaser.Scene {
   private selectedIndex: number = 0;
@@ -57,9 +58,12 @@ export class PauseScene extends Phaser.Scene {
     this.menuItems = [];
     this.moveList = null;
     const fight = this.fight;
+    const matchData = fight.getMatchData();
     // The practice tools belong to the classic fight.
-    const training = fight.getMatchData().mode === 'training' && this.fightKey === 'FightScene';
-    this.items = [...this.OPTIONS];
+    const training = matchData.mode === 'training' && this.fightKey === 'FightScene';
+    this.items = this.OPTIONS.map(opt => matchData.net && opt.label === 'CAMBIAR SELECCIÓN'
+      ? { label: 'VOLVER A LA SALA', action: () => this.changeSelection() }
+      : opt);
     if (training) {
       const toggle = (key: keyof TrainingOptions, label: string) => ({
         label: `${label}: ${fight.trainingOptions[key] ? 'SÍ' : 'NO'}`,
@@ -245,6 +249,7 @@ export class PauseScene extends Phaser.Scene {
 
   private mainMenu(): void {
     const data = this.fight.getMatchData();
+    if (data.net) LanClient.active?.leave();
     this.scene.stop(this.fightKey);
     this.scene.start('MenuScene', data);
   }
@@ -252,6 +257,11 @@ export class PauseScene extends Phaser.Scene {
   private changeSelection(): void {
     const data = this.fight.getMatchData();
     this.scene.stop(this.fightKey);
+    if (data.net) {
+      LanClient.active?.send({ t: 'end' });
+      this.scene.start('LobbyScene', { setup: data.net.setup, rematch: true });
+      return;
+    }
     // In the arcade the matchup belongs to the ladder: go back to it instead of the free selection.
     if (data.arcade) { this.scene.start('ArcadeScene', { run: data.arcade }); return; }
     this.scene.start(this.fightKey === 'CaidaLibreScene' ? 'CaidaSelectScene' : 'SelectionScene', data);

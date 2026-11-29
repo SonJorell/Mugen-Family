@@ -155,3 +155,33 @@ busca el alcance), así que conviene revisar estas cifras con partidas reales de
 | **Jorell** | 19 / 48 | 40 % | 44 % | 33 % | 50 % | 17 % | — | 58 % |
 
 **Lectura preliminar:** en CPU Normal, los dos luchadores con súper de proyectil (**Tilin** 67 % y **Joako** 60 %) sacan ventaja frente a los tres de apertura cuerpo a cuerpo (**César** 42 %, **Tata** 42 %, **Jorell** 40 %), porque la CPU rara vez salta o bloquea a distancia con precisión y los abridores cercanos fallan con más frecuencia. Como referencia futura de balance, conviene probar una muestra más larga en Difícil (`node scripts/simulate-balance.mjs 20 hard`) y validar en combates 2P reales antes de ajustar multiplicadores.
+
+## Plantel completo de 7 luchadores (noviembre 2026)
+
+### Atributos comparados (`src/config/roster.ts`)
+
+| Luchador | Estatura | Vida | Daño | Vel. ataque | Caminar | Salto | Peso | Súper | Comando |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| **Tilin** | 167 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Canto sónico (proyectil, 60) | Paso veloz |
+| **César** | 183 cm | 125 | 1.20 | 0.80 | 0.72 | 0.86 | 1.70 | Furia del i30 (agarre cercano, 60) | Pisotón sísmico |
+| **Joako** | 181 cm | 90 | 0.88 | 1.25 | 1.30 | 1.12 | 0.85 | Cancha y construcción (proyectil, 60) | Paso veloz |
+| **Jorell** | 182 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Kamehameha (golpe cercano, 60) | Paso veloz |
+| **Tata** | 165 cm | 110 | 1.04 | 0.95 | 0.90 | 0.94 | 1.15 | Brindis a pedales (empujón cercano, 60) | Paso veloz |
+| **Pai** | 170 cm | 108 | 1.02 | 1.05 | 1.05 | 1.02 | 1.06 | Barrida blindada (barrida baja, 68) | Paso veloz |
+| **Mai** | 180 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Barrida impecable (escobazo cercano, 60) | Paso veloz |
+
+### Simulación 7×7 CPU contra CPU (`node scripts/simulate-balance.mjs 4 normal`)
+
+168 rounds totales (21 emparejamientos únicos × 2 lados × 4 rounds por lado; 0 empates, 168 K.O., promedio 20 s por round):
+
+| Luchador | Victorias | % | Vida media al ganar | vs Tilin | vs César | vs Joako | vs Jorell | vs Tata | vs Pai | vs Mai |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Pai** | 34 / 48 | 71 % | 51 % | 50 % | 75 % | 63 % | 100 % | 88 % | — | 50 % |
+| **Joako** | 27 / 48 | 56 % | 49 % | 50 % | 63 % | — | 75 % | 38 % | 38 % | 75 % |
+| **Tilin** | 25 / 48 | 52 % | 53 % | — | 63 % | 50 % | 25 % | 75 % | 50 % | 50 % |
+| **Jorell** | 21 / 48 | 44 % | 47 % | 75 % | 50 % | 25 % | — | 50 % | 0 % | 63 % |
+| **Tata** | 21 / 48 | 44 % | 63 % | 25 % | 63 % | 63 % | 50 % | — | 13 % | 50 % |
+| **César** | 20 / 48 | 42 % | 50 % | 38 % | — | 38 % | 50 % | 38 % | 25 % | 63 % |
+| **Mai** | 20 / 48 | 42 % | 47 % | 50 % | 38 % | 25 % | 38 % | 50 % | 50 % | — |
+
+**Lectura 7×7:** seis de los siete luchadores quedan muy parejos en la franja **42 % – 56 %** (**Joako** 56 %, **Tilin** 52 %, **Jorell** 44 %, **Tata** 44 %, **César** 42 %, **Mai** 42 %). **Pai** destaca con **71 %** porque combina multiplicadores positivos en todos sus atributos (`maxHealth: 108`, `attackSpeed: 1.05`, `walkSpeed: 1.05`, `damage: 1.02`, `weight: 1.06`) junto con un súper de barrida baja que inflige **68** de daño (8 puntos más que el resto). Antes de recortar números, conviene validar a Pai en partidas reales de dos jugadores y en `hard` (`node scripts/simulate-balance.mjs 10 hard`).

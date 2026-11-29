@@ -8,29 +8,65 @@
 // buttons and receive the state. Phones and PCs on the same Wi-Fi open the address it prints.
 import http from 'node:http';
 import { createHash, randomInt } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import os from 'node:os';
 
 const PORT = Number(process.argv[2] ?? process.env.LAN_PORT ?? 3030);
-const ROOT = join(import.meta.dirname, '..', process.env.LAN_DIST ?? 'dist');
+const ROOT = resolve(join(import.meta.dirname, '..', process.env.LAN_DIST ?? 'dist'));
+const ROOT_PREFIX = ROOT.endsWith(sep) ? ROOT : ROOT + sep;
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg',
   '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.ttf': 'font/ttf', '.txt': 'text/plain', '.svg': 'image/svg+xml',
 };
 
-// ── Static files ─────────────────────────────────────────────
+// ── Static files (streamed + HTTP Range for mobile <video>) ──
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
-  let path = decodeURIComponent(url.pathname).replace(/\/{2,}/g, '/');
-  if (path === '/lan/rooms') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(roomList())); return; }
-  if (path.endsWith('/')) path += 'index.html';
-  const file = normalize(join(ROOT, path));
-  if (!file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); res.end('No encontrado'); return; }
-  res.writeHead(200, { 'content-type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
-  res.end(readFileSync(file));
+  let reqPath = decodeURIComponent(url.pathname).replace(/\/{2,}/g, '/');
+  if (reqPath === '/lan/rooms') {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(roomList()));
+    return;
+  }
+  if (reqPath.endsWith('/')) reqPath += 'index.html';
+  const file = resolve(normalize(join(ROOT, reqPath)));
+  if ((file !== ROOT && !file.startsWith(ROOT_PREFIX)) || !existsSync(file)) {
+    res.writeHead(404); res.end('No encontrado'); return;
+  }
+  const stat = statSync(file);
+  if (!stat.isFile()) { res.writeHead(404); res.end('No encontrado'); return; }
+  const contentType = TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream';
+  const range = req.headers.range;
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (!match) { res.writeHead(416, { 'content-range': `bytes */${stat.size}` }); res.end(); return; }
+    const start = match[1] ? parseInt(match[1], 10) : Math.max(0, stat.size - parseInt(match[2], 10));
+    const end = match[2] ? Math.min(stat.size - 1, parseInt(match[2], 10)) : stat.size - 1;
+    if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= stat.size) {
+      res.writeHead(416, { 'content-range': `bytes */${stat.size}` }); res.end(); return;
+    }
+    res.writeHead(206, {
+      'content-type': contentType,
+      'content-range': `bytes ${start}-${end}/${stat.size}`,
+      'accept-ranges': 'bytes',
+      'content-length': end - start + 1,
+      'cache-control': 'no-cache',
+    });
+    if (req.method === 'HEAD') { res.end(); return; }
+    createReadStream(file, { start, end }).pipe(res);
+    return;
+  }
+  res.writeHead(200, {
+    'content-type': contentType,
+    'content-length': stat.size,
+    'accept-ranges': 'bytes',
+    'cache-control': 'no-cache',
+  });
+  if (req.method === 'HEAD') { res.end(); return; }
+  createReadStream(file).pipe(res);
 });
 
 // ── Minimal WebSocket (RFC 6455): text frames, ping, close ───
@@ -55,7 +91,9 @@ class Peer {
     this.room = null;
     this.name = 'Jugador';
   }
-  send(message) { if (!this.socket.destroyed) this.socket.write(frame(JSON.stringify(message))); }
+  send(message) {
+    if (!this.socket.destroyed && this.socket.writable) this.socket.write(frame(JSON.stringify(message)));
+  }
   /** Splits the incoming bytes into frames; calls back with each text message. */
   read(chunk, onText, onClose) {
     this.buffer = Buffer.concat([this.buffer, chunk]);
@@ -73,14 +111,16 @@ class Peer {
       this.buffer = b.subarray(offset + length);
       if (opcode === 1) onText(payload.toString('utf8'));
       else if (opcode === 8) { onClose(); return; }
-      else if (opcode === 9) this.socket.write(Buffer.concat([Buffer.from([0x8a, payload.length]), payload]));
+      else if (opcode === 9 && payload.length < 126 && !this.socket.destroyed && this.socket.writable) {
+        this.socket.write(Buffer.concat([Buffer.from([0x8a, payload.length]), payload]));
+      }
     }
   }
 }
 
 // ── Rooms ────────────────────────────────────────────────────
 
-/** code → { code, kind, max, host: Peer, guests: Map<id, Peer> } */
+/** code → { code, kind, max, host: Peer, guests: Map<id, Peer>, started: boolean } */
 const rooms = new Map();
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -137,6 +177,14 @@ function handle(peer, message) {
       for (const guest of room.guests.values()) if (guest !== peer) guest.send({ t: 'players', players: players(room) });
       break;
     }
+    case 'end': {
+      const room = peer.room;
+      if (room && room.host === peer) {
+        room.started = false;
+        for (const guest of room.guests.values()) guest.send({ t: 'end', from: peer.id });
+      }
+      break;
+    }
     case 'start': if (peer.room?.host === peer) peer.room.started = true; // falls through: the host's start message reaches everyone
     // eslint-disable-next-line no-fallthrough
     case 'relay': {
@@ -155,9 +203,12 @@ function handle(peer, message) {
 }
 
 server.on('upgrade', (req, socket) => {
-  if (!req.url?.startsWith('/lan') || req.headers.upgrade?.toLowerCase() !== 'websocket') { socket.destroy(); return; }
+  const key = req.headers['sec-websocket-key'];
+  if (!req.url?.startsWith('/lan') || req.headers.upgrade?.toLowerCase() !== 'websocket' || typeof key !== 'string') {
+    socket.destroy(); return;
+  }
   socket.write(['HTTP/1.1 101 Switching Protocols', 'Upgrade: websocket', 'Connection: Upgrade',
-    `Sec-WebSocket-Accept: ${accept(req.headers['sec-websocket-key'])}`, '', ''].join('\r\n'));
+    `Sec-WebSocket-Accept: ${accept(key)}`, '', ''].join('\r\n'));
   socket.setNoDelay(true);
   const peer = new Peer(socket);
   const close = () => { leave(peer); socket.destroy(); };
@@ -167,12 +218,18 @@ server.on('upgrade', (req, socket) => {
   peer.send({ t: 'hello', you: peer.id });
 });
 
+function sortLanIps(ips) {
+  const rank = ip => ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : 2;
+  return [...ips].sort((a, b) => rank(a) - rank(b));
+}
+
 server.listen(PORT, '0.0.0.0', () => {
   if (!existsSync(join(ROOT, 'index.html'))) console.log(`\n⚠  No hay build en ${ROOT}. Ejecuta «npm run build» o usa «npm run lan».`);
-  const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
+  const ips = sortLanIps(Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address));
   console.log('\nFighter Family · Juego en red (misma Wi-Fi)\n');
   console.log(`  En este PC:        http://localhost:${PORT}`);
   for (const ip of ips) console.log(`  Celulares y PCs:   http://${ip}:${PORT}`);
   console.log('\nAbre la dirección en cada equipo conectado a la misma red, elige «En red» y crea o únete a una sala.');
+  console.log('Si un celular no conecta en Windows, permite Node.js en el Firewall para redes privadas (puerto ' + PORT + ').');
   console.log('Ctrl+C para cerrar.\n');
 });
