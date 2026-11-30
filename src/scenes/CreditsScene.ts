@@ -6,7 +6,9 @@ import Phaser from 'phaser';
 import { CREDITS } from '../config/arcade';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { GameAudio } from '../systems/GameAudio';
+import { drawArcadeBackdrop } from '../ui/PanelChrome';
 import { FONT_UI, FONT_IMPACT } from '../ui/fonts';
+import { CSS } from '../ui/theme';
 
 /** Scroll speed of the credits (px/s). */
 const SCROLL_SPEED = 46;
@@ -24,16 +26,18 @@ export class CreditsScene extends Phaser.Scene {
     this.leaving = false;
     GameAudio.for(this).play('music-menu');
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.add.rectangle(640, 360, 1280, 720, 0x0e47a8);
+    drawArcadeBackdrop(this, 0.86);
     this.roll = this.add.container(0, 0);
     let y = 0;
     for (const block of CREDITS) {
       this.roll.add(this.add.text(640, y, block.heading.toUpperCase(), {
-        fontFamily: FONT_IMPACT, fontSize: '30px', color: '#ffb02e',
+        fontFamily: FONT_IMPACT, fontSize: '30px', color: CSS.gold, stroke: CSS.ink, strokeThickness: 5,
       }).setOrigin(0.5, 0));
       y += 44;
       for (const line of block.lines) {
-        this.roll.add(this.add.text(640, y, line, { fontFamily: FONT_UI, fontSize: '20px', color: '#fff7ec' }).setOrigin(0.5, 0));
+        this.roll.add(this.add.text(640, y, line, {
+          fontFamily: FONT_UI, fontSize: '20px', color: CSS.ivory, stroke: CSS.ink, strokeThickness: 3,
+        }).setOrigin(0.5, 0));
         y += 30;
       }
       y += 34;
@@ -46,7 +50,7 @@ export class CreditsScene extends Phaser.Scene {
     } else {
       this.roll.setY(720);
     }
-    this.add.text(640, 694, 'Enter o Esc · Menú principal', { fontFamily: FONT_UI, fontSize: '15px', color: '#e3f1ff' })
+    this.add.text(640, 696, 'Enter o Esc · Menú principal', { fontFamily: FONT_UI, fontSize: '15px', color: '#d8d2cc' })
       .setOrigin(0.5).setName('credits-help');
     for (const k of ['ENTER', 'SPACE', 'ESC']) this.input.keyboard!.on('keydown-' + k, () => this.finish());
   }

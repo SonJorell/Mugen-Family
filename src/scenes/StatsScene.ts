@@ -10,9 +10,10 @@ import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { GameAudio } from '../systems/GameAudio';
 import { PlayerStats, loadStats, resetStats } from '../systems/Stats';
 import { FONT_UI, FONT_IMPACT } from '../ui/fonts';
-import { drawArcadeBackdrop } from '../ui/PanelChrome';
+import { drawArcadeBackdrop, hardShadow } from '../ui/PanelChrome';
+import { C, CSS } from '../ui/theme';
 
-const INK = '#fff7ec', AQUA = '#7fd4ff', GOLD = '#ffb02e', MUTED = '#d3dce2', RED = '#ff8f8f';
+const INK = CSS.ivory, AQUA = CSS.tertiary, GOLD = CSS.gold, MUTED = '#d8d2cc', RED = '#ff7b7b';
 
 const pct = (part: number, total: number) => total ? `${Math.round(part / total * 100)} %` : '—';
 /** «1 victoria», «3 victorias». */
@@ -36,12 +37,16 @@ export class StatsScene extends Phaser.Scene {
   create(): void {
     isolateSceneKeyboard(this);
     GameAudio.for(this).play('music-menu');
-    drawArcadeBackdrop(this, 0.86);
-    // Subtle translucent column frames (outside content container so stats queries stay clean).
-    this.add.rectangle(362, 355, 556, 434, 0x081c42, 0.52).setStrokeStyle(1, 0x7fd4ff, 0.25);
-    this.add.rectangle(934, 355, 556, 434, 0x081c42, 0.52).setStrokeStyle(1, 0x7fd4ff, 0.25);
-    this.add.text(96, 36, 'ESTADÍSTICAS', { fontFamily: FONT_IMPACT, fontSize: '56px', color: INK });
-    this.add.text(100, 100, 'Se guardan en este navegador.', { fontFamily: FONT_UI, fontSize: '18px', color: AQUA });
+    drawArcadeBackdrop(this, 0.8);
+    // Cohesive Arica dark glass column frames (outside content container so stats queries stay clean).
+    hardShadow(this, 362, 355, 556, 434, 5);
+    this.add.rectangle(362, 355, 556, 434, C.ink, 0.8).setStrokeStyle(1.5, C.gold, 0.45);
+    this.add.rectangle(362, 141, 552, 5, C.primary, 0.95);
+    hardShadow(this, 934, 355, 556, 434, 5);
+    this.add.rectangle(934, 355, 556, 434, C.ink, 0.8).setStrokeStyle(1.5, C.gold, 0.45);
+    this.add.rectangle(934, 141, 552, 5, C.tertiary, 0.95);
+    this.add.text(64, 28, 'ESTADÍSTICAS', { fontFamily: FONT_IMPACT, fontSize: '52px', color: INK, stroke: CSS.ink, strokeThickness: 6 });
+    this.add.text(68, 92, 'Tus marcas se guardan automáticamente en este navegador.', { fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: GOLD });
     this.content = this.add.container(0, 0);
     this.input.keyboard!.on('keydown-ESC', () => {
       if (this.confirmingReset) { this.confirmingReset = false; this.render(); } else this.back();
@@ -61,21 +66,24 @@ export class StatsScene extends Phaser.Scene {
 
   private back(): void { this.scene.start('MenuScene', this.returnData); }
 
-  private text(x: number, y: number, value: string, size = 20, color = INK, bold = false) {
+  private text(x: number, y: number, value: string, size = 20, color: string = INK, bold = false) {
     const t = this.add.text(x, y, value, { fontFamily: FONT_UI, fontSize: size + 'px', color, fontStyle: bold ? 'bold' : 'normal' });
     this.content.add(t);
     return t;
   }
 
   private button(x: number, y: number, width: number, label: string, color: number, action: () => void) {
-    const height = isTouchDevice(this.game) ? GAME_CONFIG.TOUCH.MIN_TARGET : 40;
-    const bg = this.add.rectangle(x, y, width, height, color, 0.92).setOrigin(0, 0.5)
-      .setStrokeStyle(2, 0x7fd4ff, 0.7).setInteractive({ useHandCursor: true });
-    bg.on('pointerover', () => bg.setStrokeStyle(2, 0xffb02e, 1));
-    bg.on('pointerout', () => bg.setStrokeStyle(2, 0x7fd4ff, 0.7));
+    const height = isTouchDevice(this.game) ? GAME_CONFIG.TOUCH.MIN_TARGET : 44;
+    hardShadow(this, x + width / 2, y, width, height, 4).forEach(s => this.content.add(s));
+    const primary = color === C.primary;
+    const bg = this.add.rectangle(x, y, width, height, color, 0.95).setOrigin(0, 0.5)
+      .setStrokeStyle(primary ? 2.5 : 1.5, primary ? C.gold : C.ivory, primary ? 1 : 0.7)
+      .setInteractive({ useHandCursor: true });
+    bg.on('pointerover', () => bg.setStrokeStyle(2.5, C.gold, 1));
+    bg.on('pointerout', () => bg.setStrokeStyle(primary ? 2.5 : 1.5, primary ? C.gold : C.ivory, primary ? 1 : 0.7));
     bg.on('pointerdown', action);
     const txt = this.add.text(x + width / 2, y, label, {
-      fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: INK,
+      fontFamily: primary ? FONT_IMPACT : FONT_UI, fontSize: primary ? '22px' : '17px', fontStyle: primary ? 'normal' : 'bold', color: INK,
     }).setOrigin(0.5);
     this.content.add([bg, txt]);
   }
@@ -129,10 +137,10 @@ export class StatsScene extends Phaser.Scene {
       .setName('stats-caida-extra');
 
     // Clickable actions clear of both columns and the help footer.
-    this.button(leftX, 616, 170, 'Volver', 0x2f86f0, () => this.back());
-    this.button(leftX + 190, 616, this.confirmingReset ? 290 : 230,
+    this.button(leftX, 616, 180, '‹  Volver', C.primary, () => this.back());
+    this.button(leftX + 196, 616, this.confirmingReset ? 290 : 236,
       this.confirmingReset ? 'Confirmar borrado' : 'Borrar estadísticas',
-      this.confirmingReset ? 0xc23838 : 0x1a4ca0, () => this.reset());
+      this.confirmingReset ? C.secondary : C.ink, () => this.reset());
 
     this.text(leftX, 676, this.confirmingReset
       ? 'Pulsa Supr otra vez para borrar todas las estadísticas · Esc cancela'

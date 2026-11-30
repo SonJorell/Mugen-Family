@@ -9,7 +9,7 @@ import { keyLabel, loadBindings } from '../input/Bindings';
 import type { KeyBindings } from '../input/InputMapping';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { GameAudio } from '../systems/GameAudio';
-import { drawArcadeBackdrop } from '../ui/PanelChrome';
+import { drawArcadeBackdrop, hardShadow } from '../ui/PanelChrome';
 import { isTouchDevice } from '../ui/TouchControls';
 import { FONT_IMPACT, FONT_UI } from '../ui/fonts';
 import { C, CSS } from '../ui/theme';
@@ -169,77 +169,83 @@ export class TutorialScene extends Phaser.Scene {
     const W = GAME_CONFIG.WIDTH, step = this.steps[this.stepIndex], touch = isTouchDevice(this.game);
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => { this.content.add(o); return o; };
 
-    add(this.add.text(96, 34, '¿CÓMO JUGAR?', { fontFamily: FONT_IMPACT, fontSize: '52px', color: CSS.ivory }));
-    add(this.add.text(98, 96, step.badge, { fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: '#ffb02e' })
+    add(this.add.text(64, 28, '¿CÓMO JUGAR?', { fontFamily: FONT_IMPACT, fontSize: '52px', color: CSS.ivory, stroke: CSS.ink, strokeThickness: 6 }));
+    add(this.add.text(68, 92, step.badge, { fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: CSS.gold })
       .setName('tutorial-badge'));
 
-    // Main card
-    const cardW = 1088, cardH = 386, cx = W / 2, cy = 338;
-    add(this.add.rectangle(cx, cy, cardW, cardH, 0x081c42, 0.82).setStrokeStyle(3, step.accent, 0.92));
+    // Main Arica dark glass card with hard Sumi-Ink shadow
+    const cardW = 1088, cardH = 382, cx = W / 2, cy = 338;
+    hardShadow(this, cx, cy, cardW, cardH, 6).forEach(add);
+    add(this.add.rectangle(cx, cy, cardW, cardH, C.ink, 0.88).setStrokeStyle(3, step.accent, 0.92));
     add(this.add.rectangle(cx, cy - cardH / 2 + 4, cardW - 6, 8, step.accent, 0.95));
 
-    add(this.add.text(cx - cardW / 2 + 40, cy - cardH / 2 + 30, step.title, {
-      fontFamily: FONT_IMPACT, fontSize: '36px', color: CSS.ivory,
+    add(this.add.text(cx - cardW / 2 + 40, cy - cardH / 2 + 28, step.title, {
+      fontFamily: FONT_IMPACT, fontSize: '36px', color: CSS.ivory, stroke: CSS.ink, strokeThickness: 4,
     }).setName('tutorial-title'));
 
     step.bullets.forEach((line, i) => {
-      const y = cy - cardH / 2 + 96 + i * 54;
+      const y = cy - cardH / 2 + 94 + i * 54;
       add(this.add.circle(cx - cardW / 2 + 52, y + 12, 6, step.accent));
       add(this.add.text(cx - cardW / 2 + 74, y, line, {
-        fontFamily: FONT_UI, fontSize: '21px', color: '#eef4f8', wordWrap: { width: cardW - 116 },
+        fontFamily: FONT_UI, fontSize: '21px', color: '#f3eee8', wordWrap: { width: cardW - 116 },
       }));
     });
 
     // Key strip
-    add(this.add.rectangle(cx, cy + 92, cardW - 76, 52, 0x04122d, 0.92).setStrokeStyle(1, 0x7fd4ff, 0.55));
+    add(this.add.rectangle(cx, cy + 92, cardW - 76, 52, 0x1a1c24, 0.96).setStrokeStyle(1.5, C.gold, 0.65));
     add(this.add.text(cx, cy + 92, step.keys, {
-      fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: '#7fd4ff', align: 'center', wordWrap: { width: cardW - 104 },
+      fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: CSS.tertiary, align: 'center', wordWrap: { width: cardW - 104 },
     }).setOrigin(0.5).setName('tutorial-keys'));
 
     add(this.add.text(cx, cy + 148, step.tip, {
-      fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'italic', color: '#ffb02e', align: 'center', wordWrap: { width: cardW - 96 },
+      fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'italic', color: CSS.gold, align: 'center', wordWrap: { width: cardW - 96 },
     }).setOrigin(0.5));
 
-    // Step indicator dots (clickable)
-    const dotY = 562;
+    // Step indicator dots (clickable on desktop; touch uses the large Prev/Next buttons)
+    const dotY = 556;
     this.steps.forEach((s, i) => {
       const dx = cx + (i - (this.steps.length - 1) / 2) * 34;
       const active = i === this.stepIndex;
-      const dot = add(this.add.circle(dx, dotY, active ? 10 : 7, active ? s.accent : 0x5c738f, active ? 1 : 0.75)
-        .setStrokeStyle(active ? 2 : 0, 0xffffff, 0.9)
-        .setName(`tutorial-dot-${i}`).setInteractive({ useHandCursor: true }));
-      dot.on('pointerdown', () => { this.stepIndex = i; playUiSound(this, 'menu-move', 0.35); this.render(); });
+      const dot = add(this.add.circle(dx, dotY, active ? 10 : 7, active ? s.accent : 0x565c68, active ? 1 : 0.75)
+        .setStrokeStyle(active ? 2 : 0, C.ivory, 0.9)
+        .setName(`tutorial-dot-${i}`));
+      if (!touch) {
+        dot.setInteractive({ useHandCursor: true });
+        dot.on('pointerdown', () => { this.stepIndex = i; playUiSound(this, 'menu-move', 0.35); this.render(); });
+      }
     });
 
     // Action buttons
-    const btnH = touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 50, btnY = 632;
-    const makeBtn = (x: number, w: number, label: string, fill: number, name: string, onClick: () => void, disabled = false) => {
-      const bg = add(this.add.rectangle(x, btnY, w, btnH, fill, disabled ? 0.25 : 0.9).setOrigin(0.5)
-        .setStrokeStyle(2, disabled ? 0x5c738f : 0x7fd4ff, disabled ? 0.4 : 0.9).setName(name));
+    const btnH = touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 50, btnY = 626;
+    const makeBtn = (x: number, w: number, label: string, fill: number, name: string, onClick: () => void, disabled = false, primary = false, accent?: number) => {
+      hardShadow(this, x, btnY, w, btnH, 4).forEach(add);
+      const stroke = disabled ? 0x565c68 : primary ? C.gold : accent ?? C.ivory;
+      const bg = add(this.add.rectangle(x, btnY, w, btnH, fill, disabled ? 0.3 : primary ? 1 : 0.9).setOrigin(0.5)
+        .setStrokeStyle(primary ? 2.5 : 1.5, stroke, disabled ? 0.35 : 0.9).setName(name));
       if (!disabled) {
         bg.setInteractive({ useHandCursor: true });
-        bg.on('pointerover', () => bg.setStrokeStyle(2, 0xffb02e, 1));
-        bg.on('pointerout', () => bg.setStrokeStyle(2, 0x7fd4ff, 0.9));
+        bg.on('pointerover', () => bg.setStrokeStyle(2.5, C.gold, 1));
+        bg.on('pointerout', () => bg.setStrokeStyle(primary ? 2.5 : 1.5, stroke, 0.9));
         bg.on('pointerdown', onClick);
       }
       add(this.add.text(x, btnY, label, {
-        fontFamily: FONT_IMPACT, fontSize: '24px', color: disabled ? '#7d8a96' : CSS.ivory,
+        fontFamily: FONT_IMPACT, fontSize: '23px', color: disabled ? '#7d8590' : primary ? CSS.white : CSS.ivory,
       }).setOrigin(0.5));
     };
 
-    makeBtn(196, 180, 'Volver', 0x1a4ca0, 'tutorial-back', () => this.back());
-    makeBtn(456, 200, '‹ Anterior', 0x1f6fd6, 'tutorial-prev', () => this.goStep(-1), this.stepIndex === 0);
+    makeBtn(196, 180, '‹ Volver', C.ink, 'tutorial-back', () => this.back());
+    makeBtn(456, 200, '‹ Anterior', C.ink, 'tutorial-prev', () => this.goStep(-1), this.stepIndex === 0, false, C.tertiary);
     if (this.stepIndex < this.steps.length - 1) {
-      makeBtn(686, 200, 'Siguiente ›', C.primary, 'tutorial-next', () => this.goStep(1));
+      makeBtn(686, 200, 'Siguiente ›', C.primary, 'tutorial-next', () => this.goStep(1), false, true);
     } else {
-      makeBtn(686, 220, 'Practicar ahora ›', 0x2aa86b, 'tutorial-practice', () => this.startPractice());
+      makeBtn(686, 224, 'Practicar ahora ▶', C.primary, 'tutorial-practice', () => this.startPractice(), false, true);
     }
-    makeBtn(1036, 260, 'Ir a Práctica', 0x246b4c, 'tutorial-practice-now', () => this.startPractice());
+    makeBtn(1036, 260, 'Ir a Práctica', C.ink, 'tutorial-practice-now', () => this.startPractice(), false, false, C.gold);
 
     if (!touch) {
-      add(this.add.text(96, 686, '← →  Cambiar paso     Enter  Siguiente / Practicar     Esc  Volver', {
-        fontFamily: FONT_UI, fontSize: '15px', color: '#d3dce2',
-      }));
+      add(this.add.text(W / 2, 696, '← →  Cambiar paso     Enter  Siguiente / Practicar     Esc  Volver', {
+        fontFamily: FONT_UI, fontSize: '15px', color: '#d8d2cc',
+      }).setOrigin(0.5));
     }
   }
 }

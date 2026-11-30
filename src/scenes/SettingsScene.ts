@@ -12,7 +12,8 @@ import { canVibrate, DeviceSettings, loadDeviceSettings, saveDeviceSettings, ste
 
 const TOUCH = GAME_CONFIG.TOUCH;
 import { FONT_UI, FONT_IMPACT } from '../ui/fonts';
-import { drawArcadeBackdrop } from '../ui/PanelChrome';
+import { drawArcadeBackdrop, hardShadow } from '../ui/PanelChrome';
+import { C, CSS } from '../ui/theme';
 
 /** Tabs of the settings screen; each row names its page. */
 const PAGES = ['Pantalla y audio', 'Música y teclas', 'Táctil y calidad'] as const;
@@ -163,23 +164,24 @@ export class SettingsScene extends Phaser.Scene {
       { label: 'Volver', value: () => '', activate: () => this.back() },
     ];
 
-    drawArcadeBackdrop(this, 0.84);
+    drawArcadeBackdrop(this, 0.8);
     const touch = isTouchDevice(this.game);
-    this.add.text(96, 32, 'CONFIGURACIÓN', { fontFamily: FONT_IMPACT, fontSize: '56px', color: '#fff7ec' });
-    this.add.text(100, 102, touch ? 'Toca una pestaña y luego la fila; − y + ajustan. Se guarda solo.' : 'Pantalla, audio y teclas. Los cambios se guardan solos.', {
-      fontFamily: FONT_UI, fontSize: '19px', color: '#7fd4ff',
+    this.add.text(64, 28, 'CONFIGURACIÓN', { fontFamily: FONT_IMPACT, fontSize: '52px', color: CSS.ivory, stroke: CSS.ink, strokeThickness: 6 });
+    this.add.text(68, 92, touch ? 'Toca una pestaña y luego la fila; − y + ajustan. Se guarda solo.' : 'Pantalla, audio, teclas y celular. Los cambios se guardan solos.', {
+      fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: CSS.gold,
     });
 
     // Rows live on pages (tabs) so every row can be tall enough for a thumb; arrow keys still walk
     // through all of them in order and the page follows the selected row.
-    const rowH = touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 60, pitch = rowH + 10, firstY = touch ? 244 : 254;
+    const rowH = touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 58, pitch = rowH + 10, firstY = touch ? 244 : 254;
     const backIndex = this.rows.length - 1;
     this.pages = PAGES.map((title, page) => {
       const container = this.add.container(0, 0);
-      const x = 96 + page * 330;
-      const tab = this.add.rectangle(x, 170, 316, rowH, 0x0c1c29, 0.8).setOrigin(0, 0.5).setName(`settings-tab-${page}`)
+      const x = 96 + page * 336;
+      hardShadow(this, x + 160, 170, 320, rowH, 4);
+      const tab = this.add.rectangle(x, 170, 320, rowH, C.ink, 0.86).setOrigin(0, 0.5).setName(`settings-tab-${page}`)
         .setInteractive({ useHandCursor: true });
-      const label = this.add.text(x + 158, 170, title, { fontFamily: FONT_UI, fontSize: '20px', fontStyle: 'bold', color: '#d3dce2' }).setOrigin(0.5);
+      const label = this.add.text(x + 160, 170, title, { fontFamily: FONT_UI, fontSize: '19px', fontStyle: 'bold', color: CSS.ivory }).setOrigin(0.5);
       tab.on('pointerdown', () => { this.selectedIndex = this.rows.findIndex(row => row.page === page); this.refresh(); });
       return { container, tab, label };
     });
@@ -188,20 +190,22 @@ export class SettingsScene extends Phaser.Scene {
       const back = i === backIndex;
       const n = slot.get(row.page ?? -1) ?? 0; slot.set(row.page ?? -1, n + 1);
       // «Volver» sits in the top-right corner, outside the pages.
-      const y = back ? 66 : firstY + n * pitch, left = back ? 964 : 96, width = back ? 220 : 1088;
-      const bg = this.add.rectangle(left, y, width, back ? Math.max(rowH, 64) : rowH, 0x1f6fd6, 0.4).setOrigin(0, 0.5)
+      const y = back ? 64 : firstY + n * pitch, left = back ? 996 : 96, width = back ? 220 : 1088;
+      const h = back ? Math.max(rowH, 56) : rowH;
+      if (back) hardShadow(this, left + width / 2, y, width, h, 4);
+      const bg = this.add.rectangle(left, y, width, h, back ? C.primary : C.ink, back ? 0.96 : 0.76).setOrigin(0, 0.5)
         .setName(`settings-row-${i}`).setInteractive({ useHandCursor: true });
-      const label = this.add.text(back ? left + width / 2 : 120, y, row.label, {
-        fontFamily: back ? FONT_IMPACT : FONT_UI, fontSize: back ? '26px' : '22px', color: '#fff7ec',
+      const label = this.add.text(back ? left + width / 2 : 120, y, back ? '‹  Volver' : row.label, {
+        fontFamily: back ? FONT_IMPACT : FONT_UI, fontSize: back ? '25px' : '21px', fontStyle: back ? 'normal' : 'bold', color: CSS.ivory,
       }).setOrigin(back ? 0.5 : 0, 0.5);
       const value = this.add.text(row.level ? 760 : 1160, y, '', {
-        fontFamily: FONT_UI, fontSize: '22px', fontStyle: 'bold', color: '#7fd4ff',
+        fontFamily: FONT_UI, fontSize: '21px', fontStyle: 'bold', color: CSS.tertiary,
       }).setOrigin(1, 0.5);
       const objects: (typeof this.rowObjects)[number] = { bg, label, value };
       const parts: Phaser.GameObjects.GameObject[] = [bg, label, value];
       if (row.level) {
-        objects.barBack = this.add.rectangle(780, y, 150, 10, 0x2f86f0).setOrigin(0, 0.5);
-        objects.bar = this.add.rectangle(780, y, 150, 10, 0x7fd4ff).setOrigin(0, 0.5);
+        objects.barBack = this.add.rectangle(780, y, 150, 10, 0x262934).setOrigin(0, 0.5).setStrokeStyle(1, C.ivory, 0.25);
+        objects.bar = this.add.rectangle(780, y, 150, 10, C.tertiary).setOrigin(0, 0.5);
         parts.push(objects.barBack, objects.bar,
           this.smallButton(1012, y, rowH, '−', `settings-minus-${i}`, () => { this.selectedIndex = i; row.adjust!(-1); this.refresh(); }),
           this.smallButton(1012 + rowH + 16, y, rowH, '+', `settings-plus-${i}`, () => { this.selectedIndex = i; row.adjust!(1); this.refresh(); }));
@@ -217,9 +221,9 @@ export class SettingsScene extends Phaser.Scene {
       this.rowObjects.push(objects);
     });
 
-    if (!touch) this.add.text(96, 690, '↑ ↓  Elegir     ← →  Ajustar     Enter  Cambiar     Esc  Volver', {
-      fontFamily: FONT_UI, fontSize: '16px', color: '#d3dce2',
-    });
+    if (!touch) this.add.text(640, 696, '↑ ↓  Elegir     ← →  Ajustar     Enter  Cambiar     Esc  Volver', {
+      fontFamily: FONT_UI, fontSize: '15px', color: '#d8d2cc',
+    }).setOrigin(0.5);
 
     const key = (name: string, action: () => void) => this.input.keyboard!.on('keydown-' + name, (event: KeyboardEvent) => {
       event.preventDefault(); if (!event.repeat || name === 'LEFT' || name === 'RIGHT' || name === 'A' || name === 'D') action();
@@ -247,8 +251,8 @@ export class SettingsScene extends Phaser.Scene {
   /** Square − / + button as tall as the row. */
   private smallButton(x: number, y: number, size: number, text: string, name: string, action: () => void): Phaser.GameObjects.Text {
     return this.add.text(x, y, text, {
-      fontFamily: FONT_UI, fontSize: '30px', fontStyle: 'bold', color: '#fff7ec', backgroundColor: '#0e3a80',
-      fixedWidth: size, fixedHeight: size, align: 'center', padding: { x: 0, y: (size - 38) / 2 },
+      fontFamily: FONT_UI, fontSize: '28px', fontStyle: 'bold', color: CSS.ivory, backgroundColor: '#242733',
+      fixedWidth: size, fixedHeight: size, align: 'center', padding: { x: 0, y: (size - 36) / 2 },
     }).setOrigin(0, 0.5).setName(name).setInteractive({ useHandCursor: true }).on('pointerdown', action);
   }
 
@@ -264,17 +268,21 @@ export class SettingsScene extends Phaser.Scene {
     this.pages.forEach((p, i) => {
       const on = i === this.page;
       p.container.setVisible(on);
-      p.tab.setFillStyle(on ? 0x1f6fd6 : 0x0c1c29, on ? 1 : 0.8).setStrokeStyle(on ? 2 : 1, on ? 0x7fd4ff : 0x2c4a60);
-      p.label.setColor(on ? '#7fd4ff' : '#d3dce2');
+      p.tab.setFillStyle(on ? C.primary : C.ink, on ? 0.98 : 0.84).setStrokeStyle(on ? 2.5 : 1.5, on ? C.gold : C.ivory, on ? 1 : 0.35);
+      p.label.setColor(on ? CSS.white : '#d2ccc6');
     });
+    const backIndex = this.rows.length - 1;
     this.rows.forEach((row, i) => {
       const o = this.rowObjects[i]; if (!o) return;
-      const selected = i === this.selectedIndex;
-      o.bg.setFillStyle(selected ? 0x1f6fd6 : 0x1f6fd6, selected ? 0.95 : 0.4);
-      if (selected) o.bg.setStrokeStyle(2, 0x7fd4ff); else o.bg.setStrokeStyle();
-      o.label.setColor(selected ? '#7fd4ff' : '#fff7ec');
-      o.value.setText(row.value());
-      if (o.bar && row.level) o.bar.setDisplaySize(Math.max(1, 150 * Phaser.Math.Clamp(row.level(), 0, 1)), 10);
+      const selected = i === this.selectedIndex, back = i === backIndex;
+      o.bg.setFillStyle(back ? (selected ? C.primary : C.ink) : C.ink, selected ? 0.96 : 0.72);
+      o.bg.setStrokeStyle(selected ? 2.5 : 1.5, selected ? C.gold : back ? C.ivory : C.ivory, selected ? 1 : back ? 0.65 : 0.2);
+      o.label.setColor(back ? (selected ? CSS.white : CSS.ivory) : selected ? CSS.gold : CSS.ivory);
+      o.value.setColor(selected ? CSS.tertiary : '#c9d7e0').setText(row.value());
+      if (o.bar && row.level) {
+        o.bar.setFillStyle(selected ? C.gold : C.tertiary);
+        o.bar.setDisplaySize(Math.max(1, 150 * Phaser.Math.Clamp(row.level(), 0, 1)), 10);
+      }
     });
   }
 

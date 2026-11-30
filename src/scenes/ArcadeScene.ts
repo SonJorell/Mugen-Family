@@ -11,7 +11,9 @@ import { menuArtKey, playUiSound } from '../config/characters';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { recordArcadeClear } from '../systems/Stats';
 import { GameAudio } from '../systems/GameAudio';
+import { drawArcadeBackdrop, hardShadow } from '../ui/PanelChrome';
 import { FONT_UI, FONT_IMPACT } from '../ui/fonts';
+import { C, CSS } from '../ui/theme';
 
 export type ArcadeView = 'pick' | 'ladder' | 'continue' | 'ending';
 export type ArcadeResult = 'player' | 'opponent' | 'draw';
@@ -22,7 +24,7 @@ interface ArcadeData {
   result?: ArcadeResult;
 }
 
-const INK = '#fff7ec', MUTED = '#e3f1ff', PINK = '#ffb07a', AQUA = '#7fd4ff', GOLD = '#ffb02e';
+const INK = CSS.ivory, MUTED = '#d8d2cc', ACCENT = '#ff8a5c', AQUA = CSS.tertiary, GOLD = CSS.gold;
 
 export class ArcadeScene extends Phaser.Scene {
   view: ArcadeView = 'pick';
@@ -54,9 +56,7 @@ export class ArcadeScene extends Phaser.Scene {
   create(): void {
     isolateSceneKeyboard(this);
     GameAudio.for(this).play('music-menu');
-    const backdrop = this.add.image(640, 360, 'menu_arica_coast');
-    if (backdrop.width > 1) backdrop.setDisplaySize(1280, 720);
-    this.add.rectangle(640, 360, 1280, 720, 0x0e47a8, 0.78);
+    drawArcadeBackdrop(this, 0.78);
     this.content = this.add.container(0, 0);
 
     const key = (name: string, action: () => void) => this.input.keyboard!.on('keydown-' + name, (event: KeyboardEvent) => {
@@ -113,10 +113,10 @@ export class ArcadeScene extends Phaser.Scene {
 
   // ── Views ────────────────────────────────────────────────
 
-  private text(x: number, y: number, value: string, size: number, color = INK, headline = false, origin = 0) {
+  private text(x: number, y: number, value: string, size: number, color: string = INK, headline = false, origin = 0) {
     const t = this.add.text(x, y, value, {
       fontFamily: headline ? FONT_IMPACT : FONT_UI, fontSize: size + 'px', color,
-      stroke: '#0e3a80', strokeThickness: color === '#0e3a80' ? 0 : headline ? 6 : 3, lineSpacing: 6,
+      stroke: CSS.ink, strokeThickness: color === CSS.ink ? 0 : headline ? 5 : 3, lineSpacing: 6,
     }).setOrigin(origin, 0);
     this.content.add(t);
     return t;
@@ -133,21 +133,25 @@ export class ArcadeScene extends Phaser.Scene {
     return image;
   }
 
-  /** A tappable button; on touch screens it is at least TOUCH.MIN_TARGET tall. */
+  /** A tappable arcade button; on touch screens it is at least TOUCH.MIN_TARGET tall. */
   private button(x: number, y: number, width: number, label: string, action: () => void, primary = false, name?: string, height = 48) {
     if (isTouchDevice(this.game)) height = Math.max(height, GAME_CONFIG.TOUCH.MIN_TARGET);
-    const bg = this.add.rectangle(x, y, width, height, primary ? 0xff6a1f : 0x2f86f0).setInteractive({ useHandCursor: true });
+    hardShadow(this, x, y, width, height, 4).forEach(s => this.content.add(s));
+    const bg = this.add.rectangle(x, y, width, height, primary ? C.primary : C.ink, primary ? 1 : 0.88)
+      .setStrokeStyle(primary ? 2.5 : 1.5, primary ? C.gold : C.ivory, primary ? 1 : 0.72)
+      .setInteractive({ useHandCursor: true });
     if (name) bg.setName(name);
+    bg.on('pointerover', () => bg.setStrokeStyle(2.5, C.gold, 1));
+    bg.on('pointerout', () => bg.setStrokeStyle(primary ? 2.5 : 1.5, primary ? C.gold : C.ivory, primary ? 1 : 0.72));
     bg.on('pointerdown', action);
     this.content.add(bg);
-    const t = this.text(x, y, label, primary ? 24 : 20, primary ? '#0e3a80' : INK, primary, 0.5);
+    const t = this.text(x, y, label, primary ? 25 : 19, primary ? CSS.white : INK, primary, 0.5);
     t.setOrigin(0.5, 0.5);
     return bg;
   }
 
   private help(value: string): void {
-    this.content.add(this.add.rectangle(640, 690, 1280, 60, 0x1757c2, 0.95));
-    this.text(640, 678, value, 17, MUTED, false, 0.5);
+    this.text(640, 686, value, 16, MUTED, false, 0.5);
   }
 
   private render(): void {
@@ -159,75 +163,91 @@ export class ArcadeScene extends Phaser.Scene {
   }
 
   private renderPick(): void {
-    this.text(48, 28, 'MODO ARCADE', 46, INK, true);
-    this.text(50, 90, 'Elige a tu luchador y vence a todos los rivales', 19, AQUA);
+    this.text(64, 24, 'MODO ARCADE', 48, INK, true);
+    this.text(68, 86, 'Elige a tu luchador y vence a todos los rivales de Arica', 18, GOLD);
     const spacing = Math.min(340, 1160 / FIGHTER_ROSTER.length);
-    const cardW = spacing - 24;
+    const cardW = spacing - 20;
+    const palette = FIGHTER_PALETTES[this.paletteIndex];
     FIGHTER_ROSTER.forEach((fighter, i) => {
       const x = 640 + (i - (FIGHTER_ROSTER.length - 1) / 2) * spacing, selected = i === this.pickIndex;
-      const card = this.add.rectangle(x, 376, cardW, 436, 0x1757c2, selected ? 0.9 : 0.6)
-        .setStrokeStyle(selected ? 4 : 1, selected ? 0xff6a1f : 0x2f86f0).setInteractive({ useHandCursor: true });
+      hardShadow(this, x, 376, cardW, 432, 5).forEach(s => this.content.add(s));
+      const card = this.add.rectangle(x, 376, cardW, 432, C.ink, selected ? 0.92 : 0.72)
+        .setStrokeStyle(selected ? 4 : 1.5, selected ? C.gold : C.ivory, selected ? 1 : 0.45)
+        .setInteractive({ useHandCursor: true });
       card.on('pointerdown', () => { if (this.pickIndex === i) this.confirm(); else { this.pickIndex = i; this.render(); } });
       this.content.add(card);
-      const image = this.art(x, 502, fighter.id, 305, cardW - 18);
-      if (image && !selected) image.setAlpha(0.55);
-      this.text(x, 510, fighter.name.toUpperCase(), 30, selected ? INK : MUTED, true, 0.5);
-      this.text(x, 548, fighter.power, 16, selected ? AQUA : MUTED, false, 0.5)
+      this.content.add(this.add.rectangle(x, 164, cardW - 4, 6, selected ? C.primary : C.ivory, selected ? 1 : 0.25));
+      const image = this.art(x, 500, fighter.id, 300, cardW - 18);
+      if (image) {
+        if (selected) image.setTint(palette.tint);
+        else image.setAlpha(0.58);
+      }
+      this.text(x, 508, fighter.name.toUpperCase(), 28, selected ? GOLD : MUTED, true, 0.5);
+      this.text(x, 546, fighter.power, 15, selected ? AQUA : MUTED, false, 0.5)
         .setWordWrapWidth(cardW - 18).setAlign('center');
     });
-    const palette = FIGHTER_PALETTES[this.paletteIndex];
-    this.text(640, 616, `Color · ${palette.name}`, 19, PINK, false, 0.5);
+    // Live colour indicator pill with swatch dot
+    const swX = 640;
+    this.content.add(this.add.circle(swX - 88, 628, 9, palette.swatch).setStrokeStyle(2, C.ivory, 0.9));
+    this.text(swX + 8, 616, `Color · ${palette.name}`, 19, GOLD, false, 0.5);
     // Everything the keys do, also by touch: colour, back to the menu (a second tap on a card starts).
-    this.button(870, 66, 260, 'Cambiar color ›', () => this.move(0, 1), false, 'arcade-color');
-    this.button(1150, 66, 200, 'Menú', () => this.back(), false, 'arcade-back');
+    this.button(866, 66, 250, 'Cambiar color ›', () => this.move(0, 1), false, 'arcade-color');
+    this.button(1130, 66, 180, '‹ Menú', () => this.back(), false, 'arcade-back');
     this.help('← →  Luchador     ↑ ↓  Color     Enter  Empezar     Esc  Menú');
   }
 
   private renderLadder(): void {
     const run = this.run!, player = rosterEntry(run.player.characterId);
-    this.text(48, 28, 'MODO ARCADE', 46, INK, true);
-    this.text(50, 90, `${player.name} · ${fighterPalette(run.player).name}` + (run.continues ? `   ·   Continuaciones: ${run.continues}` : ''), 19, PINK);
-    this.art(250, 640, run.player.characterId, 470);
+    this.text(64, 24, 'MODO ARCADE', 48, INK, true);
+    this.text(68, 86, `${player.name} · ${fighterPalette(run.player).name}` + (run.continues ? `   ·   Continuaciones: ${run.continues}` : ''), 18, GOLD);
+    const art = this.art(245, 646, run.player.characterId, 470);
+    if (art) art.setTint(fighterPalette(run.player).tint);
     const startY = 148;
     const rowSpacing = Math.min(88, Math.floor(396 / Math.max(1, this.ladder.length)));
     const rowH = rowSpacing - 8;
     this.ladder.forEach((step, i) => {
       const y = startY + i * rowSpacing, done = i < run.step, current = i === run.step;
-      const row = this.add.rectangle(800, y + rowH / 2, 700, rowH, current ? 0x2a74d9 : 0x1757c2, current ? 0.95 : 0.7)
-        .setStrokeStyle(current ? 3 : 1, current ? 0xff6a1f : 0x2f86f0);
+      hardShadow(this, 800, y + rowH / 2, 700, rowH, 4).forEach(s => this.content.add(s));
+      const row = this.add.rectangle(800, y + rowH / 2, 700, rowH, current ? C.ink : 0x161822, current ? 0.94 : done ? 0.55 : 0.78)
+        .setStrokeStyle(current ? 3 : 1.5, current ? C.primary : done ? C.tertiary : C.ivory, current ? 1 : 0.35);
       this.content.add(row);
+      if (current) this.content.add(this.add.rectangle(453, y + rowH / 2, 6, rowH - 4, C.primary, 1));
       const rival = rosterEntry(step.opponent.characterId);
-      this.text(470, y + 10, done ? '✓' : current ? '▶' : String(i + 1), 28, done ? AQUA : current ? PINK : MUTED, true);
-      this.text(520, y + 5, `vs. ${rival.name.toUpperCase()}` + (step.boss ? '  ·  JEFE FINAL' : ''), 23, current ? INK : done ? MUTED : INK, true);
-      this.text(520, y + 34, `CPU ${GAME_CONFIG.CPU_DIFFICULTY[step.difficulty].label} · ${GAME_CONFIG.STAGES[step.stageIndex].name} · ${fighterPalette(step.opponent).name}`, 15, current ? AQUA : MUTED);
+      this.text(470, y + 8, done ? '✓' : current ? '▶' : String(i + 1), 26, done ? AQUA : current ? GOLD : MUTED, true);
+      this.text(520, y + 4, `vs. ${rival.name.toUpperCase()}` + (step.boss ? '  ·  JEFE FINAL' : ''), 22, current ? GOLD : done ? MUTED : INK, true);
+      this.text(520, y + 32, `CPU ${GAME_CONFIG.CPU_DIFFICULTY[step.difficulty].label} · ${GAME_CONFIG.STAGES[step.stageIndex].name} · ${fighterPalette(step.opponent).name}`, 14.5, current ? AQUA : MUTED);
     });
     const step = this.ladder[run.step];
     const footerY = startY + this.ladder.length * rowSpacing;
-    this.text(800, footerY + 6, `Combate ${run.step + 1} de ${this.ladder.length}`, 20, GOLD, true, 0.5);
-    this.button(800, footerY + 70, 300, step.boss ? '¡Jefe final!' : '¡A pelear!', () => this.confirm(), true, 'arcade-fight');
-    this.button(1150, 66, 200, 'Menú', () => this.back(), false, 'arcade-back');
+    this.text(800, footerY + 4, `Combate ${run.step + 1} de ${this.ladder.length}`, 19, GOLD, true, 0.5);
+    this.button(800, footerY + 66, 310, step.boss ? '¡JEFE FINAL! ▶' : '¡A PELEAR! ▶', () => this.confirm(), true, 'arcade-fight');
+    this.button(1130, 66, 180, '‹ Menú', () => this.back(), false, 'arcade-back');
     this.help('Enter  ¡A pelear!     Esc  Abandonar y volver al menú');
   }
 
   private renderContinue(): void {
     const run = this.run!, step = this.ladder[run.step];
-    this.text(640, 120, 'DERROTA', 90, PINK, true, 0.5);
+    this.text(640, 128, 'DERROTA', 90, ACCENT, true, 0.5);
     this.text(640, 250, `${rosterEntry(step.opponent.characterId).name} te ganó en el combate ${run.step + 1} de ${this.ladder.length}.`, 22, INK, false, 0.5);
-    this.text(640, 300, '¿Continuar?', 44, INK, true, 0.5);
-    this.button(510, 420, 240, 'Continuar', () => this.confirm(), true, 'arcade-continue', 56);
-    this.button(770, 420, 240, 'Menú principal', () => this.back(), false, 'arcade-quit', 56);
-    if (run.continues) this.text(640, 480, `Continuaciones usadas: ${run.continues}`, 18, MUTED, false, 0.5);
+    this.text(640, 304, '¿Continuar?', 44, GOLD, true, 0.5);
+    this.button(504, 424, 248, 'Continuar ▶', () => this.confirm(), true, 'arcade-continue', 56);
+    this.button(776, 424, 248, 'Menú principal', () => this.back(), false, 'arcade-quit', 56);
+    if (run.continues) this.text(640, 488, `Continuaciones usadas: ${run.continues}`, 18, MUTED, false, 0.5);
     this.help('Enter  Continuar desde este combate     Esc  Menú principal');
   }
 
   private renderEnding(): void {
     const run = this.run!, fighter = rosterEntry(run.player.characterId);
-    this.art(330, 680, fighter.id, 600);
-    this.text(620, 70, '¡CAMPEÓN!', 64, GOLD, true);
-    this.text(624, 150, fighter.name.toUpperCase(), 36, PINK, true);
-    this.text(624, 220, fighter.ending, 22, INK).setWordWrapWidth(600);
-    this.text(624, 540, run.continues ? `Completado con ${run.continues} continuación${run.continues === 1 ? '' : 'es'}.` : 'Completado sin continuar. ¡Impecable!', 18, AQUA);
-    this.button(1100, 620, 240, 'Ver créditos', () => this.confirm(), true, 'arcade-credits');
+    const art = this.art(330, 668, fighter.id, 580);
+    if (art) art.setTint(fighterPalette(run.player).tint);
+    hardShadow(this, 900, 355, 620, 460, 6).forEach(s => this.content.add(s));
+    this.content.add(this.add.rectangle(900, 355, 620, 460, C.ink, 0.86).setStrokeStyle(2, C.gold, 0.8));
+    this.content.add(this.add.rectangle(900, 128, 616, 6, C.primary, 1));
+    this.text(624, 146, '¡CAMPEÓN!', 58, GOLD, true);
+    this.text(626, 218, fighter.name.toUpperCase(), 32, ACCENT, true);
+    this.text(626, 272, fighter.ending, 21, INK).setWordWrapWidth(556);
+    this.text(626, 534, run.continues ? `Completado con ${run.continues} continuación${run.continues === 1 ? '' : 'es'}.` : 'Completado sin continuar. ¡Impecable!', 17, AQUA);
+    this.button(1080, 620, 248, 'Ver créditos ▶', () => this.confirm(), true, 'arcade-credits');
     this.help('Enter  Ver créditos');
   }
 }

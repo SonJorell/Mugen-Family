@@ -14,7 +14,7 @@ import type { NetSeat } from '../net/NetHost';
 import type { SlotSetup } from './CaidaLibreScene';
 import type { PlaySetup } from './ModeSelectScene';
 import { platformMap } from '../systems/PlatformWorld';
-import { drawArcadeBackdrop } from '../ui/PanelChrome';
+import { drawArcadeBackdrop, hardShadow } from '../ui/PanelChrome';
 import { ensureFaceTexture } from '../ui/selection/fighterFaces';
 import { SLOT_COLORS } from '../ui/PlatformArena';
 import { FONT_IMPACT, FONT_UI } from '../ui/fonts';
@@ -587,16 +587,26 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
-  private button(x: number, y: number, w: number, label: string, name: string, action: () => void, primary = false, fill?: number): void {
+  private button(x: number, y: number, w: number, label: string, name: string, action: () => void, primary = false, fill?: number, accent?: number): void {
     const h = this.touch ? Math.min(GAME_CONFIG.TOUCH.MIN_TARGET, 58) : 48;
-    const bg = this.add.rectangle(x, y, w, h, fill ?? (primary ? C.primary : 0x1f6fd6), primary || fill !== undefined ? 0.95 : 0.65)
-      .setStrokeStyle(2, 0x7fd4ff, 0.85).setName(name).setInteractive({ useHandCursor: true });
+    const stroke = primary ? C.gold : accent ?? C.ivory;
+    hardShadow(this, x, y, w, h, 4).forEach(s => this.content.add(s));
+    const bg = this.add.rectangle(x, y, w, h, fill ?? (primary ? C.primary : C.ink), primary || fill !== undefined ? 0.96 : 0.88)
+      .setStrokeStyle(primary ? 2.5 : 1.5, stroke, primary ? 1 : 0.72).setName(name).setInteractive({ useHandCursor: true });
+    bg.on('pointerover', () => bg.setStrokeStyle(2.5, C.gold, 1));
+    bg.on('pointerout', () => bg.setStrokeStyle(primary ? 2.5 : 1.5, stroke, primary ? 1 : 0.72));
     bg.on('pointerdown', action);
-    this.content.add([bg, this.add.text(x, y, label, { fontFamily: primary ? FONT_IMPACT : FONT_UI, fontSize: primary ? '24px' : '17px', fontStyle: primary ? 'normal' : 'bold', color: '#ffffff' }).setOrigin(0.5)]);
+    this.content.add([bg, this.add.text(x, y, label, {
+      fontFamily: primary ? FONT_IMPACT : FONT_UI, fontSize: primary ? '24px' : '16.5px', fontStyle: primary ? 'normal' : 'bold',
+      color: primary ? CSS.white : CSS.ivory,
+    }).setOrigin(0.5)]);
   }
 
   private text(x: number, y: number, value: string, size = 20, color: string = CSS.ivory, name?: string): Phaser.GameObjects.Text {
-    const t = this.add.text(x, y, value, { fontFamily: FONT_UI, fontSize: `${size}px`, fontStyle: 'bold', color, align: 'center', wordWrap: { width: 1000 } }).setOrigin(0.5);
+    const t = this.add.text(x, y, value, {
+      fontFamily: FONT_UI, fontSize: `${size}px`, fontStyle: 'bold', color, align: 'center', wordWrap: { width: 1000 },
+      stroke: CSS.ink, strokeThickness: 3,
+    }).setOrigin(0.5);
     if (name) t.setName(name);
     this.content.add(t);
     return t;
@@ -607,72 +617,79 @@ export class LobbyScene extends Phaser.Scene {
     this.syncCodeInput(this.view === 'join');
     this.syncNickInput(this.editingNick);
     const W = GAME_CONFIG.WIDTH, mode = this.setup.kind === 'classic' ? 'COMBATE CLÁSICO' : 'CAÍDA LIBRE';
-    this.content.add(this.add.text(72, 24, `EN RED · ${mode}`, { fontFamily: FONT_IMPACT, fontSize: '42px', color: '#fff7ec' }));
+    this.content.add(this.add.text(64, 24, `EN RED · ${mode}`, {
+      fontFamily: FONT_IMPACT, fontSize: '46px', color: CSS.ivory, stroke: CSS.ink, strokeThickness: 6,
+    }));
     const subtitle = this.isP2p
-      ? 'Conexión directa P2P (misma Wi-Fi o internet) · Sin servidor que encender.'
-      : 'Red local activa · Crea una sala o únete a una en la misma Wi-Fi.';
-    this.content.add(this.add.text(74, 78, subtitle, { fontFamily: FONT_UI, fontSize: '17px', color: '#7fd4ff' }));
+      ? 'Conexión directa P2P (misma Wi-Fi o internet) · Sin servidor que encender'
+      : 'Red local activa · Crea una sala o únete a una en la misma Wi-Fi';
+    this.content.add(this.add.text(68, 86, subtitle, { fontFamily: FONT_UI, fontSize: '17px', fontStyle: 'bold', color: CSS.gold }));
     // Nickname pill top-right (tap to set your player name).
     if (!this.editingNick && this.view !== 'connecting' && this.view !== 'offline') {
-      this.button(W - 150, 52, 230, `Apodo: ${this.nickname || 'Definir'}`, 'lobby-nick', () => { this.editingNick = true; this.render(); }, false, 0x16314d);
+      this.button(W - 156, 58, 232, `Apodo: ${this.nickname || 'Definir'}`, 'lobby-nick', () => { this.editingNick = true; this.render(); }, false, C.ink, C.tertiary);
     }
-    if (this.error) this.text(W / 2, 114, this.error, 18, '#ffb02e', 'lobby-error');
-    else if (this.notice) this.text(W / 2, 114, this.notice, 18, '#8ef0b0', 'lobby-notice');
+    if (this.error) this.text(W / 2, 114, this.error, 17, CSS.gold, 'lobby-error');
+    else if (this.notice) this.text(W / 2, 114, this.notice, 17, '#8ef0b0', 'lobby-notice');
     if (this.view === 'connecting') { this.text(W / 2, 330, 'Preparando conexión en red…', 26); return; }
     if (this.view === 'offline') {
       this.text(W / 2, 300, 'Sin conexión para jugar en red.', 28, CSS.ivory, 'lobby-offline');
-      this.text(W / 2, 375, 'Conéctate a Wi-Fi / internet para usar salas P2P con código,\no ejecuta «npm run lan» en un PC local para jugar en red sin internet.', 19, '#d3dce2');
-      this.button(W / 2, 520, 300, 'Volver', 'lobby-back', () => this.back());
+      this.text(W / 2, 375, 'Conéctate a Wi-Fi / internet para usar salas P2P con código,\no ejecuta «npm run lan» en un PC local para jugar en red sin internet.', 19, '#d8d2cc');
+      this.button(W / 2, 520, 300, '‹  Volver', 'lobby-back', () => this.back());
       return;
     }
     if (this.view === 'menu' || this.view === 'join') {
-      this.button(W / 2 - 230, 195, 380, 'Crear sala', 'lobby-create', () => this.createRoom(), true);
-      this.button(W / 2 + 230, 195, 380, 'Unirse con código', 'lobby-join', () => { this.view = 'join'; this.typed = ''; this.joiningCode = ''; this.render(); this.codeInput?.focus(); });
+      this.button(W / 2 - 220, 198, 380, 'Crear sala  ▶', 'lobby-create', () => this.createRoom(), true);
+      this.button(W / 2 + 220, 198, 380, 'Unirse con código', 'lobby-join', () => { this.view = 'join'; this.typed = ''; this.joiningCode = ''; this.render(); this.codeInput?.focus(); }, false, C.ink, C.tertiary);
       if (this.view === 'join') {
         if (this.joiningCode) {
-          this.text(W / 2, 350, `Conectando a la sala ${this.joiningCode}…`, 22, '#ffb02e', 'lobby-code');
+          this.text(W / 2, 350, `Conectando a la sala ${this.joiningCode}…`, 22, CSS.gold, 'lobby-code');
         } else {
-          this.text(W / 2, 345, `Código: ${this.typed.padEnd(4, '_')}   (escribe las 4 letras o pega un enlace)`, 20, '#ffb02e', 'lobby-code');
-          this.button(W / 2 - 140, 425, 220, 'Pegar código', 'lobby-paste', () => this.pasteCode());
-          if (this.typed.length === 4) this.button(W / 2 + 140, 425, 240, 'Entrar', 'lobby-join-submit', () => this.join(this.typed), true);
+          this.text(W / 2, 345, `Código: ${this.typed.padEnd(4, '_')}   (escribe las 4 letras o pega un enlace)`, 20, CSS.gold, 'lobby-code');
+          this.button(W / 2 - 140, 428, 220, 'Pegar código', 'lobby-paste', () => this.pasteCode(), false, C.ink, C.gold);
+          if (this.typed.length === 4) this.button(W / 2 + 140, 428, 240, 'Entrar  ▶', 'lobby-join-submit', () => this.join(this.typed), true);
         }
       } else if (this.isP2p) {
-        this.text(W / 2, 360, 'Crea una sala para obtener un código de 4 letras o un enlace directo\ny compártelo con quienes estén en tu misma Wi-Fi (o en otra casa).', 21, '#d3dce2');
+        hardShadow(this, W / 2, 382, 820, 130, 5).forEach(s => this.content.add(s));
+        this.content.add(this.add.rectangle(W / 2, 382, 820, 130, C.ink, 0.82).setStrokeStyle(1.5, C.gold, 0.45));
+        this.content.add(this.add.rectangle(W / 2, 320, 816, 4, C.tertiary, 0.9));
+        this.text(W / 2, 382, 'Crea una sala para obtener un código de 4 letras o un enlace directo\ny compártelo con quienes estén en tu misma Wi-Fi (o en otra casa).', 20, '#e8e2dc');
       } else {
-        this.text(W / 2, 340, this.rooms.length ? 'Salas abiertas en la red' : 'Todavía no hay salas abiertas', 20, '#7fd4ff');
+        this.text(W / 2, 318, this.rooms.length ? 'SALAS ABIERTAS EN LA RED' : 'Todavía no hay salas abiertas en la red local', 19, CSS.tertiary);
         this.rooms.slice(0, 4).forEach((room, i) => {
-          const label = `${room.code} · ${room.kind === 'caidaLibre' ? 'Caída Libre' : 'Clásico'} · ${room.players}/${room.max}`;
-          this.button(W / 2, 400 + i * (this.touch ? 74 : 60), 560, label, `lobby-room-${room.code}`, () => this.join(room.code));
+          const label = `${room.code}  ·  ${room.kind === 'caidaLibre' ? 'Caída Libre' : 'Clásico'}  ·  ${room.players}/${room.max} jugadores`;
+          this.button(W / 2, 382 + i * (this.touch ? 74 : 58), 580, label, `lobby-room-${room.code}`, () => this.join(room.code), false, C.ink, C.tertiary);
         });
       }
-      this.button(170, 660, 220, 'Volver', 'lobby-back', () => this.back());
+      this.button(170, 626, 220, '‹  Volver', 'lobby-back', () => this.back());
       return;
     }
     // In a room.
     const client = this.client!;
-    this.text(W / 2 - 125, 146, `Sala ${client.code}`, 38, '#ffb02e', 'lobby-room-code');
-    this.button(W / 2 + 145, 146, 220, 'Copiar enlace', 'lobby-copy', () => this.copyInvite());
+    this.text(W / 2 - 140, 152, `SALA ${client.code}`, 36, CSS.gold, 'lobby-room-code');
+    this.button(W / 2 + 135, 152, 220, 'Copiar enlace', 'lobby-copy', () => this.copyInvite(), false, C.ink, C.gold);
     if (this.isHost) {
-      this.button(W / 2 + 395, 146, 230, `Modo: ${this.setup.kind === 'classic' ? 'Clásico' : 'Caída Libre'}`, 'lobby-mode', () => this.toggleMode(), false, 0x2c4b6e);
+      this.button(W / 2 + 390, 152, 240, `Modo: ${this.setup.kind === 'classic' ? 'Clásico' : 'Caída Libre'}`, 'lobby-mode', () => this.toggleMode(), false, C.ink, C.tertiary);
     }
-    this.text(W / 2, 188, this.isHost ? 'Comparte el código o enlace directo. Puedes cambiar de modo aquí mismo.' : 'Elige tu luchador, tu color y pulsa «Listo».', 16, '#d3dce2');
+    this.text(W / 2, 194, this.isHost ? 'Comparte el código o enlace directo. Puedes cambiar de modo aquí mismo.' : 'Elige tu luchador, tu color y pulsa «Listo».', 15.5, '#d8d2cc');
     client.players.forEach((p, i) => {
-      const x = W / 2 + (i - (client.players.length - 1) / 2) * 190, y = 278, id = this.picks[p.id] ?? FIGHTER_ROSTER[0].id;
+      const x = W / 2 + (i - (client.players.length - 1) / 2) * 194, y = 286, id = this.picks[p.id] ?? FIGHTER_ROSTER[0].id;
       const pal = FIGHTER_PALETTES.find(pl => pl.id === (this.palettes[p.id] ?? 'original')) ?? FIGHTER_PALETTES[0];
       const color = SLOT_COLORS[i % SLOT_COLORS.length];
       const isReady = !p.host && !!this.ready[p.id];
-      this.content.add(this.add.rectangle(x, y, 174, 150, C.ink, 0.72).setStrokeStyle(p.id === client.you ? 5 : 2, isReady ? 0x6ef293 : color));
+      hardShadow(this, x, y, 178, 152, 4).forEach(s => this.content.add(s));
+      this.content.add(this.add.rectangle(x, y, 178, 152, C.ink, 0.88).setStrokeStyle(p.id === client.you ? 3.5 : 2, isReady ? 0x6ef293 : p.id === client.you ? C.gold : color));
+      this.content.add(this.add.rectangle(x, y - 73, 174, 5, isReady ? 0x6ef293 : color, 1));
       const face = ensureFaceTexture(this, id);
-      if (face) this.content.add(this.add.image(x, y - 22, face).setDisplaySize(84, 84).setTint(pal.tint));
+      if (face) this.content.add(this.add.image(x, y - 20, face).setDisplaySize(84, 84).setTint(pal.tint));
       const who = this.names[p.id] || `J${i + 1}`;
       this.text(x, y + 36, `${who} · ${rosterEntry(id).name}${p.host ? ' ★' : ''}`, 14);
-      this.text(x, y + 57, isReady ? `${pal.name} · ✓ Listo` : `${pal.name}${p.id === client.you ? ' · tú' : ''}`, 12, isReady ? '#8ef0b0' : '#7fd4ff');
+      this.text(x, y + 57, isReady ? `${pal.name} · ✓ Listo` : `${pal.name}${p.id === client.you ? ' · tú' : ''}`, 12, isReady ? '#8ef0b0' : CSS.tertiary);
     });
     // Your fighter: tap a face (or ← →).
     const tile = this.touch ? 74 : 66;
     FIGHTER_ROSTER.forEach((f, i) => {
       const x = W / 2 + (i - (FIGHTER_ROSTER.length - 1) / 2) * (tile + 8), y = 418, on = f.id === this.myPick();
-      const frame = this.add.rectangle(x, y, tile, tile, C.ivory, on ? 0.8 : 0.3).setStrokeStyle(on ? 4 : 1, on ? C.primary : C.ivory)
+      const frame = this.add.rectangle(x, y, tile, tile, C.ink, on ? 0.95 : 0.72).setStrokeStyle(on ? 3.5 : 1.5, on ? C.gold : C.ivory, on ? 1 : 0.55)
         .setName(`lobby-pick-${f.id}`).setInteractive({ useHandCursor: true });
       frame.on('pointerdown', () => this.pick(f.id));
       this.content.add(frame);
@@ -682,41 +699,41 @@ export class LobbyScene extends Phaser.Scene {
     const myPalName = FIGHTER_PALETTES.find(pl => pl.id === this.myPalette())?.name ?? 'Original';
     if (this.setup.kind === 'caidaLibre') {
       const totalF = Math.max(this.setup.fighters, client.players.length);
-      this.text(W / 2, 482, `Mapa: ${platformMap(this.map).name} · Objetos: ${ITEM_LABELS[this.itemsMode]} · Vidas: ${this.stocks} · Luchadores: ${totalF}`, 16, '#7fd4ff');
+      this.text(W / 2, 480, `Mapa: ${platformMap(this.map).name}  ·  Objetos: ${ITEM_LABELS[this.itemsMode]}  ·  Vidas: ${this.stocks}  ·  Luchadores: ${totalF}`, 16, CSS.tertiary);
       if (this.isHost) {
-        this.button(W / 2 - 480, 545, 200, 'Cambiar mapa', 'lobby-map', () => { this.map = (this.map + 1) % GAME_CONFIG.PLATFORM.MAPS.length; this.share(); this.render(); });
-        this.button(W / 2 - 260, 545, 210, `Objetos: ${ITEM_LABELS[this.itemsMode]}`, 'lobby-items', () => {
+        this.button(W / 2 - 480, 540, 200, 'Cambiar mapa', 'lobby-map', () => { this.map = (this.map + 1) % GAME_CONFIG.PLATFORM.MAPS.length; this.share(); this.render(); }, false, C.ink, C.tertiary);
+        this.button(W / 2 - 260, 540, 210, `Objetos: ${ITEM_LABELS[this.itemsMode]}`, 'lobby-items', () => {
           this.itemsMode = ITEM_MODES[(ITEM_MODES.indexOf(this.itemsMode) + 1) % ITEM_MODES.length];
           this.share(); this.render();
         });
-        this.button(W / 2 - 45, 545, 190, `Vidas: ${this.stocks}`, 'lobby-stocks', () => {
+        this.button(W / 2 - 45, 540, 190, `Vidas: ${this.stocks}`, 'lobby-stocks', () => {
           const { MIN, MAX } = GAME_CONFIG.PLATFORM.STOCKS;
           this.stocks = this.stocks >= MAX ? MIN : this.stocks + 1;
           this.share(); this.render();
         });
-        this.button(W / 2 + 175, 545, 220, `Luchadores: ${totalF}`, 'lobby-fighters', () => {
+        this.button(W / 2 + 175, 540, 220, `Luchadores: ${totalF}`, 'lobby-fighters', () => {
           const minF = Math.max(2, client.players.length);
           const nextF = totalF >= GAME_CONFIG.PLATFORM.MAX_FIGHTERS ? minF : totalF + 1;
           this.setup = { ...this.setup, fighters: nextF };
           this.share(); this.render();
         });
-        this.button(W / 2 + 410, 545, 210, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
+        this.button(W / 2 + 410, 540, 210, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
       } else {
-        this.button(W / 2 - 140, 545, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
-        this.button(W / 2 + 140, 545, 230, this.myReady() ? '✓ ¡Listo!' : 'Marcar Listo', 'lobby-ready', () => this.toggleReady(), false, this.myReady() ? 0x2a8f55 : 0x1f6fd6);
+        this.button(W / 2 - 140, 540, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
+        this.button(W / 2 + 140, 540, 230, this.myReady() ? '✓ ¡Listo!' : 'Marcar Listo', 'lobby-ready', () => this.toggleReady(), false, this.myReady() ? 0x24854c : C.ink, this.myReady() ? 0x8ef0b0 : C.tertiary);
       }
     } else {
       const stage = GAME_CONFIG.STAGES[this.stageIndex] ?? GAME_CONFIG.STAGES[0];
-      this.text(W / 2, 482, `Escenario: ${stage.name}`, 18, '#7fd4ff');
+      this.text(W / 2, 480, `Escenario: ${stage.name}`, 18, CSS.tertiary);
       if (this.isHost) {
-        this.button(W / 2 - 160, 545, 280, 'Cambiar escenario', 'lobby-stage', () => { this.stageIndex = (this.stageIndex + 1) % GAME_CONFIG.STAGES.length; this.share(); this.render(); });
-        this.button(W / 2 + 160, 545, 250, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
+        this.button(W / 2 - 160, 540, 280, 'Cambiar escenario', 'lobby-stage', () => { this.stageIndex = (this.stageIndex + 1) % GAME_CONFIG.STAGES.length; this.share(); this.render(); }, false, C.ink, C.tertiary);
+        this.button(W / 2 + 160, 540, 250, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
       } else {
-        this.button(W / 2 - 140, 545, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
-        this.button(W / 2 + 140, 545, 230, this.myReady() ? '✓ ¡Listo!' : 'Marcar Listo', 'lobby-ready', () => this.toggleReady(), false, this.myReady() ? 0x2a8f55 : 0x1f6fd6);
+        this.button(W / 2 - 140, 540, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
+        this.button(W / 2 + 140, 540, 230, this.myReady() ? '✓ ¡Listo!' : 'Marcar Listo', 'lobby-ready', () => this.toggleReady(), false, this.myReady() ? 0x24854c : C.ink, this.myReady() ? 0x8ef0b0 : C.tertiary);
       }
     }
-    this.button(W / 2 - 150, 648, 240, 'Salir de la sala', 'lobby-leave', () => this.leaveRoom());
-    if (this.isHost) this.button(W / 2 + 150, 648, 300, '¡A pelear!', 'lobby-start', () => this.start(), true);
+    this.button(W / 2 - 150, 628, 240, 'Salir de la sala', 'lobby-leave', () => this.leaveRoom());
+    if (this.isHost) this.button(W / 2 + 150, 628, 300, '¡A PELEAR!  ▶', 'lobby-start', () => this.start(), true);
   }
 }
