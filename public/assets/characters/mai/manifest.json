@@ -14,10 +14,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 233,
-        "groundY": 241,
+        "sourceBodyHeight": 237,
+        "groundY": 245,
         "alignFeet": true,
-        "sourceAnchorX": 81
+        "sourceAnchorX": 82
       },
       "WALK_FORWARD": {
         "frameRate": 12,
@@ -25,10 +25,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 233,
-        "groundY": 234,
+        "sourceBodyHeight": 237,
+        "groundY": 235,
         "alignFeet": true,
-        "sourceAnchorX": 87
+        "sourceAnchorX": 89
       },
       "WALK_BACKWARD": {
         "frameRate": 11,
@@ -36,10 +36,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 233,
-        "groundY": 235,
+        "sourceBodyHeight": 237,
+        "groundY": 237,
         "alignFeet": true,
-        "sourceAnchorX": 90
+        "sourceAnchorX": 92
       },
       "DASH": {
         "frameRate": 20,
@@ -47,10 +47,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 233,
-        "groundY": 237,
+        "sourceBodyHeight": 237,
+        "groundY": 236,
         "alignFeet": true,
-        "sourceAnchorX": 160
+        "sourceAnchorX": 163
       },
       "CROUCH": {
         "frameRate": 30,
@@ -58,10 +58,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 246,
-        "groundY": 251,
+        "sourceBodyHeight": 245,
+        "groundY": 250,
         "alignFeet": true,
-        "sourceAnchorX": 79
+        "sourceAnchorX": 83
       },
       "JUMP": {
         "frameRate": 10,
@@ -69,10 +69,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 246,
-        "groundY": 254,
+        "sourceBodyHeight": 245,
+        "groundY": 255,
         "alignFeet": false,
-        "sourceAnchorX": 78
+        "sourceAnchorX": 81
       },
       "AIR_PUNCH": {
         "frameRate": 22,
@@ -82,10 +82,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 246,
-        "groundY": 251,
+        "sourceBodyHeight": 245,
+        "groundY": 254,
         "alignFeet": false,
-        "sourceAnchorX": 110
+        "sourceAnchorX": 117
       },
       "AIR_KICK": {
         "frameRate": 22,
@@ -95,10 +95,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 246,
+        "sourceBodyHeight": 245,
         "groundY": 254,
         "alignFeet": false,
-        "sourceAnchorX": 125
+        "sourceAnchorX": 128
       },
       "LIGHT_PUNCH": {
         "frameRate": 22,
@@ -108,10 +108,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 237,
+        "sourceBodyHeight": 236,
         "groundY": 242,
         "alignFeet": true,
-        "sourceAnchorX": 117
+        "sourceAnchorX": 112
       },
       "HEAVY_PUNCH": {
         "frameRate": 22,
@@ -121,10 +121,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 237,
-        "groundY": 243,
+        "sourceBodyHeight": 236,
+        "groundY": 242,
         "alignFeet": true,
-        "sourceAnchorX": 118
+        "sourceAnchorX": 115
       },
       "LIGHT_KICK": {
         "frameRate": 22,
@@ -134,10 +134,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 237,
+        "sourceBodyHeight": 236,
         "groundY": 246,
         "alignFeet": true,
-        "sourceAnchorX": 114
+        "sourceAnchorX": 108
       },
       "HEAVY_KICK": {
         "frameRate": 22,
@@ -147,10 +147,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 237,
+        "sourceBodyHeight": 236,
         "groundY": 244,
         "alignFeet": true,
-        "sourceAnchorX": 122
+        "sourceAnchorX": 126
       },
       "BLOCK": {
         "frameRate": 30,
@@ -158,10 +158,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 250,
+        "sourceBodyHeight": 249,
         "groundY": 255,
         "alignFeet": true,
-        "sourceAnchorX": 82
+        "sourceAnchorX": 86
       },
       "HIT_REACTION": {
         "frameRate": 22,
@@ -169,10 +169,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 250,
-        "groundY": 255,
+        "sourceBodyHeight": 249,
+        "groundY": 254,
         "alignFeet": true,
-        "sourceAnchorX": 87
+        "sourceAnchorX": 99
       },
       "STUN": {
         "frameRate": 10,
@@ -180,10 +180,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 250,
+        "sourceBodyHeight": 249,
         "groundY": 256,
         "alignFeet": true,
-        "sourceAnchorX": 100
+        "sourceAnchorX": 102
       },
       "GET_UP": {
         "frameRate": 12,
@@ -191,10 +191,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 250,
-        "groundY": 255,
+        "sourceBodyHeight": 249,
+        "groundY": 256,
         "alignFeet": true,
-        "sourceAnchorX": 136
+        "sourceAnchorX": 137
       },
       "KNOCKDOWN": {
         "frameRate": 14,
@@ -202,10 +202,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 235,
-        "groundY": 240,
+        "sourceBodyHeight": 239,
+        "groundY": 244,
         "alignFeet": true,
-        "sourceAnchorX": 148
+        "sourceAnchorX": 156
       },
       "DEFEAT": {
         "frameRate": 12,
@@ -213,10 +213,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 235,
-        "groundY": 226,
+        "sourceBodyHeight": 239,
+        "groundY": 228,
         "alignFeet": true,
-        "sourceAnchorX": 175
+        "sourceAnchorX": 174
       },
       "VICTORY": {
         "frameRate": 10,
@@ -224,10 +224,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 235,
-        "groundY": 259,
+        "sourceBodyHeight": 239,
+        "groundY": 263,
         "alignFeet": false,
-        "sourceAnchorX": 99
+        "sourceAnchorX": 104
       },
       "TAUNT": {
         "frameRate": 10,
@@ -235,10 +235,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 235,
-        "groundY": 245,
+        "sourceBodyHeight": 239,
+        "groundY": 249,
         "alignFeet": false,
-        "sourceAnchorX": 105
+        "sourceAnchorX": 103
       },
       "BACK_DASH": {
         "frameRate": 16,
@@ -246,10 +246,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 248,
-        "groundY": 255,
+        "sourceBodyHeight": 247,
+        "groundY": 258,
         "alignFeet": false,
-        "sourceAnchorX": 83
+        "sourceAnchorX": 92
       },
       "CROUCH_BLOCK": {
         "frameRate": 18,
@@ -257,10 +257,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 248,
+        "sourceBodyHeight": 247,
         "groundY": 255,
         "alignFeet": true,
-        "sourceAnchorX": 83
+        "sourceAnchorX": 89
       },
       "CROUCH_LIGHT": {
         "frameRate": 18,
@@ -270,10 +270,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 248,
-        "groundY": 188,
+        "sourceBodyHeight": 247,
+        "groundY": 191,
         "alignFeet": true,
-        "sourceAnchorX": 142
+        "sourceAnchorX": 148
       },
       "SWEEP": {
         "frameRate": 15,
@@ -283,10 +283,10 @@
         "columns": 6,
         "rows": 1,
         "frameCount": 6,
-        "sourceBodyHeight": 248,
-        "groundY": 190,
+        "sourceBodyHeight": 247,
+        "groundY": 187,
         "alignFeet": true,
-        "sourceAnchorX": 143
+        "sourceAnchorX": 148
       },
       "DOUBLE_JUMP": {
         "frameRate": 16,
@@ -294,10 +294,10 @@
         "columns": 4,
         "rows": 2,
         "frameCount": 8,
-        "sourceBodyHeight": 246,
-        "groundY": 261,
+        "sourceBodyHeight": 247,
+        "groundY": 258,
         "alignFeet": false,
-        "sourceAnchorX": 76
+        "sourceAnchorX": 80
       },
       "LANDING": {
         "frameRate": 36,
@@ -305,10 +305,10 @@
         "columns": 4,
         "rows": 2,
         "frameCount": 8,
-        "sourceBodyHeight": 246,
-        "groundY": 251,
+        "sourceBodyHeight": 247,
+        "groundY": 252,
         "alignFeet": true,
-        "sourceAnchorX": 80
+        "sourceAnchorX": 83
       },
       "SPECIAL_ATTACK": {
         "frameRate": 15,
@@ -318,12 +318,12 @@
         "columns": 4,
         "rows": 2,
         "frameCount": 8,
-        "sourceBodyHeight": 247,
-        "groundY": 252,
+        "sourceBodyHeight": 244,
+        "groundY": 249,
         "alignFeet": false,
         "canvasWidth": 768,
         "canvasHeight": 550,
-        "sourceAnchorX": 223
+        "sourceAnchorX": 212
       },
       "BROOM_SPIN": {
         "frameRate": 16,
@@ -331,12 +331,12 @@
         "columns": 4,
         "rows": 2,
         "frameCount": 8,
-        "sourceBodyHeight": 247,
-        "groundY": 253,
+        "sourceBodyHeight": 244,
+        "groundY": 251,
         "alignFeet": false,
         "canvasWidth": 768,
         "canvasHeight": 550,
-        "sourceAnchorX": 197
+        "sourceAnchorX": 174
       },
       "BROOM_FINISH": {
         "frameRate": 16,
@@ -345,11 +345,11 @@
         "rows": 2,
         "frameCount": 8,
         "sourceBodyHeight": 246,
-        "groundY": 262,
+        "groundY": 255,
         "alignFeet": false,
         "canvasWidth": 768,
         "canvasHeight": 550,
-        "sourceAnchorX": 166
+        "sourceAnchorX": 173
       },
       "BROOM_RETURN": {
         "frameRate": 16,
@@ -362,7 +362,7 @@
         "alignFeet": false,
         "canvasWidth": 768,
         "canvasHeight": 550,
-        "sourceAnchorX": 125
+        "sourceAnchorX": 139
       }
     }
   },

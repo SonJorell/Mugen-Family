@@ -82,7 +82,8 @@ test('only a confirmed broom sweep spends full energy on a cinematic, with mirro
       const actor = layer.getByName('mai-world').getByName('mai-caster');
       const frames = [650, 1180, 1660, 2450, 2990, 3800].map(t => {
         s.superMove.update(t - s.superMove.elapsed);
-        return { key: actor.texture.key, flipped: actor.flipX };
+        const spoon = layer.getByName('mai-world').getByName('mai-spoon');
+        return { key: actor.texture.key, flipped: actor.flipX, spoonWidth: spoon?.visible ? Math.abs(spoon.displayWidth) : 0 };
       });
       s.superMove.update(10000);
       const hp = rival.currentHealth;
@@ -100,7 +101,9 @@ test('only a confirmed broom sweep spends full energy on a cinematic, with mirro
   }
   report.sides.forEach((side, i) => {
     expect(side.start).toMatchObject({ active: true, spent: 0, hp: 94 });
-    expect(side.frames.map(f => f.key).join(' ')).toMatch(/SPECIAL_ATTACK.*BROOM_SPIN.*BROOM_FINISH.*BROOM_RETURN/);
+    expect(side.frames.map(f => f.key).join(' ')).toMatch(/SPECIAL_ATTACK.*BROOM_SPIN.*HEAVY_PUNCH/);
+    expect(side.frames[3].spoonWidth).toBeGreaterThan(20);
+    expect(side.frames[4].spoonWidth).toBeGreaterThan(side.frames[3].spoonWidth * 3);
     expect(side.frames.every(f => f.flipped === !!i)).toBe(true);
     expect(side).toMatchObject({ hp: 40, after: 40, clean: true });
   });

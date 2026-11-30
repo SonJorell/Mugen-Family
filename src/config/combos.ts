@@ -48,7 +48,7 @@ export const COMBO_EXAMPLES: Record<string, ComboExample[]> = {
   ],
   mai: [
     { title: 'Paso y barrido', route: ['D+LK', 'D+HK'] },
-    { title: 'Barrida impecable', route: ['LP', 'HP', 'SUPER'], note: 'energía completa, primer escobazo de cerca' },
+    { title: 'Barrida impecable', route: ['LP', 'HP', 'SUPER'], note: 'Conecta el escobazo de cerca para rematar con el cucharón gigante.' },
     { title: 'Entrada con avance', route: ['LP', 'HP', 'DASH', 'LK', 'HK'] },
   ],
 };

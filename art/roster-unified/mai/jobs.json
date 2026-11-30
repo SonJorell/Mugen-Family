@@ -110,71 +110,71 @@
       "act": "Landscape 1536x1024. FOUR evenly-spaced columns by FOUR rows = 16. The broom suits her height and fits fully in each frame, long enough to pass forward beyond her toes. FIRST EIGHT frames (rows 1 and 2) the opening household sweep: first stands in guard holding broom close upright at side; dips shoulders, gathers both hands on the handle, draws back; frame 5 (row 2 col 1) brings the flat green brush into the foreground sweeping rightward just over floor; frame 6 the broadest reach, then follows through, recovers holding it ready. SECOND EIGHT frames (rows 3 and 4) windmill cleaning flourish: starts from low side grip, lifts, rotates hips, pivots through middle, bristles arc at waist level to the RIGHT in frames 5-6, eases out and draws back into guard. Keep the broom shaft moderately foreshortened to fit. Every figure has the same SINGLE green household broom. Full head and both sandals in each pose, no opponents.",
       "roots": [
         [
-          182,
-          252
-        ],
-        [
-          564,
-          252
-        ],
-        [
-          946,
-          252
-        ],
-        [
-          1332,
+          184,
           251
         ],
         [
-          176,
-          507
+          545,
+          252
         ],
         [
-          545,
+          916,
+          253
+        ],
+        [
+          1302,
+          253
+        ],
+        [
+          172,
           506
         ],
         [
-          929,
+          526,
+          505
+        ],
+        [
+          902,
           507
         ],
         [
-          1306,
+          1285,
           507
         ],
         [
-          171,
-          762
+          174,
+          761
         ],
         [
-          552,
-          762
+          545,
+          761
         ],
         [
-          938,
-          762
+          912,
+          761
         ],
         [
-          1322,
-          762
+          1296,
+          761
         ],
         [
-          171,
+          168,
           1018
         ],
         [
-          559,
+          544,
           1018
         ],
         [
-          940,
-          1019
+          916,
+          1018
         ],
         [
-          1330,
-          1020
+          1307,
+          1018
         ]
       ],
-      "bodyHeight": 247
+      "bodyHeight": 244
     },
     {
       "key": "broom-finish",
@@ -190,67 +190,67 @@
       "roots": [
         [
           174,
-          244
+          251
         ],
         [
-          550,
-          244
+          546,
+          250
         ],
         [
-          930,
-          243
+          910,
+          250
         ],
         [
-          1312,
-          243
-        ],
-        [
-          188,
-          500
-        ],
-        [
-          571,
-          500
-        ],
-        [
-          954,
-          500
-        ],
-        [
-          1333,
-          500
+          1283,
+          250
         ],
         [
           190,
-          756
+          506
         ],
         [
           566,
-          755
+          505
         ],
         [
-          938,
-          757
+          930,
+          506
         ],
         [
-          1321,
-          758
+          1315,
+          506
         ],
         [
-          190,
-          1016
+          191,
+          761
         ],
         [
-          575,
-          1018
+          566,
+          759
         ],
         [
-          948,
-          1018
+          930,
+          760
         ],
         [
-          1337,
-          1018
+          1312,
+          763
+        ],
+        [
+          195,
+          1019
+        ],
+        [
+          568,
+          1019
+        ],
+        [
+          926,
+          1019
+        ],
+        [
+          1310,
+          1019
         ]
       ],
       "bodyHeight": 246

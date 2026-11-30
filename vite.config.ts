@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 /**
@@ -41,7 +41,10 @@ function precacheList(): Plugin {
       const files = [...new Set(shell)].sort();
       const hash = createHash('sha1');
       for (const file of files) hash.update(file).update(readFileSync(join(outDir, file)));
-      writeFileSync(join(outDir, 'precache.json'), JSON.stringify({ version: hash.digest('hex').slice(0, 12), files }));
+      const version = hash.digest('hex').slice(0, 12);
+      writeFileSync(join(outDir, 'precache.json'), JSON.stringify({ version, files }));
+      // Browsers only reinstall a changed worker. Tell existing players when the menu art and idle sprites change.
+      appendFileSync(join(outDir, 'sw.js'), `\n// Precache revision: ${version}\n`);
     },
   };
 }

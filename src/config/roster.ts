@@ -132,7 +132,7 @@ export const FIGHTER_ROSTER: readonly RosterEntry[] = [
     heightCm: FIGHTER_HEIGHT_CM.pai,
     description: 'Conecta la barrida y llama al tanque.\nO · Energía al máximo',
     manifestPath: '/assets/characters/pai/manifest.json',
-    superPortraitPath: '/assets/characters/pai-unified/portrait.webp',
+    superPortraitPath: '/assets/characters/pai-unified/super-cutin.webp',
     menuArtPath: '/assets/characters/pai-unified/portrait.webp',
     motto: 'Primero la barrida.\nDespués el tanque.', superName: 'BARRIDA\nBLINDADA',
     victoryQuote: '¡Barrida limpia! El tanque era por si acaso.',

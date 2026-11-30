@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 
-// Brush friction, the wooden handle and a two-note flourish on the cinematic clock.
+// Brush strokes, rising spoon resonance and a low wooden impact on the cinematic clock.
 const rate = 22050, seconds = 4.5, count = Math.round(rate * seconds);
 const wav = Buffer.alloc(44 + count * 2);
 wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8);
@@ -15,6 +15,15 @@ for (let i = 0; i < count; i++) {
   const noise = seed / 2147483648 - 1;
   slow += .095 * (noise - slow); fast += .62 * (noise - fast);
   let v = 0;
+  if (t >= 2.37 && t < 2.99) {
+    const p = (t - 2.37) / .62;
+    v += Math.sin(Math.PI*p)*(.13*Math.sin(tau*(178*p+96*p*p))+.22*(fast-slow)*p);
+  }
+  if (t >= 2.99) {
+    const dt = t - 2.99;
+    v += .72*Math.exp(-dt*10)*Math.sin(tau*(54*dt+1.8*(1-Math.exp(-22*dt)))) +
+      .45*Math.exp(-dt*19)*Math.sin(tau*189*dt) + .60*Math.exp(-dt*7)*slow;
+  }
   for (const hit of [0, 1.43, 2.18, 2.99, 3.79]) {
     const age = t - hit, brush = Math.max(0, 1 - Math.abs(age + .06) / .22);
     v += (fast - slow) * brush * brush * (hit === 3.79 ? .38 : .82);

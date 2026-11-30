@@ -33,3 +33,9 @@ Los PNG fuente están en `tata/`, generados con **ImageGen integrado**, sin CLI.
 Las animaciones incluyen combate, salto, doble salto, caída y recuperación, brindis, montaje y ciclo completo de pedaleo. Bicicleta, manos y pies están dibujados juntos para mantener sus puntos de contacto. El súper se sincroniza con el reloj pausado de combate: empujón (6 de daño), choque (42) y caída (12); al cancelar no quedan capas, sonidos ni daño pendiente. `scripts/generate-bike-sound.mjs` crea el audio original de 6 segundos.
 
 `tests/tata.spec.ts` cubre el selector, energía, bloqueo, evasión, interrupción, ambas orientaciones, pausa, KO, cancelación, colores y CPU/arcade. `scripts/inspect-tata.mjs` captura cada fase en ambas direcciones; acepta `GAME_URL`, `OUTPUT_DIR` y `REDUCED_MOTION`. Resultados en `artifacts/tata/visual/` y `artifacts/tata/production/`.
+
+## Mai y Pai
+
+Los retratos, las entradas del súper y las poses de combate de Mai y Pai toman los rasgos de sus fotos y la iluminación del plantel. Mai mide 180 cm, viste el enterito crema de flores azules y usa la escoba verde. Pai mide 170 cm y lleva los lentes sobre la cabeza, la polera azul, el short estampado y las sandalias negras. Su ilustración de «Barrida blindada» lo muestra entrando en la barrida.
+
+Las referencias y los encargos de las ilustraciones están en [estilo-mai-pai.json](estilo-mai-pai.json). Para reconstruir las 30 animaciones de Mai y las 29 de Pai a partir de los maestros con transparencia, ejecuta `node scripts/pack-roster.mjs --characters=mai,pai`.

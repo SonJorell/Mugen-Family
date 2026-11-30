@@ -130,7 +130,10 @@ try {
     manifest.visualStyle = 'painted-arcade-2026'; manifest.version = 5;
     manifest.animations = urls; manifest.spriteSheet = newLayout;
     pending.push({ path: `public/assets/characters/${id}/manifest.json`, bytes: JSON.stringify(manifest, null, 2) + '\n' });
-    if (!motionOnly && ['jorell', 'tata', 'pai', 'mai'].includes(id)) for (const [file, name] of [['portrait', 'portrait'], ['cutin', 'super-cutin']]) {
+    const illustrations = [['portrait', 'portrait'], ['cutin', 'super-cutin']];
+    if (id === 'mai') illustrations.push(['spoon', 'spoon']);
+    if (id === 'pai') illustrations.push(['tank', 'tank'], ['blast', 'blast']);
+    if (!motionOnly && ['jorell', 'tata', 'pai', 'mai'].includes(id)) for (const [file, name] of illustrations) {
       try {
         const data = await page.evaluate(async source => {
           const img = new Image(); img.src = `data:image/png;base64,${source}`; await img.decode();

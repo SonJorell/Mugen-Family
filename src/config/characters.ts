@@ -44,8 +44,8 @@ export const SPECIAL_ASSETS: Record<FighterStats['special'], { images?: Record<s
   build: { images: { joako_rifle: '/assets/characters/joako/rifle.webp' }, audio: ['super-build'] },
   kame: { audio: ['super-kame'] },
   bike: { audio: ['super-bike'] },
-  tank: { images: { 'pai-tank': '/assets/characters/pai-unified/tank.webp' }, audio: ['super-tank'] },
-  broom: { audio: ['super-broom'] },
+  tank: { images: { 'pai-tank': '/assets/characters/pai-unified/tank.webp', 'pai-blast': '/assets/characters/pai-unified/blast.webp' }, audio: ['super-tank'] },
+  broom: { images: { 'mai-spoon': '/assets/characters/mai-unified/spoon.webp' }, audio: ['super-broom'] },
 };
 
 /** Sonidos que solo suenan en combate. */
