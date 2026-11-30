@@ -144,3 +144,42 @@ test('each fighter rises large from a bottom corner and the centre grid has one 
   expect(second.player).toBe('cesar'); expect(second.opponent).toBe('tilin');
   expect(second.portraits[0].key).toBe('menu_cesar_3d'); expect(second.portraits[1].key).toBe('menu_tilin_3d');
 });
+
+test('1-click quick-play chips on ModeSelect open Práctica directly, and side tabs + random work in SelectionScene', async ({ page }) => {
+  await page.route(/\/src\/main\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace('new Phaser.Game(config)', '(window.__game = new Phaser.Game(config))') });
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
+  // 1-click Práctica chip jumps straight to SelectionScene in training mode without extra setup step
+  const chip = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('ModeSelectScene');
+    const b = s.input._list.find((o: any) => o.name === 'mode-quick-training').getBounds();
+    return { x: b.centerX, y: b.centerY };
+  });
+  await page.mouse.click(chip.x, chip.y);
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
+  const before = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('SelectionScene');
+    return { mode: s.mode, p1: s.playerChoice.characterId, side: s.activeSide };
+  });
+  expect(before.mode).toBe('training');
+  expect(before.side).toBe('player');
+  // Press R to randomize P1, then click the Rival tab to switch active side
+  await page.keyboard.press('KeyR');
+  const oppTab = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('SelectionScene');
+    const b = s.content.list.find((o: any) => o.name === 'selection-side-opponent').getBounds();
+    return { x: b.centerX, y: b.centerY };
+  });
+  await page.mouse.click(oppTab.x, oppTab.y);
+  const after = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('SelectionScene');
+    return { p1: s.playerChoice.characterId, side: s.activeSide };
+  });
+  expect(after.p1).not.toBe(before.p1);
+  expect(after.side).toBe('opponent');
+});

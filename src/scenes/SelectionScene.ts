@@ -5,6 +5,7 @@ import { CLASSIC_STAGES, REGIONAL_STAGES, neighbouringStage } from '../config/st
 import { ASSET_BASE } from '../config/assetBase';
 import { CPU_DIFFICULTIES, CpuDifficulty, GAME_CONFIG, GAME_MODES, GameMode, normalizeDifficulty, normalizeMode } from '../config/gameConfig';
 import { FighterChoice, FIGHTER_PALETTES, FIGHTER_ROSTER, fighterPalette, normalizeChoice, rosterEntry } from '../config/roster';
+import { COMMAND_MOVES } from '../combat/AttackDefinition';
 import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { SpriteSheetLoader, SpriteSheetOptions } from '../animation/SpriteSheetLoader';
 import { animationUrls, getManifest, menuArtKey, playUiSound } from '../config/characters';
@@ -115,6 +116,7 @@ export class SelectionScene extends Phaser.Scene {
     key('TAB', () => this.phase === 'stage' ? this.switchStagePage() : this.changeSide());
     key('Q', () => this.cycleFighter(-1));
     key('E', () => this.cycleFighter(1));
+    key('R', () => { if (this.phase === 'fighters') this.randomFighter(); });
     key('X', () => this.cycleDifficulty());
     for (const k of ['UP', 'W']) key(k, () => this.phase === 'stage' ? this.navigate(-3) : this.changeSide());
     for (const k of ['DOWN', 'S']) key(k, () => this.phase === 'stage' ? this.navigate(3) : this.changeSide());
@@ -357,30 +359,91 @@ export class SelectionScene extends Phaser.Scene {
       if (fresh) this.enter(tile, { y: -34, alpha: 0 }, { duration: 380, delay: 300 + index * 70, ease: 'Back.easeOut' });
     });
     // A big VS alone in the middle.
-    this.slamTitle(640, 236, 'VS', 120, VS_FIRE,
+    this.slamTitle(640, 224, 'VS', 112, VS_FIRE,
       fresh ? { from: 2.8, delay: 260, shake: 0.004, volume: 0.35 } : null);
+
+    // Clear side switcher (◀ 1P · TÚ | ? Azar | RIVAL ▶) so mouse/touch/keyboard players
+    // always know at a glance which side they are picking.
+    const tabY = this.touch ? 350 : 344, tabH = this.buttonHeight(38);
+    const tabs = this.collect(() => {
+      const pOn = this.activeSide === 'player', oOn = !pOn;
+      const makeTab = (x: number, w: number, label: string, on: boolean, accent: number, name: string, action: () => void) => {
+        const bg = this.clickable(
+          this.rectangle(x, tabY, w, tabH, on ? accent : C.ink, on ? 0.96 : 0.78)
+            .setStrokeStyle(on ? 2.5 : 1.5, on ? C.gold : C.ivory, on ? 1 : 0.45).setName(name),
+          action,
+        );
+        bg.on('pointerover', () => bg.setStrokeStyle(2.5, C.gold, 1));
+        bg.on('pointerout', () => bg.setStrokeStyle(on ? 2.5 : 1.5, on ? C.gold : C.ivory, on ? 1 : 0.45));
+        const txtColor = on ? (accent === C.tertiary ? CSS.ink : CSS.white) : CSS.ivory;
+        this.text(x, tabY - 10, label, 16, txtColor, true, false).setFontStyle('bold');
+      };
+      makeTab(640 - 154, 152, '◀ 1P · TÚ', pOn, C.primary, 'selection-side-player', () => { this.activeSide = 'player'; this.render(); });
+      makeTab(640, 126, '? Azar (R)', false, C.gold, 'selection-random', () => this.randomFighter());
+      makeTab(640 + 154, 152, `${rivalTag} ▶`, oOn, C.tertiary, 'selection-side-opponent', () => { this.activeSide = 'opponent'; this.render(); });
+    });
+    if (fresh) this.enter(tabs, { y: 20, alpha: 0 }, { duration: 300, delay: 360 });
+
+    // Compact fighter profile card for the active side: 3 stat bars + unique Command Special & Super.
+    const activeEntry = rosterEntry(activeChoice.characterId);
+    const cmdLabel = COMMAND_MOVES[activeEntry.stats.commandMove]?.label ?? 'Especial';
+    const cardY = this.touch ? 426 : 434, cardW = 456, cardH = this.touch ? 64 : 84;
+    const cardAccent = this.activeSide === 'player' ? C.primary : C.tertiary;
+    const statsCard = this.collect(() => {
+      this.rectangle(640, cardY, cardW, cardH, C.ink, 0.84).setStrokeStyle(2, cardAccent, 0.85);
+      this.rectangle(640 - cardW / 2 + 3, cardY, 6, cardH - 4, cardAccent, 1);
+      const topRowY = cardY - cardH / 2 + (this.touch ? 6 : 10);
+      this.text(640 - cardW / 2 + 18, topRowY, `Especial: ${cmdLabel}`, 14, CSS.gold).setFontStyle('bold');
+      this.text(640 + cardW / 2 - 14, topRowY, `Súper: ${activeEntry.power}`, 14, CSS.tertiary).setOrigin(1, 0).setFontStyle('bold');
+      const bars: [string, number, number][] = [
+        ['VIDA', Phaser.Math.Clamp((activeEntry.stats.maxHealth - 70) / 60, 0.25, 1), 0x45e68b],
+        ['VELOCIDAD', Phaser.Math.Clamp(((activeEntry.stats.walkSpeed + activeEntry.stats.attackSpeed) / 2 - 0.65) / 0.65, 0.2, 1), C.tertiary],
+        ['PODER', Phaser.Math.Clamp((activeEntry.stats.damage - 0.72) / 0.52, 0.25, 1), C.primary],
+      ];
+      const barY = cardY + (this.touch ? 12 : 16);
+      const bw = 122, bStep = 144, bStart = 640 - bStep;
+      bars.forEach(([label, frac, fill], bi) => {
+        const bx = bStart + bi * bStep;
+        this.text(bx - bw / 2, barY - 19, label, 11, '#d3dce2').setFontStyle('bold');
+        this.rectangle(bx, barY, bw, 10, 0x262934, 0.95).setStrokeStyle(1, C.ivory, 0.25);
+        const fillW = Math.max(8, Math.round((bw - 2) * frac));
+        this.rectangle(bx - bw / 2 + 1 + fillW / 2, barY, fillW, 8, fill, 0.95);
+      });
+    });
+    if (fresh) this.enter(statsCard, { y: 24, alpha: 0 }, { duration: 320, delay: 390 });
+
     // 2×2 grid of equal buttons: match settings on top (Rival · CPU), navigation below (Volver · Continuar).
     // Without a CPU the Rival button spans the whole top row.
     const COL = 232, W = 220, left = 640 - COL / 2, right = 640 + COL / 2;
     const [top, bottom] = this.touch ? [506, 586] : [528, 584];
+    const modeIdx = GAME_MODES.indexOf(this.mode), diffIdx = CPU_DIFFICULTIES.indexOf(this.difficulty);
     const row = this.collect(() => {
       const cycleMode = () => { this.mode = GAME_MODES[(GAME_MODES.indexOf(this.mode) + 1) % GAME_MODES.length]; this.render(); };
       if (this.mode === 'cpu') {
-        this.arcadeButton(left, top, W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode);
-        this.arcadeButton(right, top, W, 'CPU: ' + GAME_CONFIG.CPU_DIFFICULTY[this.difficulty].label, () => this.cycleDifficulty());
-      } else this.arcadeButton(640, top, COL + W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode);
+        this.arcadeButton(left, top, W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode, false, [modeIdx, GAME_MODES.length]);
+        this.arcadeButton(right, top, W, 'CPU: ' + GAME_CONFIG.CPU_DIFFICULTY[this.difficulty].label, () => this.cycleDifficulty(), false, [diffIdx, CPU_DIFFICULTIES.length]);
+      } else this.arcadeButton(640, top, COL + W, 'Rival: ' + MODE_LABELS[this.mode], cycleMode, false, [modeIdx, GAME_MODES.length]);
       this.arcadeButton(left, bottom, W, 'Volver', () => this.back());
       this.arcadeButton(right, bottom, W, 'Continuar', () => this.confirm(), true);
     });
     if (fresh) this.enter(row, { y: 40, alpha: 0 }, { duration: 340, delay: 420 });
   }
-  /** Dark plate with a cream outline; the primary one is a cream plate with dark lettering. */
-  private arcadeButton(x: number, y: number, width: number, label: string, action: () => void, primary = false): void {
-    const rect = this.clickable(this.rectangle(x, y, width, this.buttonHeight(44), primary ? C.primary : C.ink, primary ? 1 : 0.82), action)
-      .setStrokeStyle(2, C.ivory, primary ? 0.9 : 0.7);
+  /** Dark plate with a cream outline; optional step pips show cycling choices at a glance. */
+  private arcadeButton(x: number, y: number, width: number, label: string, action: () => void, primary = false, pips?: [number, number]): void {
+    const h = this.buttonHeight(44);
+    const rect = this.clickable(this.rectangle(x, y, width, h, primary ? C.primary : C.ink, primary ? 1 : 0.86), action)
+      .setStrokeStyle(2, primary ? C.gold : C.ivory, primary ? 0.95 : 0.72);
     rect.on('pointerover', () => rect.setStrokeStyle(3, C.gold, 1));
-    rect.on('pointerout', () => rect.setStrokeStyle(2, C.ivory, primary ? 0.9 : 0.7));
-    this.text(x, y - 13, label, 20, primary ? CSS.white : CSS.ivory, true, primary);
+    rect.on('pointerout', () => rect.setStrokeStyle(2, primary ? C.gold : C.ivory, primary ? 0.95 : 0.72));
+    this.text(x, y - (pips ? 16 : 13), label, 20, primary ? CSS.white : CSS.ivory, true, primary);
+    if (pips) {
+      const [activeIdx, total] = pips;
+      const py = y + h / 2 - 7;
+      for (let i = 0; i < total; i++) {
+        const px = x + (i - (total - 1) / 2) * 18;
+        this.rectangle(px, py, i === activeIdx ? 12 : 6, 4, i === activeIdx ? C.gold : C.ivory, i === activeIdx ? 1 : 0.35);
+      }
+    }
   }
   private renderStages(fresh: boolean, changed: boolean): void {
     this.title.setText('ELIGE EL ESCENARIO');
@@ -497,6 +560,15 @@ export class SelectionScene extends Phaser.Scene {
     const choice = this.activeSide === 'player' ? this.playerChoice : this.opponentChoice;
     const index = FIGHTER_ROSTER.findIndex(f => f.id === choice.characterId);
     choice.characterId = FIGHTER_ROSTER[(index + delta + FIGHTER_ROSTER.length) % FIGHTER_ROSTER.length].id;
+    this.render();
+  }
+  private randomFighter(): void {
+    if (this.phase !== 'fighters') return;
+    const choice = this.activeSide === 'player' ? this.playerChoice : this.opponentChoice;
+    const others = FIGHTER_ROSTER.filter(f => f.id !== choice.characterId);
+    const pick = others[Math.floor(Math.random() * others.length)] ?? FIGHTER_ROSTER[0];
+    choice.characterId = pick.id;
+    playUiSound(this, 'menu-move', 0.45);
     this.render();
   }
   private changeSide(): void {

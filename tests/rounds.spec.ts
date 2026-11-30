@@ -78,6 +78,18 @@ test('winning two rounds ends the match and returns to the menu', async ({ page 
   expect(errors).toEqual([]);
 });
 
+test('post-match rematch bar lets the player restart immediately with Enter', async ({ page }) => {
+  test.setTimeout(60000);
+  await fight(page);
+  await koOpponent(page);
+  await waitForRound(page, 2);
+  await koOpponent(page);
+  await page.waitForFunction(() => !!(window as any).__game.scene.getScene('FightScene')?.children?.getByName('rematch-bar'), undefined, { timeout: 8000 });
+  await page.keyboard.press('Enter');
+  await waitForRound(page, 1);
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').roundSystem.wins)).toEqual({ player: 0, opponent: 0 });
+});
+
 test('a draw scores for nobody and the match goes on', async ({ page }) => {
   await fight(page);
   await page.evaluate(() => {

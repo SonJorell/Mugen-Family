@@ -154,9 +154,9 @@ export const COMMAND_MOVES: Record<CommandMoveId, AttackDefinition> = {
   // Mai: rising broom uppercut sweep that beats jump-ins and launches into juggles.
   broomUpper: {
     cancelsInto: ['SPECIAL_ATTACK'],
-    name: 'BROOM_UPPER', label: 'Escobazo ascendente', animation: 'HEAVY_PUNCH', launches: true, feel: 'heavy', cpuRange: [60, 200],
-    startup: 7, active: 7, recovery: 22, damage: 10, hitstun: 0, knockback: 80, causesKnockdown: false,
-    blockstun: 13, blockPushback: 250,
+    name: 'BROOM_UPPER', label: 'Escobazo ascendente', animation: 'HEAVY_PUNCH', launches: true, feel: 'heavy', cpuRange: [60, 190],
+    startup: 9, active: 6, recovery: 26, damage: 9, hitstun: 0, knockback: 80, causesKnockdown: false,
+    blockstun: 11, blockPushback: 250,
     hitbox: { x: 28, y: -260, width: 125, height: 180 },
   },
 };

@@ -1,6 +1,6 @@
 // ============================================================
-// ModeSelectScene — «Elegir modo»: classic or «Caída Libre», then local or network and how many
-// players (FUN-11)
+// ModeSelectScene — «Elegir modo»: Arica 3D arcade cards with 1-click quick-play
+// shortcuts (vs CPU, 2P, Práctica, 2 Equipos, En red) + full custom setup step.
 // ============================================================
 
 import Phaser from 'phaser';
@@ -8,7 +8,8 @@ import { GAME_CONFIG } from '../config/gameConfig';
 import { playUiSound } from '../config/characters';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
 import { GameAudio } from '../systems/GameAudio';
-import { drawArcadeBackdrop } from '../ui/PanelChrome';
+import { drawArcadeBackdrop, hardShadow } from '../ui/PanelChrome';
+import { isTouchDevice } from '../ui/TouchControls';
 import { FONT_IMPACT, FONT_UI } from '../ui/fonts';
 import { C, CSS } from '../ui/theme';
 
@@ -25,17 +26,31 @@ export interface PlaySetup {
   fighters: number;
 }
 
-const MODES: { kind: ModeKind; title: string; lines: string[]; color: number }[] = [
-  { kind: 'classic', title: 'COMBATE CLÁSICO', lines: ['1 contra 1', 'Barra de vida, al mejor de 3 rounds', 'Súper con la energía llena'], color: C.primary },
-  { kind: 'caidaLibre', title: 'CAÍDA LIBRE', lines: ['Plataformas sobre Arica', 'Daño en %, saca a tus rivales', 'De 2 a 6 luchadores, vidas'], color: C.tertiary },
+const MODES: { kind: ModeKind; badge: string; title: string; lines: string[]; color: number; accentCss: string }[] = [
+  {
+    kind: 'classic',
+    badge: '1 CONTRA 1 · ARICA',
+    title: 'COMBATE CLÁSICO',
+    lines: ['Barras de vida al mejor de 3 rounds', 'Combos, Guardia Justa y Súper cinemático', 'CPU, 2 Jugadores, Práctica o En red'],
+    color: C.primary,
+    accentCss: CSS.primary,
+  },
+  {
+    kind: 'caidaLibre',
+    badge: 'PLATAFORMAS · 2 A 6',
+    title: 'CAÍDA LIBRE',
+    lines: ['Sube el % y saca a tus rivales del mapa', '6 arenas con El Completo y objetos', 'Todos vs Todos, 2 Equipos o En red'],
+    color: C.tertiary,
+    accentCss: CSS.tertiary,
+  },
 ];
 
 type Row = { label: () => string; change?: (dir: number) => void; activate?: () => void; name: string };
 
 /**
- * Two steps on one screen: big cards for the two modes, then a short setup (local or on the
- * network, and how many players). Keys, gamepad-free touch and mouse all work; Enter on the setup
- * starts with the highlighted «Continuar».
+ * Two modes in crisp Arica arcade cards: players can jump straight in with 1-click quick chips
+ * (vs CPU, 2P, Práctica, Local, 2 Equipos, En red) OR tap/Enter a card to customize Local/Red
+ * and fighter counts in the setup step.
  */
 export class ModeSelectScene extends Phaser.Scene {
   step: 'mode' | 'setup' = 'mode';
@@ -57,7 +72,7 @@ export class ModeSelectScene extends Phaser.Scene {
   create(): void {
     isolateSceneKeyboard(this);
     GameAudio.for(this).play('music-menu');
-    drawArcadeBackdrop(this, 0.8);
+    drawArcadeBackdrop(this, 0.78);
     this.content = this.add.container(0, 0);
     const key = (name: string, action: () => void) => this.input.keyboard!.on('keydown-' + name, (event: KeyboardEvent) => {
       event.preventDefault(); if (!event.repeat) action();
@@ -72,7 +87,7 @@ export class ModeSelectScene extends Phaser.Scene {
     this.render();
   }
 
-  private get touch(): boolean { return this.game.device.input.touch || navigator.maxTouchPoints > 0; }
+  private get touch(): boolean { return isTouchDevice(this.game); }
 
   private move(dx: number, dy: number): void {
     playUiSound(this, 'menu-move', 0.4);
@@ -109,6 +124,26 @@ export class ModeSelectScene extends Phaser.Scene {
     this.scene.start('TutorialScene', this.returnData);
   }
 
+  /** One-click shortcut from the mode cards: skips the extra setup step cleanly. */
+  quickStart(kind: ModeKind, preset: 'cpu' | 'versus' | 'training' | 'local' | 'teams' | 'lan'): void {
+    playUiSound(this, 'menu-whoosh', 0.5);
+    if (preset === 'lan') {
+      const setup: PlaySetup = kind === 'classic'
+        ? { kind: 'classic', where: 'lan', humans: 2, fighters: 2 }
+        : { kind: 'caidaLibre', where: 'lan', humans: 2, fighters: 4 };
+      this.scene.start('LobbyScene', { ...this.returnData, setup });
+      return;
+    }
+    if (kind === 'classic') {
+      const mode = preset === 'versus' ? 'versus' : preset === 'training' ? 'training' : 'cpu';
+      const setup: PlaySetup = { kind: 'classic', where: 'local', humans: mode === 'versus' ? 2 : 1, fighters: 2 };
+      this.scene.start('SelectionScene', { ...this.returnData, setup, mode, selectionPhase: 'fighters' });
+      return;
+    }
+    const setup: PlaySetup = { kind: 'caidaLibre', where: 'local', humans: 1, fighters: 4 };
+    this.scene.start('CaidaSelectScene', { ...this.returnData, setup, ...(preset === 'teams' ? { teams: true } : {}) });
+  }
+
   /** Goes on with the chosen setup: the selection of the mode, or the network lobby. */
   private go(): void {
     const s = this.setup, data = { ...this.returnData, setup: { ...s } };
@@ -123,7 +158,7 @@ export class ModeSelectScene extends Phaser.Scene {
   private buildRows(): Row[] {
     const s = this.setup;
     const rows: Row[] = [{
-      name: 'mode-where', label: () => `Dónde: ${s.where === 'local' ? 'Local (este equipo)' : 'En red (misma Wi-Fi)'}`,
+      name: 'mode-where', label: () => `Dónde: ${s.where === 'local' ? 'Local (este equipo)' : 'En red (Wi-Fi o itch.io)'}`,
       change: () => { s.where = s.where === 'local' ? 'lan' : 'local'; },
     }];
     if (s.kind === 'classic') {
@@ -146,61 +181,162 @@ export class ModeSelectScene extends Phaser.Scene {
     return rows;
   }
 
+  private quickChip(x: number, y: number, w: number, h: number, label: string, accent: number, name: string, action: () => void): void {
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => { this.content.add(o); return o; };
+    hardShadow(this, x, y, w, h, 4).forEach(add);
+    const bg = add(this.add.rectangle(x, y, w, h, C.ink, 0.88)
+      .setStrokeStyle(2, accent, 0.85).setName(name).setInteractive({ useHandCursor: true }));
+    const bar = add(this.add.rectangle(x, y - h / 2 + 2.5, w - 4, 4, accent, 0.95));
+    const txt = add(this.add.text(x, y + 2, label, {
+      fontFamily: FONT_UI, fontSize: this.touch ? '17px' : '16px', fontStyle: 'bold', color: CSS.ivory,
+    }).setOrigin(0.5));
+    bg.on('pointerover', () => { bg.setFillStyle(accent, 0.95).setStrokeStyle(2.5, C.gold, 1); txt.setColor(accent === C.tertiary ? CSS.ink : CSS.white); bar.setAlpha(0); });
+    bg.on('pointerout', () => { bg.setFillStyle(C.ink, 0.88).setStrokeStyle(2, accent, 0.85); txt.setColor(CSS.ivory); bar.setAlpha(0.95); });
+    bg.on('pointerdown', action);
+  }
+
   private render(): void {
     this.content.removeAll(true);
     const W = GAME_CONFIG.WIDTH;
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => { this.content.add(o); return o; };
-    add(this.add.text(96, 30, this.step === 'mode' ? 'ELIGE EL MODO' : MODES[this.modeIndex].title, { fontFamily: FONT_IMPACT, fontSize: '54px', color: '#fff7ec' }));
-    add(this.add.text(100, 100, this.step === 'mode' ? 'Toca una tarjeta o usa ← → y Enter' : 'Dónde se juega y cuántos juegan', {
-      fontFamily: FONT_UI, fontSize: '19px', color: '#7fd4ff',
+    add(this.add.text(64, 28, this.step === 'mode' ? 'ELIGE EL MODO' : MODES[this.modeIndex].title, {
+      fontFamily: FONT_IMPACT, fontSize: '52px', color: CSS.ivory, stroke: CSS.ink, strokeThickness: 6,
     }));
+    add(this.add.text(68, 92, this.step === 'mode'
+      ? 'Acceso directo en 1 clic abajo de cada modo, o toca una tarjeta para configurar'
+      : 'Elige dónde juegan y cuántas personas participan', {
+      fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: CSS.gold,
+    }));
+
     if (this.step === 'mode') {
+      const cardW = 534, cardH = this.touch ? 276 : 298, cardY = this.touch ? 290 : 306;
       MODES.forEach((mode, i) => {
-        const x = W / 2 + (i === 0 ? -280 : 280), y = 390, on = i === this.modeIndex;
-        const card = add(this.add.rectangle(x, y, 500, 380, C.ink, on ? 0.85 : 0.55).setStrokeStyle(on ? 6 : 2, mode.color, on ? 1 : 0.6)
+        const x = W / 2 + (i === 0 ? -290 : 290), on = i === this.modeIndex;
+        hardShadow(this, x, cardY, cardW, cardH, 6).forEach(add);
+        const card = add(this.add.rectangle(x, cardY, cardW, cardH, C.ink, on ? 0.9 : 0.72)
+          .setStrokeStyle(on ? 4 : 2, on ? mode.color : C.ivory, on ? 1 : 0.45)
           .setName(`mode-card-${mode.kind}`).setInteractive({ useHandCursor: true }));
         card.on('pointerdown', () => { this.modeIndex = i; this.confirm(); });
         card.on('pointerover', () => { if (this.modeIndex !== i) { this.modeIndex = i; this.render(); } });
-        add(this.add.text(x, y - 120, mode.title, { fontFamily: FONT_IMPACT, fontSize: '44px', color: on ? CSS.ivory : '#c9c3bd' }).setOrigin(0.5));
-        add(this.add.rectangle(x, y - 78, 120, 6, mode.color, on ? 1 : 0.5));
-        mode.lines.forEach((line, l) => add(this.add.text(x, y - 30 + l * 44, line, {
-          fontFamily: FONT_UI, fontSize: '24px', fontStyle: 'bold', color: on ? CSS.ivory : '#a9b3bb',
-        }).setOrigin(0.5)));
-        if (on) add(this.add.text(x, y + 150, 'Enter · Elegir', { fontFamily: FONT_UI, fontSize: '18px', color: '#ffb02e' }).setOrigin(0.5));
+
+        // Top electric accent strip + category badge
+        add(this.add.rectangle(x, cardY - cardH / 2 + 5, cardW - 4, 8, mode.color, on ? 1 : 0.6));
+        add(this.add.text(x, cardY - cardH / 2 + 34, mode.badge, {
+          fontFamily: FONT_UI, fontSize: '14px', fontStyle: 'bold', color: mode.accentCss,
+        }).setOrigin(0.5));
+        add(this.add.text(x, cardY - cardH / 2 + 76, mode.title, {
+          fontFamily: FONT_IMPACT, fontSize: '42px', color: on ? CSS.ivory : '#d2ccc6', stroke: CSS.ink, strokeThickness: 5,
+        }).setOrigin(0.5));
+        add(this.add.rectangle(x, cardY - cardH / 2 + 110, 140, 4, C.gold, on ? 0.95 : 0.45));
+
+        mode.lines.forEach((line, l) => {
+          const ly = cardY - cardH / 2 + 148 + l * 38;
+          add(this.add.circle(x - cardW / 2 + 42, ly, 4.5, mode.color, on ? 1 : 0.65));
+          add(this.add.text(x - cardW / 2 + 58, ly, line, {
+            fontFamily: FONT_UI, fontSize: '19px', fontStyle: 'bold', color: on ? CSS.ivory : '#b4bdc5',
+          }).setOrigin(0, 0.5));
+        });
+
+        add(this.add.text(x, cardY + cardH / 2 - 22, on ? 'Enter · Personalizar modo  ›' : 'Toca para configurar', {
+          fontFamily: FONT_UI, fontSize: '15px', fontStyle: 'bold', color: on ? CSS.gold : '#8c97a2',
+        }).setOrigin(0.5));
       });
-      const back = add(this.add.rectangle(96, 655, 200, this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 52, 0x1f6fd6, 0.7).setOrigin(0, 0.5)
-        .setName('mode-menu').setInteractive({ useHandCursor: true }));
+
+      // 1-click Quick-Play chips right beneath each card (always >= TOUCH.MIN_TARGET on touch).
+      const chipH = this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 52;
+      const chipY = this.touch ? 506 : 518;
+      add(this.add.text(W / 2 - 290, chipY - chipH / 2 - 16, 'ENTRAR DIRECTO · CLÁSICO', {
+        fontFamily: FONT_UI, fontSize: '12px', fontStyle: 'bold', color: '#ffad85',
+      }).setOrigin(0.5));
+      const classicChips: [string, 'cpu' | 'versus' | 'training' | 'lan', string][] = [
+        ['vs CPU', 'cpu', 'mode-quick-cpu'],
+        ['2 Jugadores', 'versus', 'mode-quick-versus'],
+        ['Práctica', 'training', 'mode-quick-training'],
+        ['En red', 'lan', 'mode-quick-classic-lan'],
+      ];
+      const cw = 126, cGap = 10, cLeft = W / 2 - 290 - (cw * 4 + cGap * 3) / 2 + cw / 2;
+      classicChips.forEach(([label, preset, name], idx) => {
+        this.quickChip(cLeft + idx * (cw + cGap), chipY, cw, chipH, label, C.primary, name, () => this.quickStart('classic', preset));
+      });
+
+      add(this.add.text(W / 2 + 290, chipY - chipH / 2 - 16, 'ENTRAR DIRECTO · CAÍDA LIBRE', {
+        fontFamily: FONT_UI, fontSize: '12px', fontStyle: 'bold', color: '#7fefff',
+      }).setOrigin(0.5));
+      const caidaChips: [string, 'local' | 'teams' | 'lan', string][] = [
+        ['Local (4)', 'local', 'mode-quick-caida-local'],
+        ['2 Equipos', 'teams', 'mode-quick-caida-teams'],
+        ['En red', 'lan', 'mode-quick-caida-lan'],
+      ];
+      const qw = 170, qGap = 12, qLeft = W / 2 + 290 - (qw * 3 + qGap * 2) / 2 + qw / 2;
+      caidaChips.forEach(([label, preset, name], idx) => {
+        this.quickChip(qLeft + idx * (qw + qGap), chipY, qw, chipH, label, C.tertiary, name, () => this.quickStart('caidaLibre', preset));
+      });
+
+      // Bottom navigation row
+      const navH = this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 50, navY = this.touch ? 626 : 620;
+      hardShadow(this, 164, navY, 200, navH, 4).forEach(add);
+      const back = add(this.add.rectangle(164, navY, 200, navH, C.ink, 0.86)
+        .setStrokeStyle(2, C.ivory, 0.75).setName('mode-menu').setInteractive({ useHandCursor: true }));
+      back.on('pointerover', () => back.setStrokeStyle(2.5, C.gold, 1));
+      back.on('pointerout', () => back.setStrokeStyle(2, C.ivory, 0.75));
       back.on('pointerdown', () => this.back());
-      add(this.add.text(196, 655, 'Menú', { fontFamily: FONT_IMPACT, fontSize: '26px', color: '#fff7ec' }).setOrigin(0.5));
-      const tut = add(this.add.rectangle(W - 96, 655, 260, this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 52, 0x1a4ca0, 0.85).setOrigin(1, 0.5)
-        .setStrokeStyle(2, 0xffb02e, 0.9).setName('mode-tutorial').setInteractive({ useHandCursor: true }));
+      add(this.add.text(164, navY, '‹  Menú', { fontFamily: FONT_IMPACT, fontSize: '24px', color: CSS.ivory }).setOrigin(0.5));
+
+      hardShadow(this, W - 194, navY, 260, navH, 4).forEach(add);
+      const tut = add(this.add.rectangle(W - 194, navY, 260, navH, C.ink, 0.9)
+        .setStrokeStyle(2, C.gold, 0.95).setName('mode-tutorial').setInteractive({ useHandCursor: true }));
+      tut.on('pointerover', () => tut.setFillStyle(C.gold, 0.22));
+      tut.on('pointerout', () => tut.setFillStyle(C.ink, 0.9));
       tut.on('pointerdown', () => this.openTutorial());
-      add(this.add.text(W - 226, 655, '¿Cómo jugar? (H)', { fontFamily: FONT_IMPACT, fontSize: '24px', color: '#fff7ec' }).setOrigin(0.5));
+      add(this.add.text(W - 194, navY, '¿Cómo jugar? (H)', { fontFamily: FONT_IMPACT, fontSize: '23px', color: CSS.gold }).setOrigin(0.5));
+
+      if (!this.touch) {
+        add(this.add.text(W / 2, 696, '← →  Elegir modo     Enter  Personalizar     H  ¿Cómo jugar?     Esc  Menú', {
+          fontFamily: FONT_UI, fontSize: '15px', color: '#d8d2cc',
+        }).setOrigin(0.5));
+      }
       return;
     }
+
+    // ── Custom setup step (Local / En red, fighter & human counts) ──
     this.rows = this.buildRows();
     this.rowIndex = Math.min(this.rowIndex, this.rows.length - 1);
-    const h = this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 60, pitch = h + 12;
+    const h = this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 58, pitch = h + 14;
+    const panelH = this.rows.length * pitch + 46;
+    const panelY = 170 + panelH / 2;
+    hardShadow(this, W / 2, panelY, 840, panelH, 6).forEach(add);
+    add(this.add.rectangle(W / 2, panelY, 840, panelH, C.ink, 0.76).setStrokeStyle(2, C.ivory, 0.3));
+
     this.rows.forEach((row, i) => {
-      const y = 200 + i * pitch, on = i === this.rowIndex, button = !row.change;
+      const y = 206 + i * pitch, on = i === this.rowIndex, button = !row.change;
       const primary = row.name === 'mode-continue';
-      const bg = add(this.add.rectangle(W / 2, y, button ? 420 : 760, h, primary ? C.primary : 0x1f6fd6, on ? 0.95 : 0.45)
-        .setStrokeStyle(on ? 3 : 1, on ? 0xffb02e : 0x7fd4ff, 0.9).setName(row.name).setInteractive({ useHandCursor: true }));
+      const rw = button ? 420 : 760;
+      hardShadow(this, W / 2, y, rw, h, 4).forEach(add);
+      const fill = primary ? C.primary : on ? C.ivory : C.ink;
+      const alpha = primary ? 1 : on ? 0.92 : 0.82;
+      const bg = add(this.add.rectangle(W / 2, y, rw, h, fill, alpha)
+        .setStrokeStyle(on ? 3 : 1.5, on ? (primary ? C.gold : C.primary) : C.ivory, on ? 1 : 0.45)
+        .setName(row.name).setInteractive({ useHandCursor: true }));
       bg.on('pointerdown', (p: Phaser.Input.Pointer) => {
         this.rowIndex = i;
         if (row.activate) row.activate(); else row.change?.(p.x < W / 2 - 200 ? -1 : 1);
         this.render();
       });
-      add(this.add.text(W / 2, y, (row.change ? '‹  ' : '') + row.label() + (row.change ? '  ›' : ''), {
-        fontFamily: button ? FONT_IMPACT : FONT_UI, fontSize: button ? '28px' : '24px', fontStyle: button ? 'normal' : 'bold',
-        color: on ? '#ffffff' : '#d3dce2',
+      const textColor = primary ? CSS.white : on ? CSS.ink : CSS.ivory;
+      add(this.add.text(W / 2, y, (row.change ? '‹   ' : '') + row.label() + (row.change ? '   ›' : ''), {
+        fontFamily: button ? FONT_IMPACT : FONT_UI, fontSize: button ? '28px' : '23px', fontStyle: button ? 'normal' : 'bold',
+        color: textColor,
       }).setOrigin(0.5));
     });
     if (this.setup.where === 'lan') {
-      add(this.add.text(W / 2, 200 + this.rows.length * pitch + 10, 'En red: crea una sala y comparte el código de 4 letras (funciona directo en itch.io y en tu Wi-Fi).', {
-        fontFamily: FONT_UI, fontSize: '17px', color: '#ffb02e', align: 'center', wordWrap: { width: 900 },
+      add(this.add.text(W / 2, panelY + panelH / 2 + 16, 'En red: crea una sala y comparte el código de 4 letras (funciona directo en itch.io y en tu Wi-Fi).', {
+        fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'bold', color: CSS.gold, align: 'center', wordWrap: { width: 900 },
       }).setOrigin(0.5, 0));
     }
-    if (!this.touch) add(this.add.text(96, 690, '↑ ↓  Elegir     ← →  Cambiar     Enter  Aceptar     Esc  Volver', { fontFamily: FONT_UI, fontSize: '16px', color: '#d3dce2' }));
+    if (!this.touch) {
+      add(this.add.text(W / 2, 696, '↑ ↓  Elegir     ← →  Cambiar     Enter  Aceptar     Esc  Volver', {
+        fontFamily: FONT_UI, fontSize: '15px', color: '#d8d2cc',
+      }).setOrigin(0.5));
+    }
   }
 }

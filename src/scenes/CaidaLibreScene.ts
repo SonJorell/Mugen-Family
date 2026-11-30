@@ -32,6 +32,7 @@ import { ComboDisplay } from '../ui/ComboDisplay';
 import { ArenaSlot, PlatformArena, showArenaToast } from '../ui/PlatformArena';
 import { TouchControls, isTouchDevice } from '../ui/TouchControls';
 import { BANNER_STYLES, showBanner } from '../ui/EpicBanner';
+import { showRematchBar } from '../ui/RematchBar';
 import { preloadFighters } from '../ui/FighterLoading';
 import { DEFAULT_TRAINING, TrainingOptions } from '../ui/TrainingOverlay';
 import { FONT_UI } from '../ui/fonts';
@@ -299,9 +300,14 @@ export class CaidaLibreScene extends Phaser.Scene {
     };
     this.pickups = new ArenaPickups(this, this.world, itemsMode === 'all');
     this.pickups.onCollect = (fighter, kind, x, y) => {
-      this.impacts.spawn(x, y, 'block', true, false);
-      if (this.cache.audio.exists('menu-move')) this.sound.play('menu-move', { volume: 0.8 });
-      this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'menu-move' });
+      this.impacts.spawn(x, y, kind === 'empanada' ? 'block' : 'parry', true, false);
+      if (kind === 'empanada') {
+        if (this.cache.audio.exists('menu-move')) this.sound.play('menu-move', { volume: 0.85, detune: 550 });
+        this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'menu-move' });
+      } else {
+        if (this.cache.audio.exists('hit-special')) this.sound.play('hit-special', { volume: 0.55, detune: 520 });
+        this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'hit-special' });
+      }
       const name = rosterEntry(fighter.characterId).name.toUpperCase();
       const title = kind === 'empanada' ? `EMPANADA · ${name}` : `ENERGÉTICA · ${name}`;
       const caption = kind === 'empanada' ? '−25% daño' : '+25% vel y daño (8 s)';
@@ -510,14 +516,22 @@ export class CaidaLibreScene extends Phaser.Scene {
     // finishRound puts fighters on the main floor: keep them where they stood.
     this.fighters.forEach((f, i) => { if (this.match.stocks[i] > 0) { f.y = this.world.groundAt(f.x); f.sprite.setPosition(f.x, f.y); } });
     this.netHost?.update(0, () => this.netSnapshot(), true);
-    this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => {
-      if (this.net) {
+    if (this.net) {
+      this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => {
         LanClient.active?.send({ t: 'end' });
-        this.scene.start('LobbyScene', { setup: this.net.setup, rematch: true });
-      } else {
-        this.scene.start('MenuScene', this.getMatchData());
-      }
-    });
+        this.scene.start('LobbyScene', { setup: this.net!.setup, rematch: true });
+      });
+    } else {
+      const p1Kos = this.kos[0] ?? 0, p1Comp = this.completosBroken[0] ?? 0;
+      const summary = `J1: ${p1Kos} K.O.${p1Comp ? ` · ${p1Comp} Completo${p1Comp === 1 ? '' : 's'}` : ''}`;
+      this.time.delayedCall(1100, () => showRematchBar(this, {
+        summary,
+        autoMenuMs: 4200,
+        onRematch: () => this.scene.start('CaidaLibreScene', this.getMatchData()),
+        onSelect: () => this.scene.start('CaidaSelectScene', this.getMatchData()),
+        onMenu: () => this.scene.start('MenuScene', this.getMatchData()),
+      }));
+    }
   }
 
   // ── Network (NET-LAN) ─────────────────────────────────────

@@ -553,6 +553,38 @@ test('2-team mode prevents friendly fire and awards victory to the surviving tea
   expect(result.winnerTeam).toBe(0);
 });
 
+test('CaidaSelectScene adjusts fighter count live (+ / −) and respawn holds fighters briefly on a safe hover platform', async ({ page }) => {
+  await bootGame(page);
+  await page.evaluate(() => {
+    const g = (window as any).__game; g.scene.stop('MenuScene');
+    g.scene.start('CaidaSelectScene', { setup: { kind: 'caidaLibre', where: 'local', humans: 1, fighters: 3 } });
+  });
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('CaidaSelectScene'));
+  await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaSelectScene');
+    s.addSeat(); s.addSeat();
+  });
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('CaidaSelectScene').seats.length)).toBe(5);
+  await page.evaluate(() => (window as any).__game.scene.getScene('CaidaSelectScene').removeSeat());
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('CaidaSelectScene').seats.length)).toBe(4);
+
+  // Verify respawn platform holds fighter briefly until acting
+  await startCaida(page);
+  const resp = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), f = s.fighters[1];
+    f.think = () => {};
+    f.x = s.world.blast.right + 50; f.isGrounded = false;
+    s.update(0, 1000 / 60);
+    const platAfterSpawn = f.respawnPlatMs;
+    const y0 = f.y;
+    for (let i = 0; i < 15; i++) s.update(0, 1000 / 60);
+    return { platAfterSpawn, heldSteady: Math.abs(f.y - y0) < 1, grounded: f.isGrounded };
+  });
+  expect(resp.platAfterSpawn).toBeGreaterThan(1000);
+  expect(resp.heldSteady).toBe(true);
+  expect(resp.grounded).toBe(true);
+});
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 915, height: 412 } });
 

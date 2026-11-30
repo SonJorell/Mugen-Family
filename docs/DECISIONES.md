@@ -458,3 +458,24 @@ Formato: fecha · contexto · decisión · motivo. Las más recientes van al fin
 - **Optimización y empaquetado:** optimización WebP manteniendo transparencia intacta y remuestreo
   de 5 WAV de súper de 44,1 a 22,05 kHz; script `scripts/pack-itch.mjs` (`npm run pack:itch`) listo
   para generar el ZIP de itch.io con rutas POSIX cuando el usuario lo pida.
+
+## 2026-11-30 · Rediseño cohesivo de menús (Arica 3D), Revancha rápida y plataforma de reaparición
+- **Identidad visual unificada (`PanelChrome.ts`):** las pantallas secundarias (*Elegir modo*,
+  *Caída Libre*, *Sala en red*, *Configuración*, *Estadísticas*, *Tutorial*) abandonan el azul
+  plano anterior y heredan el atardecer de Arica con velo tinta oscura, sombras sólidas desplazadas
+  y acentos naranja/oro/celeste coherentes con la portada.
+- **Menús y selección más directos (`MenuScene`, `ModeSelectScene`, `SelectionScene`, `CaidaSelectScene`):**
+  - Portada con subtítulos breves por opción y rotación del luchador 3D al hacer clic.
+  - `ModeSelectScene` añade accesos directos en **1 clic** bajo cada modo (`vs CPU`, `2 Jugadores`,
+    `Práctica`, `En red`, `Local (4)`, `2 Equipos`) manteniendo intacto el flujo de teclado.
+  - `SelectionScene` añade pestañas claras de bando (`◀ 1P · TÚ`, `? Azar (R)`, `RIVAL ▶`), ficha
+    compacta de atributos (*Vida*, *Velocidad*, *Poder*, especial único y súper) e indicadores de
+    paso en los botones de rival y dificultad.
+  - `CaidaSelectScene` permite sumar/quitar luchadores en vivo (`−` / `+` de 2 a 6), botón `? Azar`,
+    **vista previa en miniatura de las plataformas** de cada mapa (mostrando plataformas móviles) y
+    objetivos táctiles ≥ 72 px en celular.
+- **Calidad de vida y combate:** nueva barra **Revancha rápida** (`src/ui/RematchBar.ts`: *Revancha*,
+  *Cambiar luchadores*, *Menú* con retorno automático suave en combates locales de `FightScene` y
+  `CaidaLibreScene`), **plataforma flotante de reaparición** en Caída Libre (1,6 s o hasta moverse),
+  ajuste de *Escobazo ascendente* de Mai (`startup 7 → 9`, `recovery 22 → 26`, `damage 10 → 9`) y
+  sonidos diferenciados para Parry, agarre de borde, Empanada y Energética.

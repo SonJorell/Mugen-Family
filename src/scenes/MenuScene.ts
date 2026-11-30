@@ -39,6 +39,7 @@ export class MenuScene extends Phaser.Scene {
   private difficulty: CpuDifficulty = GAME_CONFIG.DEFAULT_CPU_DIFFICULTY;
   private rows: Phaser.GameObjects.Container[] = [];
   private menuItems: Phaser.GameObjects.Text[] = [];
+  private menuSubs: Phaser.GameObjects.Text[] = [];
   private rowBackgrounds: Phaser.GameObjects.Rectangle[] = [];
   private coast!: Phaser.GameObjects.Image;
   /** A perspective plane in WebGL (so it can turn in 3D), a flat image in Canvas. */
@@ -71,11 +72,11 @@ export class MenuScene extends Phaser.Scene {
   // Arena and rival are chosen in the selection screen; audio and fullscreen live in Configuración.
   private get options() {
     return [
-      { label: 'Elegir modo', action: () => this.goTo('ModeSelectScene') },
-      { label: 'Modo arcade', action: () => this.goTo('ArcadeScene') },
-      { label: 'Galería de movimientos', action: () => this.goTo('CharacterTestScene') },
-      { label: 'Configuración', action: () => this.goTo('SettingsScene') },
-      { label: 'Estadísticas', action: () => this.goTo('StatsScene') },
+      { label: 'Elegir modo', sub: 'Clásico 1v1 · Caída Libre (2–6) · Práctica · En red', action: () => this.goTo('ModeSelectScene') },
+      { label: 'Modo arcade', sub: 'Escalera de rivales, jefe final y créditos', action: () => this.goTo('ArcadeScene') },
+      { label: 'Galería de movimientos', sub: 'Explora animaciones y ataques de los 7 luchadores', action: () => this.goTo('CharacterTestScene') },
+      { label: 'Configuración', sub: 'Audio, pantalla completa, teclas y controles táctiles', action: () => this.goTo('SettingsScene') },
+      { label: 'Estadísticas', sub: 'Victorias, mejor combo, arcade, Caída Libre y red', action: () => this.goTo('StatsScene') },
     ];
   }
 
@@ -89,7 +90,7 @@ export class MenuScene extends Phaser.Scene {
     this.playerChoice = normalizeChoice(data?.playerChoice ?? this.playerChoice);
     this.opponentChoice = normalizeChoice(data?.opponentChoice ?? this.opponentChoice, 'amethyst');
     this.selectedIndex = 0;
-    this.rows = []; this.menuItems = []; this.rowBackgrounds = [];
+    this.rows = []; this.menuItems = []; this.menuSubs = []; this.rowBackgrounds = [];
     this.pointerX = 0; this.pointerY = 0; this.viewX = 0; this.viewY = 0; this.elapsed = 0;
     this.intro = { spin: 0, rise: 0 }; this.introDone = false; this.leaving = false;
     this.showcase = Phaser.Utils.Array.Shuffle([...FIGHTER_ROSTER]);
@@ -189,6 +190,10 @@ export class MenuScene extends Phaser.Scene {
       this.hero = this.add.image(HERO_X, HERO_FOOT, art).setOrigin(0.5, 1).setDisplaySize(HERO_W, HERO_H).setFlipX(true);
     }
     this.hero.setName('menu-fighter').setDepth(4);
+    // Clicking/tapping the featured 3D hero flips straight to the next roster fighter.
+    const heroHit = this.add.rectangle(HERO_X, HERO_FOOT - HERO_H / 2, HERO_W, HERO_H, 0x000000, 0)
+      .setDepth(5).setInteractive({ useHandCursor: true });
+    heroHit.on('pointerdown', () => this.nextFighter());
     this.heroTexts = [
       this.add.text(650, 123, '', {
         // The featured fighter's name in the name face (FONT_NAME), like every fighter name.
@@ -318,11 +323,11 @@ export class MenuScene extends Phaser.Scene {
 
   private buildMenu(): void {
     this.rows.forEach(row => row.destroy());
-    this.rows = []; this.menuItems = []; this.rowBackgrounds = [];
+    this.rows = []; this.menuItems = []; this.menuSubs = []; this.rowBackgrounds = [];
     // Touch screens get taller rows (≥ TOUCH.MIN_TARGET) so a thumb hits the right one.
-    const positions = this.touchLayout ? [356, 434, 512, 590, 668] : [380, 462, 516, 570, 624];
+    const positions = this.touchLayout ? [352, 430, 508, 586, 664] : [374, 456, 512, 568, 624];
     this.cursor?.destroy();
-    this.cursor = this.add.rectangle(52, positions[0], 8, 64, C.primary, 1).setDepth(16).setName('menu-cursor');
+    this.cursor = this.add.rectangle(52, positions[0], 8, 68, C.primary, 1).setDepth(16).setName('menu-cursor');
     this.options.forEach((option, i) => {
       const row = this.add.container(64, positions[i]).setDepth(15).setData('baseY', positions[i]);
       // Hard ink offset under every row (no blur), glass on top.
@@ -334,15 +339,19 @@ export class MenuScene extends Phaser.Scene {
       ]);
       const bg = this.add.rectangle(0, 0, 516, rowH, C.ivory, GLASS.fill).setOrigin(0, 0.5)
         .setInteractive({ useHandCursor: true });
-      const text = this.add.text(20, 0, option.label, {
+      const text = this.add.text(20, i === 0 ? -9 : -7, option.label, {
         fontFamily: i === 0 ? FONT_IMPACT : FONT_UI,
-        fontSize: i === 0 ? '38px' : '22px', fontStyle: i === 0 ? 'normal' : 'bold', color: CSS.ink,
+        fontSize: i === 0 ? '34px' : '21px', fontStyle: i === 0 ? 'normal' : 'bold', color: CSS.ink,
       }).setOrigin(0, 0.5);
-      row.add([bg, text]);
-      if (i === 0) row.add(this.add.text(484, 0, '▶', { fontSize: '25px', color: CSS.white }).setOrigin(1, 0.5));
+      const sub = this.add.text(20, i === 0 ? 18 : 13, option.sub, {
+        fontFamily: FONT_UI,
+        fontSize: i === 0 ? '13.5px' : '12px', fontStyle: 'bold', color: i === 0 ? '#fff1c2' : '#433531',
+      }).setOrigin(0, 0.5);
+      row.add([bg, text, sub]);
+      if (i === 0) row.add(this.add.text(486, 0, '▶', { fontSize: '25px', color: CSS.white }).setOrigin(1, 0.5));
       bg.on('pointerover', () => { this.selectedIndex = i; this.updateSelection(); });
       bg.on('pointerdown', () => { this.selectedIndex = i; this.options[i].action(); });
-      this.rows.push(row); this.menuItems.push(text); this.rowBackgrounds.push(bg);
+      this.rows.push(row); this.menuItems.push(text); this.menuSubs.push(sub); this.rowBackgrounds.push(bg);
     });
     this.updateSelection();
   }
@@ -356,9 +365,10 @@ export class MenuScene extends Phaser.Scene {
     this.rowBackgrounds.forEach((bg, i) => {
       const selected = i === this.selectedIndex;
       // First row is the call to action in Electric Orange; a selected row inverts to ink.
-      bg.setFillStyle(i === 0 ? C.primary : selected ? C.ink : C.ivory, i === 0 ? 1 : selected ? 0.88 : 0.62);
+      bg.setFillStyle(i === 0 ? C.primary : selected ? C.ink : C.ivory, i === 0 ? 1 : selected ? 0.9 : 0.66);
       if (selected) bg.setStrokeStyle(2, i === 0 ? C.ink : C.primary); else bg.setStrokeStyle(1, C.ivory, 0.85);
       this.menuItems[i].setColor(i === 0 ? CSS.white : selected ? CSS.ivory : CSS.ink);
+      this.menuSubs[i]?.setColor(i === 0 ? '#fff1c2' : selected ? '#ffb800' : '#4a3a35');
       const row = this.rows[i];
       // A light sweep runs across the chosen row (WebGL only; Canvas simply skips it).
       row.postFX?.clear();
@@ -371,9 +381,9 @@ export class MenuScene extends Phaser.Scene {
     const target = this.rows[this.selectedIndex];
     if (!this.cursor || !target) return;
     const height = this.rowHeight(this.selectedIndex), y = target.getData('baseY') as number;
-    if (this.reducedMotion || !this.introDone) { this.cursor.setPosition(52, y).setScale(1, height / 64); return; }
+    if (this.reducedMotion || !this.introDone) { this.cursor.setPosition(52, y).setScale(1, height / 68); return; }
     this.tweens.killTweensOf(this.cursor);
-    this.tweens.add({ targets: this.cursor, y, scaleY: height / 64, duration: 200, ease: 'Cubic.easeOut' });
+    this.tweens.add({ targets: this.cursor, y, scaleY: height / 68, duration: 200, ease: 'Cubic.easeOut' });
   }
   /** Phones: a big corner button for fullscreen (and the landscape lock on Android). */
   private addFullscreenButton(): void {
@@ -384,13 +394,13 @@ export class MenuScene extends Phaser.Scene {
     const a = 16, b = 7;
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       icon.strokePoints([new Phaser.Math.Vector2(x + sx * a, y + sy * (a - b)), new Phaser.Math.Vector2(x + sx * a, y + sy * a),
-        new Phaser.Math.Vector2(x + sx * (a - b), y + sy * a)]);
+      new Phaser.Math.Vector2(x + sx * (a - b), y + sy * a)]);
     }
     button.on('pointerdown', () => this.toggleFullscreen());
   }
   private get lite(): boolean { return performanceMode(); }
   private get touchLayout(): boolean { return isTouchDevice(this.game); }
-  private rowHeight(i: number): number { return this.touchLayout ? GAME_CONFIG.TOUCH.MIN_TARGET : i === 0 ? 64 : 48; }
+  private rowHeight(i: number): number { return this.touchLayout ? GAME_CONFIG.TOUCH.MIN_TARGET : i === 0 ? 68 : 48; }
   private toggleFullscreen(): void {
     toggleFullscreen(this.game);
   }
@@ -410,8 +420,10 @@ export class MenuScene extends Phaser.Scene {
     this.time.delayedCall(310, start);
   }
   private startScene(scene: string, selectionPhase: 'fighters' | 'stage'): void {
-    this.scene.start(scene, { manifest: this.manifest, stageIndex: this.selectedStageIndex, mode: this.mode, difficulty: this.difficulty,
-      playerChoice: this.playerChoice, opponentChoice: this.opponentChoice, selectionPhase });
+    this.scene.start(scene, {
+      manifest: this.manifest, stageIndex: this.selectedStageIndex, mode: this.mode, difficulty: this.difficulty,
+      playerChoice: this.playerChoice, opponentChoice: this.opponentChoice, selectionPhase
+    });
   }
   private positionArt(): void {
     const drift = this.reducedMotion ? 0 : Math.sin(this.elapsed / 9000) * 1.5;

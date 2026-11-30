@@ -96,6 +96,8 @@ export class Fighter {
   crouchGuarding = false;
   /** Remaining time (ms) during which a fresh Block press counts as a Just Guard / Parry. */
   parryWindowMs = 0;
+  /** Remaining ms hovering on the floating Respawn Platform after losing a stock in «Caída Libre». */
+  respawnPlatMs = 0;
   private stunDuration = 0;
   private knockdownDuration = 0;
   sonicWaves: SonicWave[] = [];
@@ -571,7 +573,9 @@ export class Fighter {
       // Just Guard / Parry: pressing block right on impact negates chip & blockstun and grants extra energy!
       if (this.combatState.state === 'BLOCKING' && this.parryWindowMs > 0 && damage > 0) {
         this.parryWindowMs = 0;
-        this.playImpactSound('hit-special');
+        if (this.scene.cache.audio.exists('hit-block')) this.scene.sound.play('hit-block', { volume: 0.72, detune: 700 });
+        if (this.scene.cache.audio.exists('hit-special')) this.scene.sound.play('hit-special', { volume: 0.45, detune: 350 });
+        this.onSound?.('hit-special');
         this.gainEnergy(GAME_CONFIG.PARRY.ENERGY_GAIN);
         this.velocityX = (fromRight ? -1 : 1) * (blockPushback * 0.35) / this.stats.weight;
         this.combatState.setState('IDLE');
@@ -688,7 +692,7 @@ export class Fighter {
     return true;
   }
 
-  /** Back on stage after losing a stock: no damage, invulnerable for a moment. */
+  /** Back on stage after losing a stock: no damage, hovering on a safe respawn platform, invulnerable. */
   respawn(x: number, y: number): void {
     this.percent = 0;
     this.energyValue = 0;
@@ -697,7 +701,9 @@ export class Fighter {
     this.ledgeCooldownMs = 0;
     this.standingPlatform = null;
     this.resetForRound(x);
-    this.y = y;
+    this.y = this.world ? y - 105 : y;
+    this.respawnPlatMs = this.world ? 1600 : 0;
+    this.isGrounded = true;
     this.sprite.setPosition(this.x, this.y);
     this.invulnerableMs = GAME_CONFIG.PLATFORM.INVULNERABLE_MS;
     this.recoveryUsed = false;
@@ -843,6 +849,7 @@ export class Fighter {
     this.stunArt.clear();
     this.crouchGuarding = false;
     this.ledgeHoldMs = 0;
+    this.respawnPlatMs = 0;
     this.standingPlatform = null;
     this.velocityX = 0;
     this.velocityY = 0;
@@ -901,6 +908,23 @@ export class Fighter {
   private applyPlatformMovement(delta: number): void {
     const world = this.world!, dt = delta / 1000, frames = delta / (1000 / 60);
     this.dropThroughMs = Math.max(0, this.dropThroughMs - delta);
+    if (this.respawnPlatMs > 0) {
+      this.respawnPlatMs = Math.max(0, this.respawnPlatMs - delta);
+      const acted = Math.abs(this.velocityX) > 25 || !this.isGrounded
+        || this.combatState.state === 'ATTACKING' || this.combatState.state === 'CROUCHING' || this.combatState.state === 'DASHING';
+      if (!acted && this.respawnPlatMs > 0) {
+        this.velocityX = 0;
+        this.velocityY = 0;
+        this.isGrounded = true;
+        this.sprite.setPosition(this.x, this.y);
+        return;
+      }
+      this.respawnPlatMs = 0;
+      if (!world.support(this.x, this.y)) {
+        this.isGrounded = false;
+        this.standingPlatform = null;
+      }
+    }
     if (this.onLedge) {
       this.velocityX = 0;
       this.velocityY = 0;
@@ -952,6 +976,7 @@ export class Fighter {
           this.sprite.setFlipX(!this.facingRight);
           this.combatState.setState('JUMPING');
           this.playAnimation(this.registry.has('CROUCH') ? 'CROUCH' : 'JUMP', true);
+          if (this.scene.cache.audio.exists('menu-whoosh')) this.scene.sound.play('menu-whoosh', { volume: 0.35, detune: 480 });
         }
       }
     }
@@ -1041,6 +1066,12 @@ export class Fighter {
     this.updateAttackFrames(delta);
     this.applyMovement(delta);
     this.stunArt.clear();
+    if (this.respawnPlatMs > 0) {
+      const pulse = 0.72 + 0.25 * Math.sin(this.respawnPlatMs * 0.015);
+      this.stunArt.fillStyle(0x00e5ff, 0.28 * pulse).fillRoundedRect(this.x - 58, this.y + 2, 116, 14, 6);
+      this.stunArt.fillStyle(0xffb800, 0.92).fillRect(this.x - 48, this.y, 96, 5);
+      this.stunArt.lineStyle(2, 0xfdfbf7, 0.9).strokeRect(this.x - 48, this.y, 96, 5);
+    }
     if (this.onLedge) {
       const gx = this.x - this.ledgeSide * 14, gy = this.y - GAME_CONFIG.PLATFORM.LEDGE_GRAB.HANG_OFFSET_Y;
       this.stunArt.lineStyle(3, 0x7fd4ff, 0.9).strokeCircle(gx, gy, 13);

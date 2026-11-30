@@ -42,6 +42,7 @@ import { FONT_UI } from '../ui/fonts';
 import { CHIP_PRIMARY } from '../ui/theme';
 import { preloadFighters } from '../ui/FighterLoading';
 import { BANNER_STYLES, showBanner } from '../ui/EpicBanner';
+import { showRematchBar } from '../ui/RematchBar';
 import { LanClient } from '../net/LanClient';
 import { NetConfig, NetHost, snapFighter } from '../net/NetHost';
 import type { InputManager as InputManagerType } from '../input/InputManager';
@@ -628,7 +629,18 @@ export class FightScene extends Phaser.Scene {
         (winner === 'player' ? this.player : this.opponent)?.voice?.say('victory');
         (winner === 'player' ? this.opponent : this.player)?.voice?.say('defeat');
       });
-      this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.leaveMatch(winner));
+      if (this.net || this.arcade) {
+        this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.leaveMatch(winner));
+      } else {
+        const w = this.roundSystem.wins;
+        this.time.delayedCall(1100, () => showRematchBar(this, {
+          summary: `${w.player} – ${w.opponent}`,
+          autoMenuMs: 4200,
+          onRematch: () => this.scene.start('FightScene', this.getMatchData()),
+          onSelect: () => this.scene.start('SelectionScene', { ...this.getMatchData(), selectionPhase: 'fighters' }),
+          onMenu: () => this.leaveMatch(winner),
+        }));
+      }
       return;
     }
 
