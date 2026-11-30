@@ -37,7 +37,7 @@ import { FighterChoice, fighterPalette, normalizeChoice, rosterEntry } from '../
 import { CharacterManifest, createAliasLoader, createCharacterLoader, getManifest } from '../config/characters';
 import { SuperMove } from '../combat/SuperMove';
 import type { ArcadeRun } from '../config/arcade';
-import { recordCombo, recordMatch } from '../systems/Stats';
+import { recordCombo, recordMatch, recordNetMatch } from '../systems/Stats';
 import { FONT_UI } from '../ui/fonts';
 import { CHIP_PRIMARY } from '../ui/theme';
 import { preloadFighters } from '../ui/FighterLoading';
@@ -65,6 +65,8 @@ export class FightScene extends Phaser.Scene {
   /** Network match (NET-LAN): this browser is the host; player 2 is a guest's buttons. */
   private net?: NetConfig;
   private netHost: NetHost | null = null;
+  private netNames?: [string, string];
+  private wasPlayerDashing = false;
   private netEnded = false;
   private device: DeviceSettings = loadDeviceSettings();
   private difficulty: CpuDifficulty = GAME_CONFIG.DEFAULT_CPU_DIFFICULTY;
@@ -117,12 +119,13 @@ export class FightScene extends Phaser.Scene {
     super({ key: 'FightScene' });
   }
 
-  init(data: { manifest: CharacterManifest; net?: NetConfig; stageIndex?: number; mode?: string; difficulty?: string; cpuSeed?: number; arcade?: ArcadeRun; training?: TrainingOptions; playerChoice?: FighterChoice; opponentChoice?: FighterChoice }): void {
+  init(data: { manifest: CharacterManifest; net?: NetConfig; netNames?: [string, string]; stageIndex?: number; mode?: string; difficulty?: string; cpuSeed?: number; arcade?: ArcadeRun; training?: TrainingOptions; playerChoice?: FighterChoice; opponentChoice?: FighterChoice }): void {
     this.stageIndex = GAME_CONFIG.STAGES[data?.stageIndex ?? 0] ? data?.stageIndex ?? 0 : 0;
     this.mode = data?.arcade ? 'cpu' : normalizeMode(data?.mode);
     this.net = data?.net?.role === 'host' && LanClient.active ? data.net : undefined;
+    this.netNames = data?.netNames;
     if (this.net) this.mode = 'versus';
-    this.netHost = null; this.netEnded = false;
+    this.netHost = null; this.netEnded = false; this.wasPlayerDashing = false;
     this.difficulty = normalizeDifficulty(data?.difficulty);
     this.cpuSeed = data?.cpuSeed;
     this.arcade = data?.arcade;
@@ -183,6 +186,12 @@ export class FightScene extends Phaser.Scene {
       GAME_CONFIG.SHOW_DEBUG_TEXT = GAME_CONFIG.DEBUG_MODE;
     });
     this.input.keyboard!.on('keydown-F2', () => { if (!this.arcade && !this.travel.active && !this.superMove.active) this.cycleStage(); });
+    this.input.keyboard!.on('keydown-TAB', (event: KeyboardEvent) => {
+      if (this.mode === 'training' && this.training.trials && !event.repeat) {
+        event.preventDefault();
+        this.trainingOverlay?.nextTrial();
+      }
+    });
     this.input.keyboard!.on('keydown-F11', () => toggleFullscreen(this.game));
     this.input.keyboard!.on('keydown-ESC', (event: KeyboardEvent) => { if (!event.repeat) this.pauseFight(); });
     this.game.events.on(Phaser.Core.Events.BLUR, this.pauseFight, this);
@@ -396,6 +405,9 @@ export class FightScene extends Phaser.Scene {
       this.props.endAction();
       this.hitstopMs = 0; this.combos.reset(); this.comboDisplay.clear();
       this.netHost?.event({ k: 'combo-clear', x: 0, y: 0 });
+      if (attacker === this.player && this.trainingOverlay?.recordTrialAction('SPECIAL_ATTACK')) {
+        this.juice.showCallout(0, '¡RETO COMPLETADO!', '#8ef0b0');
+      }
       this.juice.clearFlashes([this.player, this.opponent]);
       this.superMove.start(attacker, defender);
       this.netHost?.update(0, () => this.netSnapshot(), true);
@@ -411,12 +423,13 @@ export class FightScene extends Phaser.Scene {
       const side = attacker === this.player ? 0 : 1;
       this.comboDisplay.end(side);
       this.netHost?.event({ k: 'combo-end', x: side, y: 0 });
+      if (attacker === this.player) this.trainingOverlay?.resetTrialProgress();
       // Only human players set records: player 1 always, the rival only in a two-player match.
       if (attacker === this.player) recordCombo(combo.hits, combo.damage, this.playerChoice.characterId);
       else if (this.mode === 'versus') recordCombo(combo.hits, combo.damage, this.opponentChoice.characterId);
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.comboDisplay.destroy());
-    this.trainingOverlay = this.mode === 'training' ? new TrainingOverlay(this, this.training) : null;
+    this.trainingOverlay = this.mode === 'training' ? new TrainingOverlay(this, this.training, this.playerChoice.characterId) : null;
     this.seenAttackSerial = this.player.attackSerial;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.trainingOverlay?.destroy(); this.trainingOverlay = null; });
     // Contact sparks: pixel-art pixelfx bursts (GAME_CONFIG.HIT_EFFECTS) or the vector ones. CombatJuice adds the
@@ -439,10 +452,12 @@ export class FightScene extends Phaser.Scene {
 
     const playerName = rosterEntry(this.playerChoice.characterId).name.toUpperCase();
     const opponentName = rosterEntry(this.opponentChoice.characterId).name.toUpperCase();
+    const p1Tag = this.netNames?.[0] ? this.netNames[0].toUpperCase() : (this.mode === 'versus' ? 'JUGADOR 1' : 'JUGADOR');
+    const p2Tag = this.netNames?.[1] ? this.netNames[1].toUpperCase() : 'JUGADOR 2';
     this.hud = new HUD(
       this,
-      `${playerName} · ${this.mode === 'versus' ? 'JUGADOR 1' : 'JUGADOR'}`,
-      this.mode === 'training' ? 'MUÑECO · PRÁCTICA' : this.mode === 'versus' ? `${opponentName} · JUGADOR 2`
+      `${playerName} · ${p1Tag}`,
+      this.mode === 'training' ? 'MUÑECO · PRÁCTICA' : this.mode === 'versus' ? `${opponentName} · ${p2Tag}`
         : `${opponentName} · CPU ${GAME_CONFIG.CPU_DIFFICULTY[this.difficulty].label.toUpperCase()}`,
       this.player.maxHealth,
       this.opponent.maxHealth,
@@ -487,17 +502,21 @@ export class FightScene extends Phaser.Scene {
 
   private onImpact(event: ImpactEvent): void {
     const feel = GAME_CONFIG.HIT_FEEL;
-    const strength = event.result === 'blocked' ? 'block'
-      : event.attack.causesKnockdown ? 'knockdown'
-        : event.attack.feel ?? (event.attack.name.startsWith('HEAVY') ? 'heavy' : 'light');
-    this.hitstopMs = Math.max(this.hitstopMs, feel.HITSTOP_MS[strength]);
+    const strength = event.result === 'parried' ? 'parry'
+      : event.result === 'blocked' ? 'block'
+        : event.attack.causesKnockdown ? 'knockdown'
+          : event.attack.feel ?? (event.attack.name.startsWith('HEAVY') ? 'heavy' : 'light');
+    this.hitstopMs = Math.max(this.hitstopMs, strength === 'parry' ? GAME_CONFIG.PARRY.HITSTOP_MS : feel.HITSTOP_MS[strength]);
     if (event.result === 'hit') this.combos.registerHit(event.attacker, event.defender, event.damage);
     if (this.trainingOverlay && event.attacker === this.player) {
       this.trainingOverlay.recordContact(event.attack, Math.floor(event.attacker.combatState.stateTimer * 60 / 1000 + 1e-6));
+      if (event.result === 'hit' && this.trainingOverlay.recordTrialAction(event.attack.name)) {
+        this.juice.showCallout(0, '¡RETO COMPLETADO!', '#8ef0b0');
+      }
     }
     this.impacts.spawn(event.x, event.y, strength === 'knockdown' ? 'heavy' : strength, event.defender.facingRight, !!event.crouchBlock);
     this.netHost?.event({ k: 'hit', x: Math.round(event.x), y: Math.round(event.y), s: strength });
-    this.juice.flashHit(event.defender, event.result === 'blocked');
+    this.juice.flashHit(event.defender, event.result === 'blocked' || event.result === 'parried');
     // Phones: a short buzz for player 1's hits (stronger when hit), unless turned off.
     if (this.touchControls) {
       const buzz = GAME_CONFIG.TOUCH.VIBRATE_MS;
@@ -505,7 +524,9 @@ export class FightScene extends Phaser.Scene {
       else if (event.attacker === this.player) vibrate(event.result === 'hit' ? buzz.HIT : buzz.BLOCKED, this.device);
     }
     const attackerSide: 0 | 1 = event.attacker === this.player ? 0 : 1;
-    if (event.counterHit) this.juice.showCallout(attackerSide, '¡CONTRAATAQUE!', '#ff8533');
+    const defenderSide: 0 | 1 = attackerSide === 0 ? 1 : 0;
+    if (event.result === 'parried') this.juice.showCallout(defenderSide, '¡GUARDIA JUSTA!', '#ffd84d');
+    else if (event.counterHit) this.juice.showCallout(attackerSide, '¡CONTRAATAQUE!', '#ff8533');
     else if (event.openedGuard === 'low') this.juice.showCallout(attackerSide, '¡GOLPE BAJO!', '#ffd166');
     else if (event.openedGuard === 'overhead') this.juice.showCallout(attackerSide, '¡AÉREO!', '#ffd166');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -542,7 +563,11 @@ export class FightScene extends Phaser.Scene {
   private updateTraining(delta: number): void {
     const overlay = this.trainingOverlay;
     if (!overlay) return;
+    overlay.tick(delta);
     overlay.recordInput(this.player.lastInput, this.player.facingRight);
+    const dashing = this.player.combatState.state === 'DASHING' && !this.player.dashBack;
+    if (dashing && !this.wasPlayerDashing) overlay.recordTrialAction('DASH');
+    this.wasPlayerDashing = dashing;
     if (this.player.attackSerial !== this.seenAttackSerial) {
       this.seenAttackSerial = this.player.attackSerial;
       const def = this.player.getActiveAttackDef();
@@ -593,6 +618,7 @@ export class FightScene extends Phaser.Scene {
       // Best of 3 decided (or round cap reached): announce the match and return to the menu.
       const matchWinner = this.roundSystem.matchWinner;
       recordMatch(this.mode, this.playerChoice.characterId, matchWinner);
+      if (this.net) recordNetMatch(matchWinner === 'player');
       const winnerChoice = matchWinner === 'player' ? this.playerChoice : matchWinner === 'opponent' ? this.opponentChoice : null;
       const winnerEntry = winnerChoice ? rosterEntry(winnerChoice.characterId) : null;
       this.messages.showResult(matchWinner, reason, winnerEntry ? `${winnerEntry.name}: «${winnerEntry.victoryQuote}»` : undefined);

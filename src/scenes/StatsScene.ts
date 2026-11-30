@@ -84,37 +84,49 @@ export class StatsScene extends Phaser.Scene {
     this.content.removeAll(true);
     this.stats = loadStats();
     const s = this.stats, cpu = s.vsCpu, total = cpu.wins + cpu.losses + cpu.draws;
-    const leftX = 96, rightX = 668, rowStep = Math.min(30, Math.floor(170 / Math.max(1, FIGHTER_ROSTER.length)));
+    const leftX = 96, rightX = 668, rowStep = Math.min(26, Math.floor(156 / Math.max(1, FIGHTER_ROSTER.length)));
 
-    // Left column: vs CPU + Two-Player
-    this.text(leftX, 152, 'CONTRA LA CPU', 15, GOLD, true);
-    this.text(leftX, 178, `${count(total, 'combate', 'combates')} · ${count(cpu.wins, 'victoria', 'victorias')} · ${count(cpu.losses, 'derrota', 'derrotas')} · ${count(cpu.draws, 'empate', 'empates')}`, 20)
+    // Left column: vs CPU + Two-Player + Network
+    this.text(leftX, 148, 'CONTRA LA CPU', 15, GOLD, true);
+    this.text(leftX, 172, `${count(total, 'combate', 'combates')} · ${count(cpu.wins, 'victoria', 'victorias')} · ${count(cpu.losses, 'derrota', 'derrotas')} · ${count(cpu.draws, 'empate', 'empates')}`, 19)
       .setWordWrapWidth(540);
-    this.text(leftX, 214, `Victorias: ${pct(cpu.wins, total)}`, 18, AQUA);
+    this.text(leftX, 204, `Victorias: ${pct(cpu.wins, total)}`, 17, AQUA);
     FIGHTER_ROSTER.forEach((fighter, i) => {
       const r = s.byFighter[fighter.id] ?? { wins: 0, losses: 0, draws: 0 };
       const n = r.wins + r.losses + r.draws;
-      this.text(leftX + 16, 250 + i * rowStep, `${fighter.name}: ${r.wins} V · ${r.losses} D · ${r.draws} E (${pct(r.wins, n)})`, 18, MUTED);
+      this.text(leftX + 16, 236 + i * rowStep, `${fighter.name}: ${r.wins} V · ${r.losses} D · ${r.draws} E (${pct(r.wins, n)})`, 17, MUTED);
     });
 
-    const versusY = 250 + FIGHTER_ROSTER.length * rowStep + 34;
+    const versusY = 236 + FIGHTER_ROSTER.length * rowStep + 18;
     this.text(leftX, versusY, 'DOS JUGADORES', 15, GOLD, true);
-    this.text(leftX, versusY + 26, `${count(s.versus.played, 'combate', 'combates')} · J1 ganó ${s.versus.p1} · J2 ganó ${s.versus.p2}`, 20);
+    this.text(leftX, versusY + 24, `${count(s.versus.played, 'combate', 'combates')} · J1 ganó ${s.versus.p1} · J2 ganó ${s.versus.p2}`, 18);
 
-    // Right column: Best Combo + Arcade Mode
-    this.text(rightX, 152, 'MEJOR COMBO', 15, GOLD, true);
-    this.text(rightX, 178, s.bestCombo
+    const netY = versusY + 66;
+    this.text(leftX, netY, 'EN RED (LAN / P2P)', 15, GOLD, true);
+    this.text(leftX, netY + 24, `${count(s.net.played, 'partida', 'partidas')} · ${count(s.net.wins, 'victoria', 'victorias')} (${pct(s.net.wins, s.net.played)})`, 18, s.net.played ? INK : MUTED)
+      .setName('stats-net');
+
+    // Right column: Best Combo + Arcade Mode + Caída Libre
+    this.text(rightX, 148, 'MEJOR COMBO', 15, GOLD, true);
+    this.text(rightX, 172, s.bestCombo
       ? `${s.bestCombo.hits} golpes · ${s.bestCombo.damage} de daño · con ${rosterEntry(s.bestCombo.fighter).name}`
-      : 'Todavía no hay combos. Prueba J y luego K de cerca.', 20)
+      : 'Todavía no hay combos. Prueba J y luego K de cerca.', 19)
       .setWordWrapWidth(540).setName('stats-combo');
 
-    this.text(rightX, 260, 'MODO ARCADE', 15, GOLD, true);
+    this.text(rightX, 236, 'MODO ARCADE', 15, GOLD, true);
     FIGHTER_ROSTER.forEach((fighter, i) => {
       const a = s.arcade[fighter.id];
-      this.text(rightX + 16, 288 + i * rowStep, a
+      this.text(rightX + 16, 262 + i * rowStep, a
         ? `${fighter.name}: completado ${count(a.clears, 'vez', 'veces')} · mejor: ${a.fewestContinues ? count(a.fewestContinues, 'continuación', 'continuaciones') : 'sin continuar'}`
-        : `${fighter.name}: sin completar`, 18, a ? INK : MUTED).setName(`stats-arcade-${fighter.id}`);
+        : `${fighter.name}: sin completar`, 17, a ? INK : MUTED).setName(`stats-arcade-${fighter.id}`);
     });
+
+    const caidaY = 262 + FIGHTER_ROSTER.length * rowStep + 22;
+    this.text(rightX, caidaY, 'CAÍDA LIBRE', 15, GOLD, true);
+    this.text(rightX, caidaY + 24, `${count(s.caidaLibre.played, 'partida', 'partidas')} · ${count(s.caidaLibre.wins, 'victoria', 'victorias')} (${pct(s.caidaLibre.wins, s.caidaLibre.played)})`, 18, s.caidaLibre.played ? INK : MUTED)
+      .setName('stats-caida');
+    this.text(rightX, caidaY + 50, `K.O.s: ${s.caidaLibre.kos} · Completos rotos: ${s.caidaLibre.completos}`, 17, AQUA)
+      .setName('stats-caida-extra');
 
     // Clickable actions clear of both columns and the help footer.
     this.button(leftX, 616, 170, 'Volver', 0x2f86f0, () => this.back());

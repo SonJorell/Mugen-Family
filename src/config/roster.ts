@@ -100,7 +100,7 @@ export const FIGHTER_ROSTER: readonly RosterEntry[] = [
     motto: 'Piensa rápido.\nLlega primero.', superName: 'CANCHA Y\nCONSTRUCCIÓN',
     victoryQuote: '¡Golazo! Y todavía me sobró tiempo para construir.',
     ending: 'Joako dominó la cancha con velocidad y una buena idea.\nDesde lo alto de su escalera miró la costa de Arica\ny levantó la pelota para celebrar.\n\nLa próxima partida ya tenía un nuevo favorito.',
-    stats: { size: heightScale(FIGHTER_HEIGHT_CM.joako), maxHealth: 90, walkSpeed: 1.3, jumpPower: 1.12, attackSpeed: 1.25, damage: 0.88, weight: 0.85, special: 'build', commandMove: 'rush' },
+    stats: { size: heightScale(FIGHTER_HEIGHT_CM.joako), maxHealth: 90, walkSpeed: 1.3, jumpPower: 1.12, attackSpeed: 1.25, damage: 0.88, weight: 0.85, special: 'build', commandMove: 'quickShot' },
   },
   {
     id: 'jorell', name: 'Jorell', power: 'Kamehameha',
@@ -112,7 +112,7 @@ export const FIGHTER_ROSTER: readonly RosterEntry[] = [
     motto: 'Calma por fuera.\nPoder por dentro.', superName: 'DESPERTAR\nSAIYAJIN',
     victoryQuote: 'Y eso que todavía estoy calentando.',
     ending: 'Un destello dorado iluminó el Morro de Arica.\nJorell bajó las manos, recuperó la calma\ny volvió a caminar por la costanera.\n\nLas sandalias seguían intactas.',
-    stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.jorell), special: 'kame' },
+    stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.jorell), special: 'kame', commandMove: 'kiPalm' },
   },
   {
     id: 'tata', name: 'Tata', power: 'Brindis a pedales',
@@ -125,7 +125,7 @@ export const FIGHTER_ROSTER: readonly RosterEntry[] = [
     victoryQuote: '¡Permiso, que el Tata todavía tiene pedal!',
     ending: 'Tata dejó la bicicleta junto al mar y levantó su cerveza.\nLa costanera volvía a estar tranquila.\n\nDespués de tantas vueltas, había demostrado\nque la experiencia también gana carreras.',
     stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.tata), maxHealth: 110,
-      walkSpeed: 0.9, jumpPower: 0.94, attackSpeed: 0.95, damage: 1.04, weight: 1.15, special: 'bike' },
+      walkSpeed: 0.9, jumpPower: 0.94, attackSpeed: 0.95, damage: 1.04, weight: 1.15, special: 'bike', commandMove: 'shoulderCharge' },
   },
   {
     id: 'pai', name: 'Pai', power: 'Barrida blindada',
@@ -137,8 +137,9 @@ export const FIGHTER_ROSTER: readonly RosterEntry[] = [
     motto: 'Primero la barrida.\nDespués el tanque.', superName: 'BARRIDA\nBLINDADA',
     victoryQuote: '¡Barrida limpia! El tanque era por si acaso.',
     ending: 'Pai cruzó la meta con la camiseta azul intacta.\nEl tanque quedó estacionado junto al Morro.\n\nNadie volvió a dejar el área tan abierta.',
-    stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.pai), maxHealth: 108,
-      walkSpeed: 1.05, jumpPower: 1.02, attackSpeed: 1.05, damage: 1.02, weight: 1.06, special: 'tank' },
+    // Tuned after 7x7 sim (71% -> balanced): nimble all-rounder with low-slide special.
+    stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.pai), maxHealth: 104,
+      walkSpeed: 1.03, jumpPower: 1.02, attackSpeed: 1.02, damage: 1.0, weight: 1.03, special: 'tank', commandMove: 'lowSlide' },
   },
   {
     id: 'mai', name: 'Mai', heightCm: FIGHTER_HEIGHT_CM.mai, power: 'Barrida impecable',
@@ -149,7 +150,7 @@ export const FIGHTER_ROSTER: readonly RosterEntry[] = [
     motto: 'Por aquí\npaso yo.', superName: 'BARRIDA\nIMPECABLE',
     victoryQuote: 'Ahora sí quedó impecable.',
     ending: 'Mai dejó la escoba junto a la puerta y volvió a la costanera.\nCon el último giro había levantado hasta la arena de sus sandalias.\n\nPor fin se sentó a mirar el mar.',
-    stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.mai), special: 'broom' },
+    stats: { ...DEFAULT_STATS, size: heightScale(FIGHTER_HEIGHT_CM.mai), special: 'broom', commandMove: 'broomUpper' },
   },
 ];
 

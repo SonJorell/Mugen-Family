@@ -7,7 +7,7 @@ import type { SuperContext, SuperSequence } from './SuperSequence';
 export const PAI_TANK_DURATION = 6200;
 export const PAI_TANK_BEATS = [
   { at: 0, damage: 5 }, { at: 1180, damage: 8 },
-  { at: 3230, damage: 20 }, { at: 3540, damage: 35 },
+  { at: 3230, damage: 18 }, { at: 3540, damage: 31 },
 ] as const;
 
 const span = (t: number, a: number, b: number) => Phaser.Math.Clamp((t - a) / (b - a), 0, 1);

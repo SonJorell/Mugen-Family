@@ -31,6 +31,8 @@ export class PlayerFighter extends Fighter {
 
   /** ↓ was held on the previous frame (a new press drops through a one-way platform). */
   private wasDown = false;
+  /** Block was held on the previous frame (only a fresh press opens the Just Guard / Parry window). */
+  private wasBlock = false;
 
   processInput(delta: number): void {
     if (this.combatState.state === 'DEFEAT' || this.combatState.state === 'VICTORY') {
@@ -68,12 +70,16 @@ export class PlayerFighter extends Fighter {
       this.velocityX = 0;
       this.crouchGuarding = !!state.crouch;
       this.hurtbox.rect = this.crouchGuarding ? this.crouchHurtbox : this.standingHurtbox;
+      if (!this.wasBlock && this.combatState.state !== 'BLOCKING') this.parryWindowMs = GAME_CONFIG.PARRY.WINDOW_MS;
+      this.wasBlock = true;
       if (this.combatState.state !== 'BLOCKING') this.combatState.setState('BLOCKING');
       this.playGuardPose();
       return;
     }
+    this.wasBlock = !!state.block;
     if (this.combatState.state === 'BLOCKING') {
       this.crouchGuarding = false;
+      this.parryWindowMs = 0;
       this.combatState.setState('IDLE');
       this.playAnimation('IDLE');
     }

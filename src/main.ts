@@ -21,6 +21,7 @@ import { ArcadeScene } from './scenes/ArcadeScene';
 import { CreditsScene } from './scenes/CreditsScene';
 import { ControlsScene } from './scenes/ControlsScene';
 import { StatsScene } from './scenes/StatsScene';
+import { TutorialScene } from './scenes/TutorialScene';
 import { ASSET_BASE } from './config/assetBase';
 import { installMobileShell } from './systems/MobileShell';
 
@@ -52,6 +53,7 @@ const config: Phaser.Types.Core.GameConfig = {
     CreditsScene,
     ControlsScene,
     StatsScene,
+    TutorialScene,
   ],
   // Every /assets/... URL is loaded under Vite's base path (GitHub Pages serves from a subfolder).
   loader: { baseURL: ASSET_BASE },

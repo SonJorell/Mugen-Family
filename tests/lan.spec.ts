@@ -143,7 +143,13 @@ test.describe('on the local network', () => {
     await guest.goto(inviteUrl);
     await guest.waitForFunction(() => (window as any).__game?.scene.isActive('LobbyScene') && (window as any).__game.scene.getScene('LobbyScene').view === 'room', null, { timeout: 90000 });
     await L(guest, 's.cyclePalette()');
+    await L(guest, "s.setNickname('Koku')");
+    await L(guest, 's.toggleReady()');
+    await L(host, 's.toggleMode()');
     await host.waitForFunction(() => Object.values((window as any).__game.scene.getScene('LobbyScene').palettes).includes('mint') || Object.values((window as any).__game.scene.getScene('LobbyScene').palettes).includes('amethyst'), null, { timeout: 10000 });
+    await host.waitForFunction(() => Object.values((window as any).__game.scene.getScene('LobbyScene').names).includes('Koku'), null, { timeout: 10000 });
+    await host.waitForFunction(() => Object.values((window as any).__game.scene.getScene('LobbyScene').ready).includes(true), null, { timeout: 10000 });
+    await guest.waitForFunction(() => (window as any).__game.scene.getScene('LobbyScene').setup.kind === 'caidaLibre', null, { timeout: 10000 });
     await guestCtx.close();
     await host.context().close();
   });

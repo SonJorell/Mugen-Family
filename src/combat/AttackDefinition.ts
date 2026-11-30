@@ -77,7 +77,7 @@ export const PAI_SLIDE_ATTACK: AttackDefinition = {
   name: 'SPECIAL_ATTACK', label: 'Barrida blindada', animation: 'SUPER_SLIDE',
   startup: 12, active: 9, recovery: 38, damage: 0, hitstun: 0, knockback: 0,
   causesKnockdown: false, blockstun: 15, blockPushback: 130, guard: 'low', forwardSpeed: 500,
-  hitbox: { x: 58, y: -74, width: 165, height: 72 },
+  hitbox: { x: 36, y: -74, width: 187, height: 72 },
 };
 
 /** A grounded opener starts its sequence only after unguarded contact. */
@@ -101,7 +101,7 @@ export const STAGE_THROW: AttackDefinition = {
 };
 
 /** Command specials (↓ ↘ → + punch). Each fighter names one in `FighterStats.commandMove`. */
-export type CommandMoveId = 'rush' | 'stomp';
+export type CommandMoveId = 'rush' | 'stomp' | 'quickShot' | 'kiPalm' | 'shoulderCharge' | 'lowSlide' | 'broomUpper';
 export const COMMAND_MOVES: Record<CommandMoveId, AttackDefinition> = {
   // Tilin: a quick dashing strike that covers ground; light damage, punishable if blocked.
   rush: {
@@ -118,6 +118,46 @@ export const COMMAND_MOVES: Record<CommandMoveId, AttackDefinition> = {
     startup: 10, active: 6, recovery: 20, damage: 12, hitstun: 0, knockback: 160, causesKnockdown: true,
     blockstun: 16, blockPushback: 360,
     hitbox: { x: 10, y: -110, width: 150, height: 110 },
+  },
+  // Joako: lightning-fast rushing soccer kick covering mid-range quickly.
+  quickShot: {
+    cancelsInto: ['SPECIAL_ATTACK'],
+    name: 'QUICK_SHOT', label: 'Pelotazo veloz', animation: 'LIGHT_KICK', feel: 'light', forwardSpeed: 640, cpuRange: [160, 360],
+    startup: 6, active: 7, recovery: 16, damage: 8, hitstun: 19, knockback: 200, causesKnockdown: false,
+    blockstun: 13, blockPushback: 260,
+    hitbox: { x: 35, y: -175, width: 130, height: 95 },
+  },
+  // Jorell: focused martial-arts energy palm strike with generous reach and high hitstun.
+  kiPalm: {
+    cancelsInto: ['SPECIAL_ATTACK'],
+    name: 'KI_PALM', label: 'Palma de ki', animation: 'HEAVY_PUNCH', feel: 'heavy', forwardSpeed: 220, cpuRange: [90, 250],
+    startup: 8, active: 7, recovery: 18, damage: 11, hitstun: 24, knockback: 240, causesKnockdown: false,
+    blockstun: 15, blockPushback: 330,
+    hitbox: { x: 40, y: -210, width: 155, height: 105 },
+  },
+  // Tata: heavy veteran shoulder charge that blasts rivals away and knocks down.
+  shoulderCharge: {
+    cancelsInto: ['SPECIAL_ATTACK'],
+    name: 'SHOULDER_CHARGE', label: 'Empujón veterano', animation: 'DASH', feel: 'heavy', forwardSpeed: 420, cpuRange: [80, 260],
+    startup: 9, active: 8, recovery: 21, damage: 12, hitstun: 0, knockback: 290, causesKnockdown: true,
+    blockstun: 15, blockPushback: 350,
+    hitbox: { x: 25, y: -210, width: 130, height: 125 },
+  },
+  // Pai: fast low tackle slide that catches standing guard; risky if blocked crouching.
+  lowSlide: {
+    cancelsInto: ['SPECIAL_ATTACK'],
+    name: 'LOW_SLIDE', label: 'Barrida rápida', animation: 'SWEEP', guard: 'low', feel: 'heavy', forwardSpeed: 500, cpuRange: [120, 300],
+    startup: 8, active: 7, recovery: 21, damage: 9, hitstun: 0, knockback: 180, causesKnockdown: true,
+    blockstun: 12, blockPushback: 240,
+    hitbox: { x: 30, y: -86, width: 145, height: 76 },
+  },
+  // Mai: rising broom uppercut sweep that beats jump-ins and launches into juggles.
+  broomUpper: {
+    cancelsInto: ['SPECIAL_ATTACK'],
+    name: 'BROOM_UPPER', label: 'Escobazo ascendente', animation: 'HEAVY_PUNCH', launches: true, feel: 'heavy', cpuRange: [60, 200],
+    startup: 7, active: 7, recovery: 22, damage: 10, hitstun: 0, knockback: 80, causesKnockdown: false,
+    blockstun: 13, blockPushback: 250,
+    hitbox: { x: 28, y: -260, width: 125, height: 180 },
   },
 };
 

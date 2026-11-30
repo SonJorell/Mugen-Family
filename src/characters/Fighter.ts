@@ -94,6 +94,8 @@ export class Fighter {
   protected currentAttackDef: AttackDefinition | null = null;
   /** True while holding block from a crouch (blocks mids and lows, beaten by overheads). */
   crouchGuarding = false;
+  /** Remaining time (ms) during which a fresh Block press counts as a Just Guard / Parry. */
+  parryWindowMs = 0;
   private stunDuration = 0;
   private knockdownDuration = 0;
   sonicWaves: SonicWave[] = [];
@@ -561,11 +563,21 @@ export class Fighter {
   }
 
   receiveHit(damage: number, hitstun: number, knockback: number, causesKnockdown: boolean, fromRight: boolean, sonic = false,
-    blockstun = 0, blockPushback = 0, launch = false, guard: GuardHeight = 'mid'): 'hit' | 'blocked' | 'ignored' {
+    blockstun = 0, blockPushback = 0, launch = false, guard: GuardHeight = 'mid'): 'hit' | 'blocked' | 'parried' | 'ignored' {
     if (!this.canReceiveHit) return 'ignored';
     const wasJuggled = this.combatState.state === 'JUGGLED';
 
     if (this.blocksAttack(fromRight, guard)) {
+      // Just Guard / Parry: pressing block right on impact negates chip & blockstun and grants extra energy!
+      if (this.combatState.state === 'BLOCKING' && this.parryWindowMs > 0 && damage > 0) {
+        this.parryWindowMs = 0;
+        this.playImpactSound('hit-special');
+        this.gainEnergy(GAME_CONFIG.PARRY.ENERGY_GAIN);
+        this.velocityX = (fromRight ? -1 : 1) * (blockPushback * 0.35) / this.stats.weight;
+        this.combatState.setState('IDLE');
+        this.playAnimation('IDLE');
+        return 'parried';
+      }
       this.playImpactSound('hit-block');
       this.gainEnergy(8);
       // Chip damage
@@ -763,7 +775,11 @@ export class Fighter {
   leaveSuper(caster: boolean, fromRight: boolean): void {
     if (!this.inSuper) return;
     this.sprite.setVisible(true);
-    if (caster) { this.endAttack(); return; }
+    if (caster) {
+      this.endAttack();
+      if (this.world) this.invulnerableMs = Math.max(this.invulnerableMs, GAME_CONFIG.PLATFORM.COMPLETO.POST_SUPER_INVULN_MS);
+      return;
+    }
     if (this.world) {
       // Explosive platform launch at the end of a Completo Super!
       const cfg = GAME_CONFIG.PLATFORM.COMPLETO;
@@ -1012,6 +1028,7 @@ export class Fighter {
       this.sprite.setAlpha(this.invulnerableMs > 0 && Math.floor(this.invulnerableMs / 90) % 2 === 0 ? 0.45 : 1);
     }
     if (this.boostMs > 0) this.boostMs = Math.max(0, this.boostMs - delta);
+    if (this.parryWindowMs > 0) this.parryWindowMs = Math.max(0, this.parryWindowMs - delta);
     if (this.ledgeCooldownMs > 0) this.ledgeCooldownMs = Math.max(0, this.ledgeCooldownMs - delta);
     if (this.ledgeHoldMs > 0) {
       this.ledgeHoldMs = Math.max(0, this.ledgeHoldMs - delta);

@@ -30,7 +30,7 @@ export interface Snapshot {
   stage?: number; round?: number; wins?: [number, number]; f: SnapFighter[];
   ev: { k: string; x: number; y: number; s?: string; c?: string }[];
   winner?: string | null; super?: boolean; superInfo?: SuperSync | null;
-  item?: CompletoSnapshot | null; pickups?: SnapPickup[]; worldTime?: number; note?: string;
+  item?: CompletoSnapshot | null; pickups?: SnapPickup[]; worldTime?: number; kos?: number[]; note?: string;
 }
 
 /** Snapshots per second sent to the guests (about every other frame). */

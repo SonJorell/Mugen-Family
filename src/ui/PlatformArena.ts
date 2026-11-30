@@ -1,13 +1,15 @@
 // ============================================================
 // PlatformArena — Look of «Caída Libre»: islands and platforms over Arica, seamless wide backdrop,
-// zoom camera, HUD for up to six fighters, Completo super indicator, name tags and off-screen arrows
+// zoom camera, frameless bottom % HUD with critical color ramp, compact non-blocking top toasts,
+// Completo/Energética auras, head tags and off-screen arrows
 // ============================================================
 
 import Phaser from 'phaser';
 import type { Fighter } from '../characters/Fighter';
 import { GAME_CONFIG } from '../config/gameConfig';
-import { rosterEntry } from '../config/roster';
 import type { Platform, PlatformWorld } from '../systems/PlatformWorld';
+import { loadDeviceSettings } from '../systems/DeviceSettings';
+import { isTouchDevice, touchLayout } from './TouchControls';
 import { ensureFaceTexture } from './selection/fighterFaces';
 import { FONT_NUMBER, FONT_UI } from './fonts';
 import { C, CSS } from './theme';
@@ -17,12 +19,23 @@ const W = GAME_CONFIG.WIDTH, H = GAME_CONFIG.HEIGHT;
 const BLEED_X = 1100;
 const BLEED_Y = 850;
 
-/** Colour of each slot: tag, card rim and off-screen arrow (J1 orange-red, J2 aqua, then CPU colours). */
+/** Colour of each slot: tag, stock dots and off-screen arrow (J1 orange-red, J2 aqua, then CPU colours). */
 export const SLOT_COLORS = [C.primary, C.tertiary, 0x9be564, 0xffb800, 0xc77dff, 0xff6fb5] as const;
+/** Team colours when playing 2-team Caída Libre (0 = Equipo Azul, 1 = Equipo Rojo). */
+export const TEAM_COLORS = [0x38b6ff, 0xff4d4d] as const;
 
-/** Percent colour: white at 0 %, gold, orange, then red at PLATFORM.PERCENT_RED. */
+/**
+ * Dynamic critical colour ramp for the % damage number:
+ * 0% white -> 35% pale yellow -> 70% vivid amber -> 110% fiery red-orange -> 150%+ deep critical crimson.
+ */
 export function percentColor(percent: number): number {
-  const stops = [[0, 0xfdfbf7], [0.4, 0xffb800], [0.7, 0xff6a1f], [1, 0xd60029]] as const;
+  const stops = [
+    [0, 0xffffff],
+    [0.24, 0xffe97d],
+    [0.48, 0xffaa22],
+    [0.74, 0xff3f14],
+    [1, 0xd90024],
+  ] as const;
   const t = Math.min(1, Math.max(0, percent / GAME_CONFIG.PLATFORM.PERCENT_RED));
   for (let i = 1; i < stops.length; i++) {
     if (t <= stops[i][0]) {
@@ -36,14 +49,62 @@ export function percentColor(percent: number): number {
   return stops[stops.length - 1][1];
 }
 
-/** One fighter as the arena shows it. */
-export interface ArenaSlot { fighter: Fighter; characterId: string; tint: number; tag: string }
+/** One active compact toast per scene so power-up alerts never pile up or block the arena. */
+const activeToasts = new WeakMap<Phaser.Scene, { destroy(): void }>();
 
-interface CardState {
+/**
+ * Compact, non-blocking top notification pill for power-ups (El Completo, Empanada, Energética)
+ * and arena events — pinned near the top edge (y = 26) so it NEVER covers fighters or platforms.
+ */
+export function showArenaToast(scene: Phaser.Scene, title: string, detail = '', accent: number = C.gold, hold = 1550): void {
+  activeToasts.get(scene)?.destroy();
+  const label = detail ? `${title}  ·  ${detail}` : title;
+  const txt = scene.add.text(0, 0, label, {
+    fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'bold', color: CSS.ivory,
+  }).setOrigin(0.5);
+  const pillW = Math.min(620, Math.max(210, Math.ceil(txt.width) + 42));
+  const pillH = 34;
+  const bg = scene.add.rectangle(0, 0, pillW, pillH, C.ink, 0.78).setStrokeStyle(1.5, accent, 0.9);
+  const bar = scene.add.rectangle(-pillW / 2 + 4, 0, 6, pillH - 6, accent, 1);
+  const container = scene.add.container(W / 2, 26, [bg, bar, txt])
+    .setScrollFactor(0).setDepth(95).setName('caida-toast');
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let timer: Phaser.Time.TimerEvent | undefined;
+  let destroyed = false;
+  const cleanup = () => {
+    if (destroyed) return;
+    destroyed = true;
+    timer?.remove();
+    scene.tweens.killTweensOf(container);
+    container.destroy();
+    if (activeToasts.get(scene) === handle) activeToasts.delete(scene);
+  };
+  const handle = { destroy: cleanup };
+  activeToasts.set(scene, handle);
+
+  if (reduced) {
+    timer = scene.time.delayedCall(hold, cleanup);
+    return;
+  }
+  container.setAlpha(0).setY(10);
+  scene.tweens.add({ targets: container, alpha: 1, y: 26, duration: 150, ease: 'Cubic.easeOut' });
+  timer = scene.time.delayedCall(hold, () => {
+    scene.tweens.add({ targets: container, alpha: 0, y: 12, duration: 200, ease: 'Cubic.easeIn', onComplete: cleanup });
+  });
+}
+
+/** One fighter as the arena shows it. */
+export interface ArenaSlot { fighter: Fighter; characterId: string; tint: number; tag: string; team?: 0 | 1 }
+
+interface HudEntry {
+  anchor: Phaser.GameObjects.Rectangle;
+  face?: Phaser.GameObjects.Image;
+  faceShade: Phaser.GameObjects.Arc;
   percent: Phaser.GameObjects.Text;
   stocks: Phaser.GameObjects.Arc[];
-  card: Phaser.GameObjects.Rectangle;
   superTag: Phaser.GameObjects.Text;
+  koText?: Phaser.GameObjects.Text;
   color: number;
   last: number;
 }
@@ -52,7 +113,7 @@ export class PlatformArena {
   private readonly ui: Phaser.Cameras.Scene2D.Camera;
   private readonly routed = new WeakSet<Phaser.GameObjects.GameObject>();
   private readonly route = () => this.routeNewObjects();
-  private cards: CardState[] = [];
+  private entries: HudEntry[] = [];
   private tags: Phaser.GameObjects.Text[] = [];
   private auras: Phaser.GameObjects.Graphics[] = [];
   private movingGraphics?: Phaser.GameObjects.Graphics;
@@ -76,10 +137,13 @@ export class PlatformArena {
     main.setBounds(b.left, b.top, b.right - b.left, b.bottom - b.top);
     main.setZoom(1);
     // A second camera, never zoomed, draws everything pinned to the screen (HUD, touch buttons,
-    // banners, pause, super cinematics): the main camera zooms the fight without shrinking the UI.
+    // toasts, banners, pause, super cinematics): the main camera zooms the fight without shrinking the UI.
     this.ui = scene.cameras.add(0, 0, W, H).setName('ui');
     scene.events.on(Phaser.Scenes.Events.PRE_RENDER, this.route);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.PRE_RENDER, this.route));
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      scene.events.off(Phaser.Scenes.Events.PRE_RENDER, this.route);
+      activeToasts.get(scene)?.destroy();
+    });
   }
 
   /** Each new object goes to one camera: pinned ones (scroll factor 0) to the UI camera, the rest to the main one. */
@@ -105,7 +169,6 @@ export class PlatformArena {
     const ctx = canvas.context;
     ctx.clearRect(0, 0, sw, sh);
     ctx.drawImage(src, 0, 0, sw, sh, 0, 0, sw, sh);
-    // Feather top and bottom edges to transparent using destination-in mask.
     ctx.globalCompositeOperation = 'destination-in';
     const mask = ctx.createLinearGradient(0, 0, 0, sh);
     mask.addColorStop(0, 'rgba(0,0,0,0)');
@@ -127,7 +190,6 @@ export class PlatformArena {
     const fullW = right - left, midX = (b.left + b.right) / 2;
     const horizon = this.world.main.top + 180;
 
-    // Continuous sky + abyss backdrop covering far beyond blast zones (zero clipped borders at any zoom).
     const bg = s.add.graphics().setDepth(-3).setName('caida-libre-sky');
     bg.fillGradientStyle(t.skyTop, t.skyTop, t.skyBottom, t.skyBottom, 1)
       .fillRect(left, top, fullW, horizon - top);
@@ -135,7 +197,6 @@ export class PlatformArena {
       .fillRect(left, horizon - 4, fullW, bottom - horizon + 4);
 
     if (s.textures.exists(key)) {
-      // Feathered vista stretched cleanly across the full overscanned width so zooming out never cuts off.
       const feathered = this.ensureFeatheredBackdrop(key);
       const image = s.add.image(midX, horizon + 120, feathered).setOrigin(0.5, 1).setDepth(-2).setName('caida-libre-backdrop');
       const minW = Math.max(fullW, W / GAME_CONFIG.PLATFORM.CAMERA.MIN_ZOOM + 1200);
@@ -143,7 +204,6 @@ export class PlatformArena {
       image.setScale(scale);
     }
 
-    // Seamless mist transition from the painting down into the deep sea/abyss (zero horizontal seam).
     const mist = s.add.graphics().setDepth(-1);
     mist.fillGradientStyle(t.abyssTop, t.abyssTop, t.abyssTop, t.abyssTop, 0, 0, 1, 1)
       .fillRect(left, horizon - 110, fullW, 230);
@@ -161,7 +221,6 @@ export class PlatformArena {
     ];
     g.fillStyle(t.rock, 1).fillPoints(rock, true);
     g.lineStyle(3, C.ink, 0.65).strokePoints(rock, true);
-    // Underside ridge highlight for subtle 3D rock volume.
     g.fillStyle(C.ink, 0.2).fillTriangle(mid - w * 0.08, p.top + depth * 0.88, mid + w * 0.05, p.top + depth, p.right - w * 0.12, p.top + depth * 0.65);
     g.fillStyle(t.deck, 1).fillRect(p.left, p.top, w, 24);
     g.fillStyle(0xfdfbf7, 0.55).fillRect(p.left, p.top, w, 4);
@@ -172,7 +231,6 @@ export class PlatformArena {
     const t = this.world.map.theme;
     const g = this.scene.add.graphics().setDepth(0.8).setName('caida-libre-platforms');
     for (const p of this.world.platforms.filter(q => !q.passThrough)) this.drawIsland(g, p, p === this.world.main ? 280 : 185);
-    // Static floating platforms: thin themed planks you can jump through from below.
     for (const p of this.world.platforms.filter(q => q.passThrough && !q.moving)) {
       const w = p.right - p.left;
       g.fillStyle(C.ink, 0.35).fillRect(p.left + 4, p.top + 5, w, 14);
@@ -191,11 +249,9 @@ export class PlatformArena {
       const def = p.moving!;
       const w = p.right - p.left;
       const cx = (p.left + p.right) / 2;
-      // Subtle dashed track rail showing the platform's path so players can anticipate motion.
       g.lineStyle(3, 0x7fd4ff, 0.25);
       if (def.ampX > 0) g.lineBetween(def.x0 - def.ampX, def.y0 + 10, def.x0 + def.ampX, def.y0 + 10);
       if (def.ampY > 0) g.lineBetween(def.x0, def.y0 - def.ampY + 10, def.x0, def.y0 + def.ampY + 10);
-      // Platform deck with metallic accents & glowing chevrons
       g.fillStyle(C.ink, 0.4).fillRect(p.left + 4, p.top + 5, w, 18);
       g.fillStyle(0x2d3f54, 0.98).fillRect(p.left, p.top, w, 18);
       g.fillStyle(0x6ce5ff, 0.95).fillRect(p.left, p.top, w, 4);
@@ -206,64 +262,146 @@ export class PlatformArena {
     }
   }
 
+  private slotColor(slot: ArenaSlot, i: number): number {
+    return slot.team !== undefined ? TEAM_COLORS[slot.team] : SLOT_COLORS[i % SLOT_COLORS.length];
+  }
+
   /**
-   * Cards for every fighter in a row at the top (face, name, percent, stocks, slot colour), a tag
-   * over each fighter (J1, J2, CPU), super aura for the Completo holder, and arrows off-screen.
+   * Frameless bottom HUD: only each fighter's portrait face, big critical-colour % damage number,
+   * and remaining stock dots along the bottom edge (with zero box/frame). On touch screens the row
+   * sits cleanly inside the open bottom-center lane between the virtual joystick and action buttons.
    */
-  createHud(slots: ArenaSlot[], stocks: number): void {
+  createHud(slots: ArenaSlot[], stocks: number, showKos = false): void {
     this.slots = slots;
-    const n = slots.length, gap = 8, cardW = Math.min(300, (W - 40 - gap * (n - 1)) / n), cardH = 74;
-    const left = (W - (cardW * n + gap * (n - 1))) / 2;
-    const compact = cardW < 220;
-    this.cards = slots.map((slot, i) => {
-      const x = left + i * (cardW + gap), color = SLOT_COLORS[i % SLOT_COLORS.length];
-      const card = this.scene.add.rectangle(x, 8, cardW, cardH, C.ink, 0.55).setOrigin(0, 0).setScrollFactor(0).setDepth(52)
-        .setStrokeStyle(3, color, 0.95).setName(`caida-card-${i}`);
-      const face = ensureFaceTexture(this.scene, slot.characterId), faceSize = compact ? 44 : 60;
-      if (face) this.scene.add.image(x + 6 + faceSize / 2, 8 + cardH / 2, face).setDisplaySize(faceSize, faceSize).setTint(slot.tint)
-        .setScrollFactor(0).setDepth(53).setName(`caida-face-${i}`);
-      const textX = x + 12 + faceSize;
-      this.scene.add.text(textX, 12, `${slot.tag} · ${rosterEntry(slot.characterId).name.toUpperCase()}`, {
-        fontFamily: FONT_UI, fontSize: compact ? '12px' : '15px', fontStyle: 'bold', color: CSS.ivory,
-      }).setScrollFactor(0).setDepth(53).setName(`caida-name-${i}`);
-      const percent = this.scene.add.text(textX, 28, '0%', {
-        fontFamily: FONT_NUMBER, fontSize: compact ? '32px' : '42px', color: CSS.ivory, stroke: CSS.ink, strokeThickness: 5,
-      }).setScrollFactor(0).setDepth(53).setName(`caida-percent-${i}`);
-      const superTag = this.scene.add.text(x + cardW - 6, 12, '★ SÚPER', {
-        fontFamily: FONT_UI, fontSize: compact ? '11px' : '13px', fontStyle: 'bold', color: '#121114',
+    const n = slots.length;
+    const touch = isTouchDevice(this.scene.game);
+
+    // Compute horizontal lane at the bottom: full width on desktop, open center gap on touch devices.
+    let laneLeft = 36, laneRight = W - 36;
+    if (touch) {
+      const settings = loadDeviceSettings();
+      const tl = touchLayout(settings);
+      const stickLeft = tl.joystick.x - tl.joystick.r;
+      const stickRight = tl.joystick.x + tl.joystick.r;
+      const actLeft = Math.min(...tl.buttons.map(b => b.x - b.r));
+      const actRight = Math.max(...tl.buttons.map(b => b.x + b.r));
+      if (settings.leftHanded) {
+        laneLeft = Math.max(actRight + 10, 36);
+        laneRight = Math.min(stickLeft - 10, W - 36);
+      } else {
+        laneLeft = Math.max(stickRight + 10, 36);
+        laneRight = Math.min(actLeft - 10, W - 36);
+      }
+    }
+
+    const availW = Math.max(240, laneRight - laneLeft);
+    const gap = touch ? (n >= 5 ? 4 : 8) : 14;
+    const slotW = Math.min(touch ? 175 : 210, Math.floor((availW - gap * (n - 1)) / n));
+    const totalW = slotW * n + gap * (n - 1);
+    const startX = laneLeft + (availW - totalW) / 2;
+    const compact = slotW < 155;
+    const tiny = slotW < 105;
+    const hudH = tiny ? 62 : compact ? 70 : 78;
+    const topY = H - hudH - 8;
+
+    this.entries = slots.map((slot, i) => {
+      const x = startX + i * (slotW + gap);
+      const color = this.slotColor(slot, i);
+
+      // Transparent bounds anchor (zero visual box/frame!) so layouts/tests can query each slot cleanly.
+      const anchor = this.scene.add.rectangle(x, topY, slotW, hudH, 0x000000, 0).setOrigin(0, 0)
+        .setScrollFactor(0).setDepth(52).setName(`caida-card-${i}`);
+
+      const faceSize = tiny ? 28 : compact ? 44 : 58;
+      const faceCx = x + faceSize / 2 + 2;
+      const faceCy = topY + hudH / 2;
+      // Soft dark halo directly behind the face (not a frame) so it pops cleanly over any water/sky.
+      const faceShade = this.scene.add.circle(faceCx, faceCy, faceSize * 0.52, C.ink, 0.42)
+        .setScrollFactor(0).setDepth(52.5);
+      const faceKey = ensureFaceTexture(this.scene, slot.characterId);
+      const face = faceKey
+        ? this.scene.add.image(faceCx, faceCy, faceKey).setDisplaySize(faceSize, faceSize).setTint(slot.tint)
+          .setScrollFactor(0).setDepth(53).setName(`caida-face-${i}`)
+        : undefined;
+
+      const textX = x + faceSize + (tiny ? 4 : 10);
+      const pctSize = tiny ? 22 : compact ? 34 : 46;
+      const percent = this.scene.add.text(textX, topY + (tiny ? 12 : 6), '0%', {
+        fontFamily: FONT_NUMBER, fontSize: `${pctSize}px`, color: '#ffffff',
+        stroke: CSS.ink, strokeThickness: tiny ? 4 : 7,
+        shadow: { offsetX: 2, offsetY: 3, color: '#000000', blur: 0, fill: true, stroke: true },
+      }).setOrigin(0, 0).setScrollFactor(0).setDepth(53).setName(`caida-percent-${i}`);
+
+      // Stock dots directly underneath the percentage number (no frame, vivid outline).
+      const dotR = tiny ? 3.5 : compact ? 5 : 6;
+      const dotStep = dotR * 2 + (tiny ? 2.5 : 4);
+      const dotsY = topY + hudH - dotR - 4;
+      const dots = Array.from({ length: stocks }, (_, s) =>
+        this.scene.add.circle(textX + dotR + s * dotStep, dotsY, dotR, color)
+          .setStrokeStyle(1.8, C.ink, 0.95).setScrollFactor(0).setDepth(53).setName(`caida-stock-${i}-${s}`));
+
+      // Tiny power-up indicator floating subtly above the face/number ONLY while active.
+      const superTag = this.scene.add.text(faceCx, topY - 4, '★ SÚPER', {
+        fontFamily: FONT_UI, fontSize: tiny ? '10px' : '12px', fontStyle: 'bold', color: '#121114',
         backgroundColor: '#ffd24d', padding: { x: 4, y: 1 },
-      }).setOrigin(1, 0).setScrollFactor(0).setDepth(54).setVisible(false).setName(`caida-super-${i}`);
-      const dots = Array.from({ length: stocks }, (_, s) => this.scene.add.circle(x + cardW - 10 - s * 13, 8 + cardH - 10, 5, color)
-        .setStrokeStyle(1.5, C.ink).setScrollFactor(0).setDepth(53).setName(`caida-stock-${i}-${s}`));
-      return { percent, stocks: dots, card, superTag, color, last: -1 };
+      }).setOrigin(0.5, 1).setScrollFactor(0).setDepth(54).setVisible(false).setName(`caida-super-${i}`);
+
+      const koText = showKos
+        ? this.scene.add.text(x + slotW - 2, dotsY, 'KO 0', {
+          fontFamily: FONT_UI, fontSize: tiny ? '10px' : '12px', fontStyle: 'bold', color: CSS.gold,
+          stroke: CSS.ink, strokeThickness: 3,
+        }).setOrigin(1, 0.5).setScrollFactor(0).setDepth(53).setName(`caida-ko-${i}`)
+        : undefined;
+
+      return { anchor, face, faceShade, percent, stocks: dots, superTag, koText, color, last: -1 };
     });
-    // Tags over the fighters' heads and golden Completo aura rings (world space, follow zoom).
+
+    // Tags over the fighters' heads and golden/cyan auras (world space, follow zoom).
     this.tags = slots.map((slot, i) => this.scene.add.text(slot.fighter.x, slot.fighter.y, slot.tag, {
-      fontFamily: FONT_UI, fontSize: '22px', fontStyle: 'bold', color: '#ffffff',
-      backgroundColor: Phaser.Display.Color.IntegerToColor(SLOT_COLORS[i % SLOT_COLORS.length]).rgba, padding: { x: 6, y: 2 },
+      fontFamily: FONT_UI, fontSize: '20px', fontStyle: 'bold', color: '#ffffff',
+      backgroundColor: Phaser.Display.Color.IntegerToColor(this.slotColor(slot, i)).rgba, padding: { x: 6, y: 2 },
     }).setOrigin(0.5, 1).setDepth(60).setName(`caida-tag-${i}`));
     this.auras = slots.map((_, i) => this.scene.add.graphics().setDepth(9).setName(`caida-aura-${i}`));
     this.arrows = this.scene.add.graphics().setScrollFactor(0).setDepth(58).setName('caida-arrows');
   }
 
-  updateHud(stocks: readonly number[]): void {
+  updateHud(stocks: readonly number[], kos?: readonly number[]): void {
     this.pulseClock += 0.1;
-    this.cards.forEach((card, i) => {
+    this.entries.forEach((entry, i) => {
       const fighter = this.slots[i].fighter;
       const value = Math.floor(fighter.percent);
-      if (value !== card.last) {
-        card.last = value;
-        card.percent.setText(`${value}%`).setColor(Phaser.Display.Color.IntegerToColor(percentColor(value)).rgba);
+      const alive = stocks[i] > 0;
+      if (value !== entry.last) {
+        const tookDamage = entry.last >= 0 && value > entry.last;
+        entry.last = value;
+        entry.percent.setText(`${value}%`).setColor('#' + percentColor(value).toString(16).padStart(6, '0'));
+        if (tookDamage && !this.reduced.matches) {
+          this.scene.tweens.killTweensOf(entry.percent);
+          entry.percent.setScale(1.26);
+          this.scene.tweens.add({ targets: entry.percent, scale: 1, duration: 150, ease: 'Back.easeOut' });
+        }
       }
-      const powered = stocks[i] > 0 && fighter.superReady;
-      const boosted = stocks[i] > 0 && fighter.boosted;
-      card.superTag.setVisible(powered || boosted)
+      // Subtle danger pulse once percent reaches critical range (>= 120%).
+      if (alive && value >= 120 && !this.reduced.matches && !this.scene.tweens.isTweening(entry.percent)) {
+        entry.percent.setScale(1 + 0.055 * Math.sin(this.pulseClock * 2.4));
+      } else if (!this.scene.tweens.isTweening(entry.percent)) {
+        entry.percent.setScale(1);
+      }
+
+      const powered = alive && fighter.superReady;
+      const boosted = alive && fighter.boosted;
+      entry.superTag.setVisible(powered || boosted)
         .setText(powered ? '★ SÚPER' : '⚡ BOOST')
         .setBackgroundColor(powered ? '#ffd24d' : '#45e8ff');
-      card.card.setStrokeStyle(powered || boosted ? 4 : 3, powered ? 0xffd24d : boosted ? 0x45e8ff : card.color, 0.95);
-      card.stocks.forEach((dot, s) => dot.setAlpha(s < stocks[i] ? 1 : 0.15));
-      card.card.setAlpha(stocks[i] > 0 ? 1 : 0.4);
+
+      const dim = alive ? 1 : 0.3;
+      entry.face?.setAlpha(dim);
+      entry.faceShade.setAlpha(alive ? 0.42 : 0.15);
+      entry.percent.setAlpha(dim);
+      entry.stocks.forEach((dot, s) => dot.setAlpha(s < stocks[i] ? 1 : 0.15));
+      if (entry.koText && kos) entry.koText.setText(`KO ${kos[i] ?? 0}`).setAlpha(dim);
     });
+
     // Tags, golden Completo aura & cyan Energética boost aura follow each fighter; arrows point off-screen.
     const cam = this.scene.cameras.main, view = cam.worldView;
     this.arrows?.clear();
@@ -286,11 +424,11 @@ export class PlatformArena {
       }
       if (out || !this.arrows || view.contains(f.x, f.y - 120)) return;
       const px = (f.x - view.x) * cam.zoom, py = (f.y - 120 - view.y) * cam.zoom;
-      const sx = Phaser.Math.Clamp(px, 28, W - 28), sy = Phaser.Math.Clamp(py, 110, H - 28);
+      const sx = Phaser.Math.Clamp(px, 28, W - 28), sy = Phaser.Math.Clamp(py, 44, H - 104);
       const angle = Math.atan2(py - sy, px - sx);
       const tip = (r: number, a: number) => new Phaser.Math.Vector2(sx + Math.cos(angle + a) * r, sy + Math.sin(angle + a) * r);
       const points = [tip(22, 0), tip(16, 2.4), tip(16, -2.4)];
-      this.arrows.fillStyle(SLOT_COLORS[i % SLOT_COLORS.length], 0.95).fillPoints(points, true);
+      this.arrows.fillStyle(this.slotColor(slot, i), 0.95).fillPoints(points, true);
       this.arrows.lineStyle(3, C.ink, 0.9).strokePoints(points, true);
     });
   }
@@ -318,6 +456,6 @@ export class PlatformArena {
   /** A point of the view nearest to where a fighter left the stage (for the burst). */
   exitPoint(x: number, y: number): { x: number; y: number } {
     const view = this.scene.cameras.main.worldView;
-    return { x: Phaser.Math.Clamp(x, view.left + 40, view.right - 40), y: Phaser.Math.Clamp(y, view.top + 60, view.bottom - 40) };
+    return { x: Phaser.Math.Clamp(x, view.left + 40, view.right - 40), y: Phaser.Math.Clamp(y, view.top + 40, view.bottom - 90) };
   }
 }

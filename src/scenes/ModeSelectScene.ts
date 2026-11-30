@@ -67,6 +67,7 @@ export class ModeSelectScene extends Phaser.Scene {
     for (const k of ['UP', 'W']) key(k, () => this.move(0, -1));
     for (const k of ['DOWN', 'S']) key(k, () => this.move(0, 1));
     for (const k of ['ENTER', 'SPACE']) key(k, () => this.confirm());
+    key('H', () => { if (this.step === 'mode') this.openTutorial(); });
     key('ESC', () => this.back());
     this.render();
   }
@@ -101,6 +102,11 @@ export class ModeSelectScene extends Phaser.Scene {
   back(): void {
     if (this.step === 'setup') { this.step = 'mode'; this.render(); return; }
     this.scene.start('MenuScene', this.returnData);
+  }
+
+  openTutorial(): void {
+    playUiSound(this, 'menu-whoosh', 0.45);
+    this.scene.start('TutorialScene', this.returnData);
   }
 
   /** Goes on with the chosen setup: the selection of the mode, or the network lobby. */
@@ -166,6 +172,10 @@ export class ModeSelectScene extends Phaser.Scene {
         .setName('mode-menu').setInteractive({ useHandCursor: true }));
       back.on('pointerdown', () => this.back());
       add(this.add.text(196, 655, 'Menú', { fontFamily: FONT_IMPACT, fontSize: '26px', color: '#fff7ec' }).setOrigin(0.5));
+      const tut = add(this.add.rectangle(W - 96, 655, 260, this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 52, 0x1a4ca0, 0.85).setOrigin(1, 0.5)
+        .setStrokeStyle(2, 0xffb02e, 0.9).setName('mode-tutorial').setInteractive({ useHandCursor: true }));
+      tut.on('pointerdown', () => this.openTutorial());
+      add(this.add.text(W - 226, 655, '¿Cómo jugar? (H)', { fontFamily: FONT_IMPACT, fontSize: '24px', color: '#fff7ec' }).setOrigin(0.5));
       return;
     }
     this.rows = this.buildRows();

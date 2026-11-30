@@ -109,3 +109,32 @@ test('high/low guard: lows beat standing guard, crouch-guard blocks lows, and ae
   expect(r.airVsStand.blocked).toBe(true);
   expect(r.airVsStand.lost).toBe(0);
 });
+
+test('just guard (parry): tapping block within 110 ms of impact takes zero chip, zero blockstun and grants +15 energy', async ({ page }) => {
+  await startFight(page, 'tilin', 'cesar', { mode: 'training' });
+  const r = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('FightScene');
+    const p = s.player, o = s.opponent;
+    p.finishRound('IDLE'); o.finishRound('IDLE');
+    p.x = 800; o.x = 915; p.updateFacing(o.x); o.updateFacing(p.x);
+    p.energy = 0;
+    const hpBefore = p.currentHealth;
+    // Tap block right before opponent's heavy kick connects (startup ~7 frames = 117ms -> tap on frame 3)
+    let frame = 0;
+    p.input.getState = () => ({ block: frame >= 3 && frame <= 8 });
+    o.executeAttack('HEAVY_KICK');
+    let sawBlockstun = false;
+    for (frame = 0; frame < 30; frame++) {
+      s.update(0, 1000 / 60);
+      if (p.combatState.state === 'BLOCKSTUN') sawBlockstun = true;
+    }
+    return {
+      chip: hpBefore - p.currentHealth,
+      energy: p.energy,
+      sawBlockstun,
+    };
+  });
+  expect(r.chip).toBe(0);
+  expect(r.sawBlockstun).toBe(false);
+  expect(r.energy).toBeGreaterThanOrEqual(15);
+});

@@ -23,7 +23,7 @@ Para jugar el circuito de Arica, entra en **Elegir modo → Combate clásico**, 
 - **Joako:** rápido y ágil. Su súper conecta un pelotazo, construye pared y escalera y dispara desde la estructura.
 - **Jorell:** movimientos equilibrados; golpe al estómago, teletransporte, transformación dorada y Kamehameha.
 - **Tata:** 165 cm, 110 de vida y movimiento tranquilo. Su súper, *Brindis a pedales*, requiere energía completa y un empujón inicial que puede bloquearse o esquivarse: bebe cerveza, monta su bicicleta, arrolla al rival y vuelve para brindar. Son 60 de daño en una secuencia de 6 segundos con sonidos originales de botella, campanilla, pedales e impacto.
-- **Pai:** 170 cm, con estadísticas equilibradas. Su súper, *Barrida blindada*, empieza con una barrida baja que debe conectar; el rival cae y Pai cruza la arena en un tanque, dispara y provoca una explosión. La secuencia dura 6,2 segundos y causa 68 de daño.
+- **Pai:** 170 cm, con estadísticas equilibradas. Su súper, *Barrida blindada*, empieza con una barrida baja que debe conectar; el rival cae y Pai cruza la arena en un tanque, dispara y provoca una explosión. La secuencia dura 6,2 segundos y causa 62 de daño.
 - **Mai** mide 180 cm. Con la barra llena, **O** inicia *Barrida impecable*. Si el primer escobazo conecta, encadena dos giros y un remate ascendente. Los cuatro impactos suman 60 de daño en 4,5 segundos. El rival puede bloquear de frente, alejarse o saltar el barrido inicial.
 
 Q / E cambia de luchador en el lado activo. Los colores no cambian las estadísticas. Para sumar un luchador: crea su carpeta en `public/assets/characters/<id>/` con `manifest.json` y agrega una entrada en `src/config/roster.ts`, con su ilustración de portada (`menuArtPath`, PNG transparente 2:3) y su lema (`motto`).
@@ -41,7 +41,7 @@ En **Configuración → Teclas de J1 y J2** se reasigna cada acción de cada jug
 - **CPU:** rival con tres dificultades. Cambian el tiempo de reacción, la probabilidad de bloquear, el ritmo de ataque, los anti-aéreos, el castigo a golpes fallados y la frecuencia de combos. Los valores están en `GAME_CONFIG.CPU_DIFFICULTY`.
 - **Modo arcade:** eliges luchador y color y subes una escalera: cada rival del plantel, el combate espejo y un jefe final, de Fácil a Difícil y en escenarios distintos. Al perder puedes continuar desde ese combate o volver al menú. Al ganar el último combate se muestran el final de tu luchador y los créditos.
 - **Jugador 2:** dos personas en el mismo teclado, o con dos mandos. Los carteles anuncian «¡GANA J1!» o «¡GANA J2!».
-- **Muñeco de práctica:** rival pasivo en sesión continua (al vaciar la vida se reinicia el asalto sin salir al menú) para practicar movimiento, alcance y combos. En la pausa del modo práctica se activan tres herramientas: **visor de entradas** (últimas 12 entradas con su duración en frames), **datos de frames** del último golpe (inicio, activo, recuperación y ventaja al golpear y al bloquear) y **vida que se recupera** un segundo después de terminar el combo.
+- **Muñeco de práctica:** rival pasivo en sesión continua (al vaciar la vida se reinicia el asalto sin salir al menú) para practicar movimiento, alcance y combos. En la pausa del modo práctica se activan cuatro herramientas: **visor de entradas** (últimas 12 entradas con su duración en frames), **datos de frames** del último golpe (inicio, activo, recuperación y ventaja al golpear y al bloquear), **vida que se recupera** un segundo después de terminar el combo y **retos de combo** interactivos paso a paso por luchador (guardados en el navegador). Además, desde **Elegir modo** se puede abrir la guía interactiva de 5 pasos **¿Cómo jugar? (H)**.
 - **Galería de movimientos.** Q / E o Tab cambian de luchador. Las flechas recorren sus animaciones y F2 cambia el fondo.
 - **Circuito de Arica.** Hacia la derecha se recorre Costanera del Morro → Catedral San Marcos → Estación Arica–La Paz → Desembocadura del San José → Playa Chinchorro → Muelle de pescadores → Costanera del Morro. Por la izquierda se vuelve al sector anterior. Un golpe fuerte o barrido que empuje al rival hacia el borde conecta ambos sectores dentro del mismo asalto.
 - **Objetos del escenario.** Junto a una boya, pelota o cajón, pulsa los dos ataques suaves a la vez (**J + U** para J1). El personaje recoge el objeto y lo lanza. Se puede bloquear o esquivar. Si el rival está al alcance de la mano, el mismo gesto hace un agarre. Los objetos gastados vuelven en el siguiente asalto.
@@ -61,7 +61,8 @@ Los combates son al mejor de 3 rounds de 99 segundos; cada round termina por K.O
 
 ### Combate
 
-- **Bloqueo alto/bajo:** L bloquea de frente golpes medios y aéreos estando de pie, y golpes bajos (`↓ + U` y barrido `↓ + I`) manteniendo `↓ + L`. Al bloquear, el defensor retrocede y queda unos frames en guardia; un golpe fuerte bloqueado deja al atacante expuesto a un contraataque.
+- **Bloqueo alto/bajo y Guardia Justa (Parry):** L bloquea de frente golpes medios y aéreos estando de pie, y golpes bajos (`↓ + U` y barrido `↓ + I`) manteniendo `↓ + L`. Al pulsar Bloqueo dentro de los 110 ms previos al impacto se activa **¡GUARDIA JUSTA!** (sin daño raspado, sin bloqueo prolongado, +15 de energía y destello dorado). Al bloquear normal, el defensor retrocede y queda unos frames en guardia; un golpe fuerte bloqueado deja al atacante expuesto a un contraataque.
+- **Especiales de comando únicos (`↓ ↘ → + puño`):** los siete luchadores cuentan con su propio especial de comando (*Paso veloz*, *Pisotón sísmico*, *Disparo rápido*, *Palma de ki*, *Embestida firme*, *Barrida veloz* y *Escobazo ascendente*), cancelables desde golpes suaves.
 - **Impacto:** cada golpe congela a ambos luchadores entre 55 y 120 ms según su fuerza (el reloj sigue corriendo), los golpes fuertes sacuden la cámara y saltan chispas en el punto de contacto: naranjas al golpear y un escudo azul al bloquear. Con *Reducir movimiento* no hay sacudidas y las chispas no se mueven.
 - **Combos:** un golpe suave que toca al rival se puede cancelar en uno más fuerte: puño suave → patada suave, puño o patada fuertes; patada suave → fuertes. Por ejemplo, J y luego K, o J, U, I. Mientras el rival sigue aturdido aparece «N HITS» con el daño total.
 - **Balance:** tabla de frames, ventajas y golpes para ganar en `docs/BALANCE.md`.
@@ -94,8 +95,10 @@ horizontal, *Templo Antiguo* y *Azotea de Rascacielos* con elevador vertical), *
   - **Energética:** otorga **+25 % de velocidad y daño** durante 8 segundos con aura celeste.
 - Quién juega: J1 con su teclado, el primer mando o el joystick táctil; J2 con su teclado o el
   segundo mando si el rival es «Jugador 2»; un tercer y cuarto mando conectados se suman como J3 y
-  J4. Los demás puestos son CPU (en práctica, muñecos). Arriba, una tarjeta por luchador con su %
-  y sus vidas; sobre cada uno, su etiqueta, y una flecha en el borde si sale de la pantalla.
+  J4. Los demás puestos son CPU (en práctica, muñecos). Se puede activar **Modo 2 Equipos** (Azul
+  vs Rojo, sin fuego amigo) y elegir color por puesto. Abajo van los contadores **sin marco**
+  (solo retrato, `%` grande con color dinámico según gravedad y puntos de vidas), y arriba salen
+  píldoras compactas para los objetos sin tapar la pantalla.
 
 ## Jugar en red (misma Wi-Fi o desde itch.io sin servidor)
 
@@ -112,12 +115,15 @@ El modo **En red** funciona de dos formas automáticas, sin encender ningún ser
   2. Abre esa dirección en cada celular o PC conectado a la misma Wi-Fi.
   3. Entra a **Elegir modo → En red**: las salas abiertas aparecen en la lista automáticamente.
 
-En la sala cada jugador elige su luchador y su **color** (Original, Amatista, Menta o Coral).
-Durante la pelea, todos los jugadores ven las **cinemáticas completas de Súper**, escuchan las
-**voces y efectos** de cada personaje, ven el **contador de combos**, los anuncios de **El Completo**
-y los objetos, y un indicador de latencia (`Red: XX ms`). El clásico es para 2 personas; Caída Libre,
-hasta 6 (los puestos que falten los juega la CPU). Al terminar, todos vuelven juntos a la sala para
-revancha. Si alguien se va en Caída Libre, su luchador continúa como CPU.
+En la sala cada jugador elige su **apodo**, su luchador y su **color** (Original, Amatista, Menta
+o Coral), los invitados pueden marcarse **Listos** y el anfitrión puede cambiar de modo
+(*Clásico ↔ Caída Libre*), vidas y cantidad de luchadores sin cerrar la sala. Durante la pelea,
+todos los jugadores ven las **cinemáticas completas de Súper**, escuchan las **voces y efectos** de
+cada personaje, ven el **contador de combos**, los avisos compactos de **El Completo** y los
+objetos, un indicador de latencia (`Red: XX ms`) y aviso de reconexión si se congela la señal. El
+clásico es para 2 personas; Caída Libre, hasta 6 (los puestos que falten los juega la CPU). Al
+terminar, todos vuelven juntos a la sala para revancha. Si alguien se va en Caída Libre, su luchador
+continúa como CPU.
 
 ## Jugar en el celular
 

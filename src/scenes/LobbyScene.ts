@@ -1,5 +1,6 @@
 // ============================================================
 // LobbyScene — «En red»: create or join a room (LAN server or serverless WebRTC P2P on itch.io)
+// with custom nicknames, in-room mode/stocks/CPU switching, palettes, ready state and invite links
 // ============================================================
 
 import Phaser from 'phaser';
@@ -22,6 +23,16 @@ import { C, CSS } from '../ui/theme';
 type View = 'connecting' | 'offline' | 'menu' | 'join' | 'room';
 interface RoomInfo { code: string; kind: string; players: number; max: number; host: string }
 const ITEM_LABELS: Record<ItemMode, string> = { all: 'Todos', completo: 'Solo Completo', none: 'Ninguno' };
+const NICK_KEY = 'fighter-nick';
+
+function loadNickname(): string {
+  try { return (localStorage.getItem(NICK_KEY) ?? '').trim().slice(0, 12); } catch { return ''; }
+}
+function saveNickname(nick: string): string {
+  const clean = nick.trim().replace(/\s+/g, ' ').slice(0, 12);
+  try { if (clean) localStorage.setItem(NICK_KEY, clean); else localStorage.removeItem(NICK_KEY); } catch { /* optional */ }
+  return clean;
+}
 
 /** Extracts a 4-character room code from raw text or an invite URL (`?room=XXXX`). */
 function extractRoomCode(raw: string): string {
@@ -39,15 +50,21 @@ export class LobbyScene extends Phaser.Scene {
   joiningCode = '';
   error = '';
   notice = '';
+  nickname = '';
   /** Fighter chosen by each player (by peer id); the host keeps the truth and shares it. */
   picks: Record<string, string> = {};
   /** Palette id chosen by each player (by peer id). */
   palettes: Record<string, string> = {};
+  /** Optional custom nickname per player (by peer id). */
+  names: Record<string, string> = {};
+  /** Ready status per guest (by peer id). */
+  ready: Record<string, boolean> = {};
   stageIndex = 0;
   map = 0;
   stocks: number = GAME_CONFIG.PLATFORM.STOCKS.DEFAULT;
   itemsMode: ItemMode = 'all';
   private autoJoin = '';
+  private editingNick = false;
   private client: LanClient | null = null;
   private offs: (() => void)[] = [];
   private returnData: Record<string, unknown> = {};
@@ -55,13 +72,15 @@ export class LobbyScene extends Phaser.Scene {
   private refresh?: Phaser.Time.TimerEvent;
   private noticeTimer?: Phaser.Time.TimerEvent;
   private codeInput: HTMLInputElement | null = null;
+  private nickInput: HTMLInputElement | null = null;
 
   constructor() { super({ key: 'LobbyScene' }); }
 
   init(data: Record<string, unknown> & { setup?: PlaySetup; rematch?: boolean; autoJoin?: string }): void {
     this.returnData = { ...(data ?? {}) };
     if (data?.setup) this.setup = { ...data.setup, where: 'lan' };
-    this.error = ''; this.notice = ''; this.typed = ''; this.joiningCode = '';
+    this.error = ''; this.notice = ''; this.typed = ''; this.joiningCode = ''; this.editingNick = false;
+    this.nickname = loadNickname();
     this.autoJoin = typeof data?.autoJoin === 'string' ? extractRoomCode(data.autoJoin) : '';
     this.view = data?.rematch && LanClient.active?.code ? 'room' : 'connecting';
   }
@@ -74,6 +93,7 @@ export class LobbyScene extends Phaser.Scene {
     this.input.keyboard!.on('keydown', (event: KeyboardEvent) => this.onKey(event));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.destroyCodeInput();
+      this.destroyNickInput();
       this.offs.forEach(off => off());
       this.offs = [];
       this.refresh?.remove();
@@ -82,9 +102,13 @@ export class LobbyScene extends Phaser.Scene {
     if (this.view === 'room') {
       const client = LanClient.active!;
       const alive = new Set(client.players.map(p => p.id));
-      for (const id of Object.keys(this.picks)) if (!alive.has(id)) { delete this.picks[id]; delete this.palettes[id]; }
+      for (const id of Object.keys(this.picks)) {
+        if (!alive.has(id)) { delete this.picks[id]; delete this.palettes[id]; delete this.names[id]; delete this.ready[id]; }
+      }
+      for (const id of Object.keys(this.ready)) this.ready[id] = false;
       if (!this.picks[client.you]) this.picks[client.you] = FIGHTER_ROSTER[0].id;
       if (!this.palettes[client.you]) this.palettes[client.you] = FIGHTER_PALETTES[0].id;
+      if (this.nickname) this.names[client.you] = this.nickname;
       this.attach(client);
       if (this.isHost) { client.send({ t: 'end' }); this.share(); }
       this.render();
@@ -121,22 +145,35 @@ export class LobbyScene extends Phaser.Scene {
       client.code = String(m.code); client.role = 'host';
       this.picks = { [client.you]: FIGHTER_ROSTER[0].id };
       this.palettes = { [client.you]: FIGHTER_PALETTES[0].id };
+      this.names = this.nickname ? { [client.you]: this.nickname } : {};
+      this.ready = {};
       this.view = 'room'; this.render();
     });
     on('joined', m => {
       this.joiningCode = '';
       client.code = String(m.code); client.role = 'guest';
       this.setup = { ...this.setup, kind: m.kind === 'caidaLibre' ? 'caidaLibre' : 'classic' };
-      this.view = 'room'; this.render();
+      this.ready = {};
+      this.view = 'room';
+      if (this.nickname) client.relay({ type: 'nick', name: this.nickname });
+      this.render();
     });
     on('error', m => { this.joiningCode = ''; this.error = String(m.reason ?? 'Error'); this.render(); });
     on('peer-joined', m => {
+      const id = String(m.id);
       const idx = Object.keys(this.picks).length;
-      this.picks[String(m.id)] = FIGHTER_ROSTER[idx % FIGHTER_ROSTER.length].id;
-      this.palettes[String(m.id)] = FIGHTER_PALETTES[idx % FIGHTER_PALETTES.length].id;
+      this.picks[id] = FIGHTER_ROSTER[idx % FIGHTER_ROSTER.length].id;
+      this.palettes[id] = FIGHTER_PALETTES[idx % FIGHTER_PALETTES.length].id;
+      const incomingName = typeof m.name === 'string' && !/^J\d+$/.test(m.name) ? m.name.trim().slice(0, 12) : '';
+      if (incomingName) this.names[id] = incomingName;
+      this.ready[id] = false;
       this.share(); this.render();
     });
-    on('peer-left', m => { delete this.picks[String(m.id)]; delete this.palettes[String(m.id)]; this.share(); this.render(); });
+    on('peer-left', m => {
+      const id = String(m.id);
+      delete this.picks[id]; delete this.palettes[id]; delete this.names[id]; delete this.ready[id];
+      this.share(); this.render();
+    });
     on('players', () => this.render());
     on('host-left', () => {
       this.joiningCode = '';
@@ -146,25 +183,42 @@ export class LobbyScene extends Phaser.Scene {
     on('closed', () => { this.joiningCode = ''; this.view = 'offline'; this.render(); });
     on('relay', m => {
       const data = m.data as {
-        type?: string; characterId?: string; paletteId?: string;
-        picks?: Record<string, string>; palettes?: Record<string, string>;
+        type?: string; characterId?: string; paletteId?: string; name?: string; value?: boolean;
+        kind?: string; fighters?: number;
+        picks?: Record<string, string>; palettes?: Record<string, string>; names?: Record<string, string>; ready?: Record<string, boolean>;
         stageIndex?: number; map?: number; stocks?: number; itemsMode?: string;
       } | undefined;
       if (!data) return;
+      const from = String(m.from ?? '');
       if (this.isHost && data.type === 'pick' && data.characterId) {
-        this.picks[String(m.from)] = rosterEntry(data.characterId).id;
-        if (data.paletteId && FIGHTER_PALETTES.some(p => p.id === data.paletteId)) this.palettes[String(m.from)] = data.paletteId;
+        this.picks[from] = rosterEntry(data.characterId).id;
+        if (data.paletteId && FIGHTER_PALETTES.some(p => p.id === data.paletteId)) this.palettes[from] = data.paletteId;
+        if (typeof data.name === 'string' && data.name.trim()) this.names[from] = data.name.trim().slice(0, 12);
         this.share(); this.render();
       }
       if (this.isHost && data.type === 'palette' && data.paletteId) {
         if (FIGHTER_PALETTES.some(p => p.id === data.paletteId)) {
-          this.palettes[String(m.from)] = data.paletteId;
+          this.palettes[from] = data.paletteId;
           this.share(); this.render();
         }
+      }
+      if (this.isHost && data.type === 'nick' && typeof data.name === 'string') {
+        const clean = data.name.trim().slice(0, 12);
+        if (clean) this.names[from] = clean; else delete this.names[from];
+        this.share(); this.render();
+      }
+      if (this.isHost && data.type === 'ready' && typeof data.value === 'boolean') {
+        this.ready[from] = data.value;
+        this.share(); this.render();
       }
       if (!this.isHost && data.type === 'lobby') {
         this.picks = data.picks ?? {};
         this.palettes = data.palettes ?? {};
+        this.names = data.names ?? {};
+        this.ready = data.ready ?? {};
+        if (data.kind === 'classic' || data.kind === 'caidaLibre') {
+          this.setup = { ...this.setup, kind: data.kind, fighters: typeof data.fighters === 'number' ? data.fighters : this.setup.fighters };
+        }
         if (typeof data.stageIndex === 'number') this.stageIndex = data.stageIndex % GAME_CONFIG.STAGES.length;
         this.map = data.map ?? 0;
         this.stocks = data.stocks ?? this.stocks;
@@ -174,7 +228,7 @@ export class LobbyScene extends Phaser.Scene {
     });
     on('start', m => { if (!this.isHost) this.scene.start('NetViewScene', m.data as object); });
     if (this.view === 'room' && this.isHost) this.share();
-    if (this.view === 'room' && !this.isHost) client.relay({ type: 'pick', characterId: this.myPick(), paletteId: this.myPalette() });
+    if (this.view === 'room' && !this.isHost) client.relay({ type: 'pick', characterId: this.myPick(), paletteId: this.myPalette(), name: this.nickname });
   }
 
   private askRooms(): void {
@@ -184,11 +238,12 @@ export class LobbyScene extends Phaser.Scene {
     this.refresh = this.time.addEvent({ delay: 2000, loop: true, callback: () => { if (this.view === 'menu' || this.view === 'join') this.client?.send({ t: 'list' }); } });
   }
 
-  /** Host: everyone's picks, palettes and the match settings, to all guests. */
+  /** Host: everyone's picks, palettes, nicknames, ready flags and match settings, to all guests. */
   private share(): void {
     if (this.isHost) {
       this.client?.relay({
-        type: 'lobby', picks: this.picks, palettes: this.palettes,
+        type: 'lobby', kind: this.setup.kind, fighters: this.setup.fighters,
+        picks: this.picks, palettes: this.palettes, names: this.names, ready: this.ready,
         stageIndex: this.stageIndex, map: this.map, stocks: this.stocks, itemsMode: this.itemsMode,
       });
     }
@@ -196,11 +251,12 @@ export class LobbyScene extends Phaser.Scene {
 
   private myPick(): string { return this.picks[this.client?.you ?? ''] ?? FIGHTER_ROSTER[0].id; }
   private myPalette(): string { return this.palettes[this.client?.you ?? ''] ?? FIGHTER_PALETTES[0].id; }
+  private myReady(): boolean { return !!this.ready[this.client?.you ?? '']; }
 
   private pick(characterId: string): void {
     if (!this.client) return;
     this.picks[this.client.you] = characterId;
-    if (this.isHost) this.share(); else this.client.relay({ type: 'pick', characterId, paletteId: this.myPalette() });
+    if (this.isHost) this.share(); else this.client.relay({ type: 'pick', characterId, paletteId: this.myPalette(), name: this.nickname });
     playUiSound(this, 'menu-move', 0.4);
     this.render();
   }
@@ -212,6 +268,51 @@ export class LobbyScene extends Phaser.Scene {
     this.palettes[this.client.you] = next;
     if (this.isHost) this.share(); else this.client.relay({ type: 'palette', paletteId: next });
     playUiSound(this, 'menu-move', 0.4);
+    this.render();
+  }
+
+  /** Guest toggles ready check; synced cleanly to host and all room peers. */
+  toggleReady(): void {
+    if (!this.client || this.isHost) return;
+    const next = !this.myReady();
+    this.ready[this.client.you] = next;
+    this.client.relay({ type: 'ready', value: next });
+    playUiSound(this, 'menu-move', 0.5);
+    this.render();
+  }
+
+  /** Host switches Clásico ↔ Caída Libre inside the same open room (no need to recreate room). */
+  toggleMode(): void {
+    if (!this.isHost) return;
+    if (this.setup.kind === 'classic') {
+      const n = Math.max(4, this.client?.players.length ?? 2);
+      this.setup = { ...this.setup, kind: 'caidaLibre', fighters: Math.min(GAME_CONFIG.PLATFORM.MAX_FIGHTERS, n) };
+    } else {
+      if ((this.client?.players.length ?? 1) > 2) {
+        this.error = 'Clásico es para 2 personas; salgan los demás para cambiar.';
+        this.render();
+        return;
+      }
+      this.setup = { ...this.setup, kind: 'classic', fighters: 2 };
+    }
+    this.error = '';
+    this.share();
+    playUiSound(this, 'menu-move', 0.45);
+    this.render();
+  }
+
+  /** Sets & persists this player's custom nickname (shown on room cards & in-fight HUD). */
+  setNickname(value: string): void {
+    this.nickname = saveNickname(value);
+    if (this.client?.you) {
+      if (this.nickname) this.names[this.client.you] = this.nickname;
+      else delete this.names[this.client.you];
+      if (this.view === 'room') {
+        if (this.isHost) this.share();
+        else this.client.relay({ type: 'nick', name: this.nickname });
+      }
+    }
+    this.editingNick = false;
     this.render();
   }
 
@@ -277,8 +378,9 @@ export class LobbyScene extends Phaser.Scene {
   createRoom(): void {
     this.error = '';
     this.joiningCode = '';
+    // Allow up to MAX_FIGHTERS on the room server/P2P so the host can switch Clásico ↔ Caída Libre in-room.
     const max = this.setup.kind === 'classic' ? 2 : GAME_CONFIG.PLATFORM.MAX_FIGHTERS;
-    this.client?.send({ t: 'create', kind: this.setup.kind, max, name: 'J1' });
+    this.client?.send({ t: 'create', kind: this.setup.kind, max, name: this.nickname || 'J1' });
   }
 
   join(code: string): void {
@@ -286,7 +388,8 @@ export class LobbyScene extends Phaser.Scene {
     if (!/^[A-Z0-9]{4}$/.test(clean)) { this.error = 'Escribe las 4 letras o números de la sala.'; this.render(); return; }
     this.error = '';
     this.joiningCode = clean;
-    this.client?.send({ t: 'join', code: clean, name: `J${(this.rooms.find(r => r.code === clean)?.players ?? 1) + 1}` });
+    const fallbackName = `J${(this.rooms.find(r => r.code === clean)?.players ?? 1) + 1}`;
+    this.client?.send({ t: 'join', code: clean, name: this.nickname || fallbackName });
     this.render();
   }
 
@@ -304,8 +407,11 @@ export class LobbyScene extends Phaser.Scene {
       const p1Pal = this.myPalette();
       let p2Pal = this.palettes[guests[0].id] ?? 'original';
       if (p2Char === p1Char && p2Pal === p1Pal) p2Pal = p1Pal === 'original' ? 'amethyst' : 'original';
+      const p1Name = this.names[client.you] || 'J1';
+      const p2Name = this.names[guests[0].id] || 'J2';
       match = {
         mode: 'versus', stageIndex: this.stageIndex,
+        netNames: [p1Name, p2Name],
         playerChoice: { characterId: p1Char, paletteId: p1Pal },
         opponentChoice: { characterId: p2Char, paletteId: p2Pal },
       };
@@ -315,8 +421,14 @@ export class LobbyScene extends Phaser.Scene {
       const used = new Set([this.myPick(), ...guests.map(g => this.picks[g.id])]);
       const cpu = FIGHTER_ROSTER.map(f => f.id).filter(id => !used.has(id));
       const slots: SlotSetup[] = [
-        { characterId: this.myPick(), paletteId: this.myPalette(), control: 'p1' },
-        ...guests.map(g => ({ characterId: this.picks[g.id] ?? 'tilin', paletteId: this.palettes[g.id] ?? 'original', control: 'remote' as const, peer: g.id })),
+        { characterId: this.myPick(), paletteId: this.myPalette(), control: 'p1', ...(this.names[client.you] ? { name: this.names[client.you] } : {}) },
+        ...guests.map(g => ({
+          characterId: this.picks[g.id] ?? 'tilin',
+          paletteId: this.palettes[g.id] ?? 'original',
+          control: 'remote' as const,
+          peer: g.id,
+          ...(this.names[g.id] ? { name: this.names[g.id] } : {}),
+        })),
       ];
       while (slots.length < total) slots.push({ characterId: cpu[(slots.length - 1) % Math.max(1, cpu.length)] ?? 'tilin', control: 'cpu' });
       const seen = new Map<string, Set<string>>();
@@ -340,16 +452,16 @@ export class LobbyScene extends Phaser.Scene {
     this.scene.start(scene, { ...match, net });
   }
 
-  private leaveRoom(): void { this.joiningCode = ''; this.notice = ''; this.client?.leave(); this.picks = {}; this.palettes = {}; this.view = 'menu'; this.askRooms(); this.render(); }
+  private leaveRoom(): void { this.joiningCode = ''; this.notice = ''; this.client?.leave(); this.picks = {}; this.palettes = {}; this.names = {}; this.ready = {}; this.view = 'menu'; this.askRooms(); this.render(); }
 
   private back(): void {
+    if (this.editingNick) { this.editingNick = false; this.render(); return; }
     if (this.view === 'room') { this.leaveRoom(); return; }
     if (this.view === 'join') { this.joiningCode = ''; this.view = 'menu'; this.render(); return; }
     this.client?.close();
     this.scene.start('ModeSelectScene', { ...this.returnData, lastMode: this.setup.kind });
   }
 
-  /** Native text field in «join» view so phones open the virtual keyboard to enter the 4-char code or paste a link. */
   private syncCodeInput(show: boolean): void {
     if (!show) { this.destroyCodeInput(); return; }
     if (!this.codeInput) {
@@ -392,9 +504,47 @@ export class LobbyScene extends Phaser.Scene {
     this.codeInput = null;
   }
 
+  private syncNickInput(show: boolean): void {
+    if (!show) { this.destroyNickInput(); return; }
+    if (!this.nickInput) {
+      const host = document.getElementById('game-container') ?? document.body;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 12;
+      input.autocomplete = 'off';
+      input.placeholder = 'Tu apodo';
+      input.value = this.nickname;
+      input.setAttribute('aria-label', 'Apodo de jugador');
+      input.style.cssText = [
+        'position:absolute', 'top:10%', 'right:6%', 'z-index:25',
+        'width:min(210px,38vw)', 'padding:8px 12px', 'font:700 18px/1.2 sans-serif',
+        'color:#fff7ec', 'background:rgba(18,17,20,0.95)',
+        'border:2px solid #7fd4ff', 'border-radius:8px', 'outline:none',
+      ].join(';');
+      input.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Enter') this.setNickname(input.value);
+        else if (e.key === 'Escape') { this.editingNick = false; this.render(); }
+      });
+      input.addEventListener('blur', () => {
+        if (this.editingNick) this.setNickname(input.value);
+      });
+      host.appendChild(input);
+      this.nickInput = input;
+      input.focus();
+      input.select();
+    }
+  }
+
+  private destroyNickInput(): void {
+    if (!this.nickInput) return;
+    this.nickInput.remove();
+    this.nickInput = null;
+  }
+
   private onKey(event: KeyboardEvent): void {
     if (event.repeat) return;
-    if (document.activeElement === this.codeInput) return;
+    if (document.activeElement === this.codeInput || document.activeElement === this.nickInput) return;
     if (event.key === 'Escape') { this.back(); return; }
     if (this.view === 'join') {
       if (this.joiningCode) return;
@@ -414,10 +564,21 @@ export class LobbyScene extends Phaser.Scene {
       if (event.key === 'ArrowLeft' || event.key === 'a') this.pick(ids[Phaser.Math.Wrap(i - 1, 0, ids.length)]);
       else if (event.key === 'ArrowRight' || event.key === 'd') this.pick(ids[Phaser.Math.Wrap(i + 1, 0, ids.length)]);
       else if (event.key === 'p' || event.key === 'P') this.cyclePalette();
+      else if ((event.key === 'r' || event.key === 'R') && !this.isHost) this.toggleReady();
+      else if ((event.key === 'm' || event.key === 'M') && this.isHost) this.toggleMode();
       else if (event.key === 'Enter') this.start();
       else if ((event.key === 'b' || event.key === 'B') && this.isHost) {
         if (this.setup.kind === 'caidaLibre') this.map = (this.map + 1) % GAME_CONFIG.PLATFORM.MAPS.length;
         else this.stageIndex = (this.stageIndex + 1) % GAME_CONFIG.STAGES.length;
+        this.share(); this.render();
+      } else if ((event.key === 'v' || event.key === 'V') && this.isHost && this.setup.kind === 'caidaLibre') {
+        const { MIN, MAX } = GAME_CONFIG.PLATFORM.STOCKS;
+        this.stocks = this.stocks >= MAX ? MIN : this.stocks + 1;
+        this.share(); this.render();
+      } else if ((event.key === 'n' || event.key === 'N') && this.isHost && this.setup.kind === 'caidaLibre') {
+        const minF = Math.max(2, this.client?.players.length ?? 2);
+        const nextF = this.setup.fighters >= GAME_CONFIG.PLATFORM.MAX_FIGHTERS ? minF : this.setup.fighters + 1;
+        this.setup = { ...this.setup, fighters: nextF };
         this.share(); this.render();
       } else if ((event.key === 'g' || event.key === 'G') && this.isHost && this.setup.kind === 'caidaLibre') {
         this.itemsMode = ITEM_MODES[(ITEM_MODES.indexOf(this.itemsMode) + 1) % ITEM_MODES.length];
@@ -426,12 +587,12 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
-  private button(x: number, y: number, w: number, label: string, name: string, action: () => void, primary = false): void {
-    const h = this.touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 56;
-    const bg = this.add.rectangle(x, y, w, h, primary ? C.primary : 0x1f6fd6, primary ? 1 : 0.65).setStrokeStyle(2, 0x7fd4ff, 0.85)
-      .setName(name).setInteractive({ useHandCursor: true });
+  private button(x: number, y: number, w: number, label: string, name: string, action: () => void, primary = false, fill?: number): void {
+    const h = this.touch ? Math.min(GAME_CONFIG.TOUCH.MIN_TARGET, 58) : 48;
+    const bg = this.add.rectangle(x, y, w, h, fill ?? (primary ? C.primary : 0x1f6fd6), primary || fill !== undefined ? 0.95 : 0.65)
+      .setStrokeStyle(2, 0x7fd4ff, 0.85).setName(name).setInteractive({ useHandCursor: true });
     bg.on('pointerdown', action);
-    this.content.add([bg, this.add.text(x, y, label, { fontFamily: primary ? FONT_IMPACT : FONT_UI, fontSize: primary ? '26px' : '19px', fontStyle: primary ? 'normal' : 'bold', color: '#ffffff' }).setOrigin(0.5)]);
+    this.content.add([bg, this.add.text(x, y, label, { fontFamily: primary ? FONT_IMPACT : FONT_UI, fontSize: primary ? '24px' : '17px', fontStyle: primary ? 'normal' : 'bold', color: '#ffffff' }).setOrigin(0.5)]);
   }
 
   private text(x: number, y: number, value: string, size = 20, color: string = CSS.ivory, name?: string): Phaser.GameObjects.Text {
@@ -444,14 +605,19 @@ export class LobbyScene extends Phaser.Scene {
   render(): void {
     this.content.removeAll(true);
     this.syncCodeInput(this.view === 'join');
+    this.syncNickInput(this.editingNick);
     const W = GAME_CONFIG.WIDTH, mode = this.setup.kind === 'classic' ? 'COMBATE CLÁSICO' : 'CAÍDA LIBRE';
-    this.content.add(this.add.text(96, 30, `EN RED · ${mode}`, { fontFamily: FONT_IMPACT, fontSize: '46px', color: '#fff7ec' }));
+    this.content.add(this.add.text(72, 24, `EN RED · ${mode}`, { fontFamily: FONT_IMPACT, fontSize: '42px', color: '#fff7ec' }));
     const subtitle = this.isP2p
       ? 'Conexión directa P2P (misma Wi-Fi o internet) · Sin servidor que encender.'
       : 'Red local activa · Crea una sala o únete a una en la misma Wi-Fi.';
-    this.content.add(this.add.text(100, 92, subtitle, { fontFamily: FONT_UI, fontSize: '18px', color: '#7fd4ff' }));
-    if (this.error) this.text(W / 2, 130, this.error, 19, '#ffb02e', 'lobby-error');
-    else if (this.notice) this.text(W / 2, 130, this.notice, 19, '#8ef0b0', 'lobby-notice');
+    this.content.add(this.add.text(74, 78, subtitle, { fontFamily: FONT_UI, fontSize: '17px', color: '#7fd4ff' }));
+    // Nickname pill top-right (tap to set your player name).
+    if (!this.editingNick && this.view !== 'connecting' && this.view !== 'offline') {
+      this.button(W - 150, 52, 230, `Apodo: ${this.nickname || 'Definir'}`, 'lobby-nick', () => { this.editingNick = true; this.render(); }, false, 0x16314d);
+    }
+    if (this.error) this.text(W / 2, 114, this.error, 18, '#ffb02e', 'lobby-error');
+    else if (this.notice) this.text(W / 2, 114, this.notice, 18, '#8ef0b0', 'lobby-notice');
     if (this.view === 'connecting') { this.text(W / 2, 330, 'Preparando conexión en red…', 26); return; }
     if (this.view === 'offline') {
       this.text(W / 2, 300, 'Sin conexión para jugar en red.', 28, CSS.ivory, 'lobby-offline');
@@ -476,7 +642,7 @@ export class LobbyScene extends Phaser.Scene {
         this.text(W / 2, 340, this.rooms.length ? 'Salas abiertas en la red' : 'Todavía no hay salas abiertas', 20, '#7fd4ff');
         this.rooms.slice(0, 4).forEach((room, i) => {
           const label = `${room.code} · ${room.kind === 'caidaLibre' ? 'Caída Libre' : 'Clásico'} · ${room.players}/${room.max}`;
-          this.button(W / 2, 400 + i * (this.touch ? 80 : 64), 560, label, `lobby-room-${room.code}`, () => this.join(room.code));
+          this.button(W / 2, 400 + i * (this.touch ? 74 : 60), 560, label, `lobby-room-${room.code}`, () => this.join(room.code));
         });
       }
       this.button(170, 660, 220, 'Volver', 'lobby-back', () => this.back());
@@ -484,23 +650,28 @@ export class LobbyScene extends Phaser.Scene {
     }
     // In a room.
     const client = this.client!;
-    this.text(W / 2 - 110, 152, `Sala ${client.code}`, 40, '#ffb02e', 'lobby-room-code');
-    this.button(W / 2 + 170, 152, 230, 'Copiar enlace', 'lobby-copy', () => this.copyInvite());
-    this.text(W / 2, 198, this.isHost ? 'Comparte el código o el enlace directo. Cuando estén todos, «¡A pelear!».' : 'Esperando a que el anfitrión empiece…', 17, '#d3dce2');
+    this.text(W / 2 - 125, 146, `Sala ${client.code}`, 38, '#ffb02e', 'lobby-room-code');
+    this.button(W / 2 + 145, 146, 220, 'Copiar enlace', 'lobby-copy', () => this.copyInvite());
+    if (this.isHost) {
+      this.button(W / 2 + 395, 146, 230, `Modo: ${this.setup.kind === 'classic' ? 'Clásico' : 'Caída Libre'}`, 'lobby-mode', () => this.toggleMode(), false, 0x2c4b6e);
+    }
+    this.text(W / 2, 188, this.isHost ? 'Comparte el código o enlace directo. Puedes cambiar de modo aquí mismo.' : 'Elige tu luchador, tu color y pulsa «Listo».', 16, '#d3dce2');
     client.players.forEach((p, i) => {
-      const x = W / 2 + (i - (client.players.length - 1) / 2) * 190, y = 290, id = this.picks[p.id] ?? FIGHTER_ROSTER[0].id;
+      const x = W / 2 + (i - (client.players.length - 1) / 2) * 190, y = 278, id = this.picks[p.id] ?? FIGHTER_ROSTER[0].id;
       const pal = FIGHTER_PALETTES.find(pl => pl.id === (this.palettes[p.id] ?? 'original')) ?? FIGHTER_PALETTES[0];
       const color = SLOT_COLORS[i % SLOT_COLORS.length];
-      this.content.add(this.add.rectangle(x, y, 174, 150, C.ink, 0.72).setStrokeStyle(p.id === client.you ? 5 : 2, color));
+      const isReady = !p.host && !!this.ready[p.id];
+      this.content.add(this.add.rectangle(x, y, 174, 150, C.ink, 0.72).setStrokeStyle(p.id === client.you ? 5 : 2, isReady ? 0x6ef293 : color));
       const face = ensureFaceTexture(this, id);
-      if (face) this.content.add(this.add.image(x, y - 20, face).setDisplaySize(86, 86).setTint(pal.tint));
-      this.text(x, y + 40, `J${i + 1} · ${rosterEntry(id).name}${p.host ? ' ★' : ''}${p.id === client.you ? ' (tú)' : ''}`, 14);
-      this.text(x, y + 60, pal.name, 12, '#7fd4ff');
+      if (face) this.content.add(this.add.image(x, y - 22, face).setDisplaySize(84, 84).setTint(pal.tint));
+      const who = this.names[p.id] || `J${i + 1}`;
+      this.text(x, y + 36, `${who} · ${rosterEntry(id).name}${p.host ? ' ★' : ''}`, 14);
+      this.text(x, y + 57, isReady ? `${pal.name} · ✓ Listo` : `${pal.name}${p.id === client.you ? ' · tú' : ''}`, 12, isReady ? '#8ef0b0' : '#7fd4ff');
     });
     // Your fighter: tap a face (or ← →).
-    const tile = this.touch ? 76 : 68;
+    const tile = this.touch ? 74 : 66;
     FIGHTER_ROSTER.forEach((f, i) => {
-      const x = W / 2 + (i - (FIGHTER_ROSTER.length - 1) / 2) * (tile + 8), y = 434, on = f.id === this.myPick();
+      const x = W / 2 + (i - (FIGHTER_ROSTER.length - 1) / 2) * (tile + 8), y = 418, on = f.id === this.myPick();
       const frame = this.add.rectangle(x, y, tile, tile, C.ivory, on ? 0.8 : 0.3).setStrokeStyle(on ? 4 : 1, on ? C.primary : C.ivory)
         .setName(`lobby-pick-${f.id}`).setInteractive({ useHandCursor: true });
       frame.on('pointerdown', () => this.pick(f.id));
@@ -510,28 +681,42 @@ export class LobbyScene extends Phaser.Scene {
     });
     const myPalName = FIGHTER_PALETTES.find(pl => pl.id === this.myPalette())?.name ?? 'Original';
     if (this.setup.kind === 'caidaLibre') {
-      this.text(W / 2, 502, `Mapa: ${platformMap(this.map).name} · Objetos: ${ITEM_LABELS[this.itemsMode]} · Vidas: ${this.stocks} · Luchadores: ${Math.max(this.setup.fighters, client.players.length)}`, 17, '#7fd4ff');
+      const totalF = Math.max(this.setup.fighters, client.players.length);
+      this.text(W / 2, 482, `Mapa: ${platformMap(this.map).name} · Objetos: ${ITEM_LABELS[this.itemsMode]} · Vidas: ${this.stocks} · Luchadores: ${totalF}`, 16, '#7fd4ff');
       if (this.isHost) {
-        this.button(W / 2 - 360, 568, 230, 'Cambiar mapa', 'lobby-map', () => { this.map = (this.map + 1) % GAME_CONFIG.PLATFORM.MAPS.length; this.share(); this.render(); });
-        this.button(W / 2 - 110, 568, 240, `Objetos: ${ITEM_LABELS[this.itemsMode]}`, 'lobby-items', () => {
+        this.button(W / 2 - 480, 545, 200, 'Cambiar mapa', 'lobby-map', () => { this.map = (this.map + 1) % GAME_CONFIG.PLATFORM.MAPS.length; this.share(); this.render(); });
+        this.button(W / 2 - 260, 545, 210, `Objetos: ${ITEM_LABELS[this.itemsMode]}`, 'lobby-items', () => {
           this.itemsMode = ITEM_MODES[(ITEM_MODES.indexOf(this.itemsMode) + 1) % ITEM_MODES.length];
           this.share(); this.render();
         });
-        this.button(W / 2 + 165, 568, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
+        this.button(W / 2 - 45, 545, 190, `Vidas: ${this.stocks}`, 'lobby-stocks', () => {
+          const { MIN, MAX } = GAME_CONFIG.PLATFORM.STOCKS;
+          this.stocks = this.stocks >= MAX ? MIN : this.stocks + 1;
+          this.share(); this.render();
+        });
+        this.button(W / 2 + 175, 545, 220, `Luchadores: ${totalF}`, 'lobby-fighters', () => {
+          const minF = Math.max(2, client.players.length);
+          const nextF = totalF >= GAME_CONFIG.PLATFORM.MAX_FIGHTERS ? minF : totalF + 1;
+          this.setup = { ...this.setup, fighters: nextF };
+          this.share(); this.render();
+        });
+        this.button(W / 2 + 410, 545, 210, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
       } else {
-        this.button(W / 2, 568, 250, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
+        this.button(W / 2 - 140, 545, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
+        this.button(W / 2 + 140, 545, 230, this.myReady() ? '✓ ¡Listo!' : 'Marcar Listo', 'lobby-ready', () => this.toggleReady(), false, this.myReady() ? 0x2a8f55 : 0x1f6fd6);
       }
     } else {
       const stage = GAME_CONFIG.STAGES[this.stageIndex] ?? GAME_CONFIG.STAGES[0];
-      this.text(W / 2, 502, `Escenario: ${stage.name}`, 18, '#7fd4ff');
+      this.text(W / 2, 482, `Escenario: ${stage.name}`, 18, '#7fd4ff');
       if (this.isHost) {
-        this.button(W / 2 - 160, 568, 280, 'Cambiar escenario', 'lobby-stage', () => { this.stageIndex = (this.stageIndex + 1) % GAME_CONFIG.STAGES.length; this.share(); this.render(); });
-        this.button(W / 2 + 160, 568, 250, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
+        this.button(W / 2 - 160, 545, 280, 'Cambiar escenario', 'lobby-stage', () => { this.stageIndex = (this.stageIndex + 1) % GAME_CONFIG.STAGES.length; this.share(); this.render(); });
+        this.button(W / 2 + 160, 545, 250, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
       } else {
-        this.button(W / 2, 568, 250, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
+        this.button(W / 2 - 140, 545, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette());
+        this.button(W / 2 + 140, 545, 230, this.myReady() ? '✓ ¡Listo!' : 'Marcar Listo', 'lobby-ready', () => this.toggleReady(), false, this.myReady() ? 0x2a8f55 : 0x1f6fd6);
       }
     }
-    this.button(W / 2 - 140, 655, 240, 'Salir de la sala', 'lobby-leave', () => this.leaveRoom());
-    if (this.isHost) this.button(W / 2 + 150, 655, 300, '¡A pelear!', 'lobby-start', () => this.start(), true);
+    this.button(W / 2 - 150, 648, 240, 'Salir de la sala', 'lobby-leave', () => this.leaveRoom());
+    if (this.isHost) this.button(W / 2 + 150, 648, 300, '¡A pelear!', 'lobby-start', () => this.start(), true);
   }
 }

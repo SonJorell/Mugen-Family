@@ -1,0 +1,245 @@
+// ============================================================
+// TutorialScene — Interactive 5-step «¿Cómo jugar?» visual guide
+// ============================================================
+
+import Phaser from 'phaser';
+import { GAME_CONFIG } from '../config/gameConfig';
+import { playUiSound } from '../config/characters';
+import { keyLabel, loadBindings } from '../input/Bindings';
+import type { KeyBindings } from '../input/InputMapping';
+import { isolateSceneKeyboard } from '../input/SceneKeyboard';
+import { GameAudio } from '../systems/GameAudio';
+import { drawArcadeBackdrop } from '../ui/PanelChrome';
+import { isTouchDevice } from '../ui/TouchControls';
+import { FONT_IMPACT, FONT_UI } from '../ui/fonts';
+import { C, CSS } from '../ui/theme';
+
+interface TutorialStep {
+  badge: string;
+  title: string;
+  accent: number;
+  bullets: string[];
+  keys: string;
+  tip: string;
+}
+
+function buildSteps(b: KeyBindings, touch: boolean): TutorialStep[] {
+  const k = (name: keyof KeyBindings) => keyLabel(b[name]?.[0] ?? '');
+  return [
+    {
+      badge: 'PASO 1 DE 5 · MOVIMIENTO',
+      title: 'MUÉVETE, SALTA Y HAZ DASH',
+      accent: C.primary,
+      bullets: [
+        'Camina hacia el rival o retrocede para controlar la distancia.',
+        'Puedes hacer DOBLE SALTO en el aire para esquivar o volver al mapa.',
+        'Toca dos veces ← o → para un DASH veloz hacia adelante o atrás.',
+      ],
+      keys: touch
+        ? 'Joystick flotante izquierdo (mover · saltar · agacharse)'
+        : `${k('MOVE_LEFT')} / ${k('MOVE_RIGHT')} Mover   ·   ${k('JUMP')} Saltar (×2 doble salto)   ·   ${k('CROUCH')} Agacharse`,
+      tip: 'Consejo: en celular el joystick aparece donde apoyes el pulgar izquierdo.',
+    },
+    {
+      badge: 'PASO 2 DE 5 · DEFENSA',
+      title: 'BLOQUEO Y GUARDIA JUSTA (PARRY)',
+      accent: 0xffd84d,
+      bullets: [
+        `Mantén ${touch ? 'BLK' : k('BLOCK')} para cubrir ataques altos y medios (y agachado contra barridas).`,
+        '¡GUARDIA JUSTA! Pulsa Bloqueo justo al recibir un golpe (ventana de 0,11 s).',
+        'La Guardia Justa evita el daño raspado, no te deja frenado y te da +15 de energía.',
+      ],
+      keys: touch
+        ? 'Botón BLK (mantener = cubrir · toque justo al impacto = ¡Guardia Justa!)'
+        : `${k('BLOCK')} Bloqueo alto   ·   ${k('CROUCH')} + ${k('BLOCK')} Bloqueo bajo   ·   Toque justo = Parry`,
+      tip: 'Un destello dorado y el aviso «¡GUARDIA JUSTA!» confirman que puedes contraatacar.',
+    },
+    {
+      badge: 'PASO 3 DE 5 · ATAQUES Y COMBOS',
+      title: 'ENCADENA GOLPES Y AGARRES',
+      accent: C.tertiary,
+      bullets: [
+        'Cancela ataques suaves en fuertes para armar combos naturales (Puño → Patada → Fuerte).',
+        'Usa Agachado + Puño fuerte para lanzar al rival al aire y seguir golpeando.',
+        'Si el rival se cubre demasiado, usa AGARRE de cerca (pulsa de nuevo para zafarte).',
+      ],
+      keys: touch
+        ? 'PS / PF (Puños)   ·   KS / KF (Patadas)   ·   PS + KS de cerca = Agarre'
+        : `${k('LIGHT_PUNCH')}/${k('HEAVY_PUNCH')} Puños   ·   ${k('LIGHT_KICK')}/${k('HEAVY_KICK')} Patadas   ·   ${k('LIGHT_PUNCH')} + ${k('LIGHT_KICK')} Agarre`,
+      tip: 'En Modo Práctica puedes activar «Retos de combo» desde Pausa y practicar con guía en vivo.',
+    },
+    {
+      badge: 'PASO 4 DE 5 · ESPECIALES Y SÚPER',
+      title: 'ESPECIALES ÚNICOS Y SÚPER PODER',
+      accent: 0xff7b2e,
+      bullets: [
+        'Cada uno de los 7 luchadores tiene un Especial de Comando único con cuarto de giro.',
+        'Puedes cancelar un golpe suave que conecte directo hacia tu Especial de Comando.',
+        'Al llenar la barra de energía al 100%, desata el SÚPER cinemático de tu personaje.',
+      ],
+      keys: touch
+        ? '↓ ↘ → + Puño = Especial único   ·   Botón SP (brilla dorado al 100%) = Súper'
+        : `↓ ↘ → + ${k('LIGHT_PUNCH')} o ${k('HEAVY_PUNCH')} Especial único   ·   ${k('SPECIAL')} Súper poder`,
+      tip: 'Abre Pausa → Movimientos en cualquier combate para ver todos los combos de tu luchador.',
+    },
+    {
+      badge: 'PASO 5 DE 5 · CAÍDA LIBRE',
+      title: 'PLATAFORMAS, BORDE Y EL COMPLETO',
+      accent: 0x38b6ff,
+      bullets: [
+        'En Caída Libre, cuanto más alto es tu % (blanco → amarillo → rojo), más lejos sales volando.',
+        'Si caes cerca de la orilla, te agarras automáticamente al borde: pulsa Salto para subir.',
+        'Rompe EL COMPLETO volador para activar tu Súper al instante; recoge Empanadas (-30%) y Energéticas.',
+      ],
+      keys: 'Hasta 6 luchadores · Modo 2 Equipos (Azul vs Rojo) · Local o en red con código de 4 letras',
+      tip: '¿Listo? Pulsa «Practicar ahora» para probar los controles con Retos de combo activados.',
+    },
+  ];
+}
+
+/**
+ * Interactive 5-step onboarding guide accessible from «Elegir modo» (H or button «¿Cómo jugar?»).
+ * Leaves the main menu's 5 rows untouched while letting new players jump straight into Practice.
+ */
+export class TutorialScene extends Phaser.Scene {
+  stepIndex = 0;
+  private steps: TutorialStep[] = [];
+  private returnData: Record<string, unknown> = {};
+  private content!: Phaser.GameObjects.Container;
+
+  constructor() { super({ key: 'TutorialScene' }); }
+
+  init(data: Record<string, unknown>): void {
+    this.returnData = { ...(data ?? {}) };
+    this.stepIndex = 0;
+  }
+
+  create(): void {
+    isolateSceneKeyboard(this);
+    GameAudio.for(this).play('music-menu');
+    drawArcadeBackdrop(this, 0.86);
+    this.steps = buildSteps(loadBindings().p1, isTouchDevice(this.game));
+    this.content = this.add.container(0, 0);
+
+    const onKey = (name: string, action: () => void) => this.input.keyboard!.on('keydown-' + name, (e: KeyboardEvent) => {
+      e.preventDefault();
+      if (!e.repeat) action();
+    });
+    for (const k of ['LEFT', 'A']) onKey(k, () => this.goStep(-1));
+    for (const k of ['RIGHT', 'D']) onKey(k, () => this.goStep(1));
+    for (const k of ['ENTER', 'SPACE']) onKey(k, () => this.advanceOrPractice());
+    onKey('ESC', () => this.back());
+
+    this.render();
+  }
+
+  goStep(delta: number): void {
+    const next = Phaser.Math.Clamp(this.stepIndex + delta, 0, this.steps.length - 1);
+    if (next === this.stepIndex) return;
+    this.stepIndex = next;
+    playUiSound(this, 'menu-move', 0.4);
+    this.render();
+  }
+
+  private advanceOrPractice(): void {
+    playUiSound(this, 'menu-whoosh', 0.5);
+    if (this.stepIndex < this.steps.length - 1) {
+      this.stepIndex++;
+      this.render();
+    } else {
+      this.startPractice();
+    }
+  }
+
+  startPractice(): void {
+    this.scene.start('FightScene', {
+      ...this.returnData,
+      mode: 'training',
+      training: { inputs: true, frames: false, refill: true, trials: true },
+    });
+  }
+
+  back(): void {
+    playUiSound(this, 'menu-move', 0.35);
+    this.scene.start('ModeSelectScene', this.returnData);
+  }
+
+  private render(): void {
+    this.content.removeAll(true);
+    const W = GAME_CONFIG.WIDTH, step = this.steps[this.stepIndex], touch = isTouchDevice(this.game);
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => { this.content.add(o); return o; };
+
+    add(this.add.text(96, 34, '¿CÓMO JUGAR?', { fontFamily: FONT_IMPACT, fontSize: '52px', color: CSS.ivory }));
+    add(this.add.text(98, 96, step.badge, { fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: '#ffb02e' })
+      .setName('tutorial-badge'));
+
+    // Main card
+    const cardW = 1088, cardH = 386, cx = W / 2, cy = 338;
+    add(this.add.rectangle(cx, cy, cardW, cardH, 0x081c42, 0.82).setStrokeStyle(3, step.accent, 0.92));
+    add(this.add.rectangle(cx, cy - cardH / 2 + 4, cardW - 6, 8, step.accent, 0.95));
+
+    add(this.add.text(cx - cardW / 2 + 40, cy - cardH / 2 + 30, step.title, {
+      fontFamily: FONT_IMPACT, fontSize: '36px', color: CSS.ivory,
+    }).setName('tutorial-title'));
+
+    step.bullets.forEach((line, i) => {
+      const y = cy - cardH / 2 + 96 + i * 54;
+      add(this.add.circle(cx - cardW / 2 + 52, y + 12, 6, step.accent));
+      add(this.add.text(cx - cardW / 2 + 74, y, line, {
+        fontFamily: FONT_UI, fontSize: '21px', color: '#eef4f8', wordWrap: { width: cardW - 116 },
+      }));
+    });
+
+    // Key strip
+    add(this.add.rectangle(cx, cy + 92, cardW - 76, 52, 0x04122d, 0.92).setStrokeStyle(1, 0x7fd4ff, 0.55));
+    add(this.add.text(cx, cy + 92, step.keys, {
+      fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: '#7fd4ff', align: 'center', wordWrap: { width: cardW - 104 },
+    }).setOrigin(0.5).setName('tutorial-keys'));
+
+    add(this.add.text(cx, cy + 148, step.tip, {
+      fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'italic', color: '#ffb02e', align: 'center', wordWrap: { width: cardW - 96 },
+    }).setOrigin(0.5));
+
+    // Step indicator dots (clickable)
+    const dotY = 562;
+    this.steps.forEach((s, i) => {
+      const dx = cx + (i - (this.steps.length - 1) / 2) * 34;
+      const active = i === this.stepIndex;
+      const dot = add(this.add.circle(dx, dotY, active ? 10 : 7, active ? s.accent : 0x5c738f, active ? 1 : 0.75)
+        .setStrokeStyle(active ? 2 : 0, 0xffffff, 0.9)
+        .setName(`tutorial-dot-${i}`).setInteractive({ useHandCursor: true }));
+      dot.on('pointerdown', () => { this.stepIndex = i; playUiSound(this, 'menu-move', 0.35); this.render(); });
+    });
+
+    // Action buttons
+    const btnH = touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 50, btnY = 632;
+    const makeBtn = (x: number, w: number, label: string, fill: number, name: string, onClick: () => void, disabled = false) => {
+      const bg = add(this.add.rectangle(x, btnY, w, btnH, fill, disabled ? 0.25 : 0.9).setOrigin(0.5)
+        .setStrokeStyle(2, disabled ? 0x5c738f : 0x7fd4ff, disabled ? 0.4 : 0.9).setName(name));
+      if (!disabled) {
+        bg.setInteractive({ useHandCursor: true });
+        bg.on('pointerover', () => bg.setStrokeStyle(2, 0xffb02e, 1));
+        bg.on('pointerout', () => bg.setStrokeStyle(2, 0x7fd4ff, 0.9));
+        bg.on('pointerdown', onClick);
+      }
+      add(this.add.text(x, btnY, label, {
+        fontFamily: FONT_IMPACT, fontSize: '24px', color: disabled ? '#7d8a96' : CSS.ivory,
+      }).setOrigin(0.5));
+    };
+
+    makeBtn(196, 180, 'Volver', 0x1a4ca0, 'tutorial-back', () => this.back());
+    makeBtn(456, 200, '‹ Anterior', 0x1f6fd6, 'tutorial-prev', () => this.goStep(-1), this.stepIndex === 0);
+    if (this.stepIndex < this.steps.length - 1) {
+      makeBtn(686, 200, 'Siguiente ›', C.primary, 'tutorial-next', () => this.goStep(1));
+    } else {
+      makeBtn(686, 220, 'Practicar ahora ›', 0x2aa86b, 'tutorial-practice', () => this.startPractice());
+    }
+    makeBtn(1036, 260, 'Ir a Práctica', 0x246b4c, 'tutorial-practice-now', () => this.startPractice());
+
+    if (!touch) {
+      add(this.add.text(96, 686, '← →  Cambiar paso     Enter  Siguiente / Practicar     Esc  Volver', {
+        fontFamily: FONT_UI, fontSize: '15px', color: '#d3dce2',
+      }));
+    }
+  }
+}

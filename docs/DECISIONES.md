@@ -430,3 +430,31 @@ Formato: fecha · contexto · decisión · motivo. Las más recientes van al fin
   listo (Clásico y Caída Libre) y opción *Joystick flotante* en `DeviceSettings` / `SettingsScene`.
 - **Balance 7×7:** `scripts/simulate-balance.mjs` ampliado a los 7 luchadores (168 rounds en
   `docs/BALANCE.md`).
+
+## 2026-11-30 · HUD inferior sin marco en Caída Libre, profundidad de combate, sala mejorada y tutorial
+- **HUD inferior limpio y avisos no intrusivos en Caída Libre:** los carteles gigantes de objetos
+  (`showBanner`) tapaban el centro de la pelea; se reemplazaron por `showArenaToast` (píldora
+  compacta de 34 px pegada arriba a `y = 26`, espejada en red). Los contadores de `%` pasaron a
+  la franja inferior **sin ningún marco ni recuadro**: muestran solo la cara del luchador, el `%`
+  grande cuyo color cambia dinámicamente con el peligro (blanco → amarillo → ámbar → naranja →
+  carmesí crítico con pulso a ≥ 120 %), y los puntos de vidas restantes (en móvil se ubican en el
+  pasillo libre entre joystick y botones sin solapar).
+- **Caída Libre (Equipos, K.O., paletas e invulnerabilidad post-Súper):** modo **2 Equipos** (Azul
+  vs Rojo, sin fuego amigo, IA priorizando rivales enemigos), conteo de K.O.s en vivo (visible con
+  límite de tiempo), selector de color por puesto en `CaidaSelectScene` y 0,5 s de invulnerabilidad
+  para quien acaba de lanzar un Súper en Caída Libre.
+- **Combate (7 especiales únicos, Guardia Justa / Parry, Retos de combo y balance de Pai):**
+  los 7 luchadores ahora tienen su propio especial de comando (`↓ ↘ → + puño`) en `COMMAND_MOVES`;
+  pulsar Bloqueo dentro de los 110 ms previos al impacto activa **¡GUARDIA JUSTA!** (0 daño raspado,
+  0 blockstun, +15 energía y destello dorado `pixelfx/parry`); `FUN-09` agrega **Retos de combo**
+  interactivos en Práctica (`systems/ComboTrials.ts`, guardados en `fighter-trials`); se añadieron
+  combos propios de Pai y se ajustaron ligeramente sus estadísticas y daño del súper (`68 → 62`)
+  para acercar su tasa de victoria al rango 45–55 %.
+- **Multijugador, estadísticas y onboarding:** apodos personalizables (`fighter-nick`), cambio de
+  modo/vidas/luchadores dentro de la sala por el anfitrión, botón **Listo** para invitados, envío
+  inteligente de botones P2P (solo en cambio + latido cada 100 ms), aviso «Reconectando…», registro
+  de estadísticas de **Caída Libre** y **En red** en `StatsScene`, y guía interactiva de 5 pasos
+  **«¿Cómo jugar?»** (`TutorialScene`, accesible desde *Elegir modo*).
+- **Optimización y empaquetado:** optimización WebP manteniendo transparencia intacta y remuestreo
+  de 5 WAV de súper de 44,1 a 22,05 kHz; script `scripts/pack-itch.mjs` (`npm run pack:itch`) listo
+  para generar el ZIP de itch.io con rutas POSIX cuando el usuario lo pida.

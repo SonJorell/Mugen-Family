@@ -164,11 +164,11 @@ busca el alcance), así que conviene revisar estas cifras con partidas reales de
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
 | **Tilin** | 167 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Canto sónico (proyectil, 60) | Paso veloz |
 | **César** | 183 cm | 125 | 1.20 | 0.80 | 0.72 | 0.86 | 1.70 | Furia del i30 (agarre cercano, 60) | Pisotón sísmico |
-| **Joako** | 181 cm | 90 | 0.88 | 1.25 | 1.30 | 1.12 | 0.85 | Cancha y construcción (proyectil, 60) | Paso veloz |
-| **Jorell** | 182 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Kamehameha (golpe cercano, 60) | Paso veloz |
-| **Tata** | 165 cm | 110 | 1.04 | 0.95 | 0.90 | 0.94 | 1.15 | Brindis a pedales (empujón cercano, 60) | Paso veloz |
-| **Pai** | 170 cm | 108 | 1.02 | 1.05 | 1.05 | 1.02 | 1.06 | Barrida blindada (barrida baja, 68) | Paso veloz |
-| **Mai** | 180 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Barrida impecable (escobazo cercano, 60) | Paso veloz |
+| **Joako** | 181 cm | 90 | 0.88 | 1.25 | 1.30 | 1.12 | 0.85 | Cancha y construcción (proyectil, 60) | Pelotazo veloz |
+| **Jorell** | 182 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Kamehameha (golpe cercano, 60) | Palma de ki |
+| **Tata** | 165 cm | 110 | 1.04 | 0.95 | 0.90 | 0.94 | 1.15 | Brindis a pedales (empujón cercano, 60) | Empujón veterano |
+| **Pai** | 170 cm | 104 | 1.00 | 1.02 | 1.03 | 1.02 | 1.03 | Barrida blindada (barrida baja, 62) | Barrida rápida |
+| **Mai** | 180 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Barrida impecable (escobazo cercano, 60) | Escobazo ascendente |
 
 ### Simulación 7×7 CPU contra CPU (`node scripts/simulate-balance.mjs 4 normal`)
 
@@ -184,4 +184,20 @@ busca el alcance), así que conviene revisar estas cifras con partidas reales de
 | **César** | 20 / 48 | 42 % | 50 % | 38 % | — | 38 % | 50 % | 38 % | 25 % | 63 % |
 | **Mai** | 20 / 48 | 42 % | 47 % | 50 % | 38 % | 25 % | 38 % | 50 % | 50 % | — |
 
-**Lectura 7×7:** seis de los siete luchadores quedan muy parejos en la franja **42 % – 56 %** (**Joako** 56 %, **Tilin** 52 %, **Jorell** 44 %, **Tata** 44 %, **César** 42 %, **Mai** 42 %). **Pai** destaca con **71 %** porque combina multiplicadores positivos en todos sus atributos (`maxHealth: 108`, `attackSpeed: 1.05`, `walkSpeed: 1.05`, `damage: 1.02`, `weight: 1.06`) junto con un súper de barrida baja que inflige **68** de daño (8 puntos más que el resto). Antes de recortar números, conviene validar a Pai en partidas reales de dos jugadores y en `hard` (`node scripts/simulate-balance.mjs 10 hard`).
+**Lectura 7×7 (antes del ajuste):** seis de los siete luchadores quedan muy parejos en la franja **42 % – 56 %** (**Joako** 56 %, **Tilin** 52 %, **Jorell** 44 %, **Tata** 44 %, **César** 42 %, **Mai** 42 %). **Pai** destaca con **71 %** porque combina multiplicadores positivos en todos sus atributos (`maxHealth: 108`, `attackSpeed: 1.05`, `walkSpeed: 1.05`, `damage: 1.02`, `weight: 1.06`) junto con un súper de barrida baja que inflige **68** de daño.
+
+### Simulación 7×7 tras 7 especiales únicos y ajuste de Pai (`node scripts/simulate-balance.mjs 4`, 30 nov 2026)
+
+336 rounds totales (168 en Normal + 168 en Difícil; 0 empates, 336 K.O.; Pai ajustado a `maxHealth: 104`, `walkSpeed: 1.03`, `attackSpeed: 1.02`, `damage: 1.00`, `weight: 1.03` y súper `68 → 62`):
+
+| Luchador | Normal (48 r.) | Difícil (48 r.) | Total (96 r.) | % global |
+| --- | ---: | ---: | ---: | ---: |
+| **Mai** | 25 (52 %) | 39 (81 %) | 64 / 96 | 67 % |
+| **Joako** | 28 (58 %) | 30 (63 %) | 58 / 96 | 60 % |
+| **Tilin** | 30 (63 %) | 15 (31 %) | 45 / 96 | 47 % |
+| **Tata** | 19 (40 %) | 26 (54 %) | 45 / 96 | 47 % |
+| **César** | 17 (35 %) | 27 (56 %) | 44 / 96 | 46 % |
+| **Pai** | 29 (60 %) | 12 (25 %) | 41 / 96 | 43 % |
+| **Jorell** | 20 (42 %) | 19 (40 %) | 39 / 96 | 41 % |
+
+**Lectura tras el ajuste:** **Pai** bajó de **71 %** a **60 %** en Normal (**43 %** global combinando Normal + Difícil), y cinco luchadores (Tilin, Tata, César, Pai y Jorell) quedan agrupados entre **41 % y 47 %**. En Difícil, **Mai** sube a **81 %** (52 % en Normal) porque la CPU Difícil encadena su nuevo especial de comando lanzador (*Escobazo ascendente*) con juggles frecuentes; queda anotado para afinar en la próxima ronda si se confirma en partidas entre humanos.

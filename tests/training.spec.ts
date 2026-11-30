@@ -10,13 +10,13 @@ async function pause(page: Page) {
   await page.waitForFunction(() => (window as any).__game.scene.isActive('PauseScene'));
 }
 
-/** Turns on the practice tools in rows 5, 6 and 7 of the pause menu with the keyboard. */
+/** Turns on the practice tools in rows 5, 6, 7 and 8 of the pause menu with the keyboard. */
 async function enableAll(page: Page) {
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
-  for (let row = 5; row <= 7; row++) {
+  for (let row = 5; row <= 8; row++) {
     await expect.poll(() => page.evaluate(() => (window as any).__game.scene.getScene('PauseScene').selectedIndex)).toBe(row);
     await page.keyboard.press('Enter');
-    if (row < 7) await page.keyboard.press('ArrowDown');
+    if (row < 8) await page.keyboard.press('ArrowDown');
   }
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !(window as any).__game.scene.isActive('PauseScene'));
@@ -31,10 +31,44 @@ test('practice tools appear only in the practice mode pause and toggle with the 
 
   await startFight(page, 'tilin', 'tilin', { mode: 'training' });
   await pause(page);
-  expect((await pauseLabels(page)).slice(5)).toEqual(['VISOR DE ENTRADAS: NO', 'DATOS DE FRAMES: NO', 'VIDA QUE SE RECUPERA: NO']);
+  expect((await pauseLabels(page)).slice(5)).toEqual([
+    'VISOR DE ENTRADAS: NO', 'DATOS DE FRAMES: NO', 'VIDA QUE SE RECUPERA: NO', 'RETOS DE COMBO: NO',
+  ]);
   await enableAll(page);
   const options = await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').trainingOptions);
-  expect(options).toEqual({ inputs: true, frames: true, refill: true });
+  expect(options).toEqual({ inputs: true, frames: true, refill: true, trials: true });
+});
+
+test('combo trials (FUN-09) mark a real landed combo as completed and save it in localStorage', async ({ page }) => {
+  await startFight(page, 'tilin', 'tilin', { mode: 'training', training: { inputs: false, frames: false, refill: false, trials: true } });
+  const r = await page.evaluate(() => {
+    localStorage.removeItem('fighter-trials');
+    const s = (window as any).__game.scene.getScene('FightScene');
+    const p = s.player, o = s.opponent;
+    p.finishRound('IDLE'); o.finishRound('IDLE');
+    p.x = 800; o.x = 905; p.updateFacing(o.x); o.updateFacing(p.x);
+    // First trial for Tilin: LP -> LK -> HP
+    const queue = ['lightPunch', 'lightKick', 'heavyPunch'];
+    let pending: string | null = queue.shift()!;
+    const used = new Set<number>();
+    p.input.getState = () => { const k = pending; pending = null; return k ? { [k]: true } : {}; };
+    for (let f = 0; f < 90; f++) {
+      s.update(0, 1000 / 60);
+      if (p.hasHitThisSwing && !used.has(p.attackSerial) && queue.length) {
+        used.add(p.attackSerial);
+        pending = queue.shift()!;
+      }
+    }
+    const card = s.children.getByName('training-trials');
+    return {
+      visible: card?.visible,
+      text: card?.text ?? '',
+      saved: JSON.parse(localStorage.getItem('fighter-trials') ?? '{}'),
+    };
+  });
+  expect(r.visible).toBe(true);
+  expect(r.text).toContain('✓');
+  expect(r.saved.tilin).toContain('Cadena básica');
 });
 
 test('frame data shows startup, active, recovery and the advantage of a blocked heavy kick', async ({ page }) => {

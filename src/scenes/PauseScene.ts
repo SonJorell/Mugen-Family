@@ -75,12 +75,17 @@ export class PauseScene extends Phaser.Scene {
           this.menuItems[this.selectedIndex].setText(this.items[this.selectedIndex].label);
         },
       });
-      this.items.push(toggle('inputs', 'VISOR DE ENTRADAS'), toggle('frames', 'DATOS DE FRAMES'), toggle('refill', 'VIDA QUE SE RECUPERA'));
+      this.items.push(
+        toggle('inputs', 'VISOR DE ENTRADAS'),
+        toggle('frames', 'DATOS DE FRAMES'),
+        toggle('refill', 'VIDA QUE SE RECUPERA'),
+        toggle('trials', 'RETOS DE COMBO'),
+      );
     }
-    // Practice adds three rows: tighten the list so all eight fit. Touch screens get taller rows
+    // Practice adds four rows: tighten the list so all nine fit. Touch screens get taller rows
     // (TOUCH.MIN_TARGET) and, in practice, the tools move to a second column.
     const touch = isTouchDevice(this.game), twoColumns = touch && training;
-    const top = touch ? 250 : training ? 190 : GAME_CONFIG.HEIGHT / 2 - 50, step = touch ? 80 : training ? 52 : 60;
+    const top = touch ? 240 : training ? 176 : GAME_CONFIG.HEIGHT / 2 - 50, step = touch ? 80 : training ? 48 : 60;
     const W = GAME_CONFIG.WIDTH;
     const H = GAME_CONFIG.HEIGHT;
 

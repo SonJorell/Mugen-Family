@@ -139,3 +139,19 @@ test('a punch in the air after ↓ → performs an air punch instead of swallowi
   ], { gap: 110 });
   expect(launcher.started).toEqual(['LAUNCHER']);
 });
+
+test('all 7 fighters have distinct command specials in the roster and attack table', async ({ page }) => {
+  await startFight(page, 'tilin', 'tilin', { mode: 'training' });
+  const moves = await page.evaluate(async () => {
+    const { FIGHTER_ROSTER } = await import('/src/config/roster.ts');
+    const { COMMAND_MOVES } = await import('/src/combat/AttackDefinition.ts');
+    return FIGHTER_ROSTER.map((f: any) => ({
+      id: f.id,
+      cmd: f.stats.commandMove,
+      label: COMMAND_MOVES[f.stats.commandMove]?.label ?? null,
+    }));
+  });
+  expect(moves).toHaveLength(7);
+  expect(new Set(moves.map(m => m.cmd)).size).toBe(7);
+  expect(moves.every(m => Boolean(m.label))).toBe(true);
+});

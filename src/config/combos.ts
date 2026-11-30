@@ -43,11 +43,18 @@ export const COMBO_EXAMPLES: Record<string, ComboExample[]> = {
   tata: [
     { title: 'Ritmo firme', route: ['LP', 'LK', 'HK'] },
     { title: 'Paso y barrido', route: ['D+LK', 'D+HK'] },
-    { title: 'Avance seguro', route: ['LK', 'HP', 'CMD'] },
+    { title: 'Empujón veterano', route: ['LK', 'HP', 'CMD'] },
     { title: 'Brindis a pedales', route: ['LP', 'HP', 'SUPER'], note: 'de cerca, energía al 100 %' },
+  ],
+  pai: [
+    { title: 'Presión baja', route: ['LP', 'LK', 'CMD'], note: 'remata con Barrida rápida' },
+    { title: 'Entrada veloz', route: ['D+LK', 'HP', 'CMD'] },
+    { title: 'Dash ofensivo', route: ['LP', 'HP', 'DASH', 'LK', 'HK'] },
+    { title: 'Barrida blindada', route: ['LP', 'HP', 'SUPER'], note: 'con energía al 100 %, barrida baja' },
   ],
   mai: [
     { title: 'Paso y barrido', route: ['D+LK', 'D+HK'] },
+    { title: 'Escobazo al cielo', route: ['LP', 'HP', 'CMD'], note: 'lanza al rival hacia arriba' },
     { title: 'Barrida impecable', route: ['LP', 'HP', 'SUPER'], note: 'Conecta el escobazo de cerca para rematar con el cucharón gigante.' },
     { title: 'Entrada con avance', route: ['LP', 'HP', 'DASH', 'LK', 'HK'] },
   ],

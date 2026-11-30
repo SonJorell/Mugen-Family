@@ -11,7 +11,7 @@ export interface ImpactEvent {
   attacker: Fighter;
   defender: Fighter;
   attack: AttackDefinition;
-  result: 'hit' | 'blocked';
+  result: 'hit' | 'blocked' | 'parried';
   /** Damage actually dealt on a hit, after combo scaling. */
   damage: number;
   x: number;

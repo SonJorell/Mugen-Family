@@ -26,8 +26,10 @@ import type { ImpactKind } from '../ui/ImpactEffects';
  * next to these sprites, so parry is the default.
  */
 const BLOCK_STYLE: 'parry' | 'shield' = 'parry';
-/** Guard blue for the parry burst, dark to white. */
+/** Guard blue for the ordinary block burst, dark to white. */
 const BLOCK_PALETTE = ['#0b1830', '#123a6a', '#1f6fb0', '#3fa8e8', '#7fd6ff', '#cdf2ff', '#ffffff'];
+/** Radiant gold-white for Just Guard / Parry bursts. */
+const PARRY_PALETTE = ['#3a2100', '#8c5300', '#e09618', '#ffc83d', '#ffeb8a', '#fff9d6', '#ffffff'];
 const SHIELD_HIT = { x: 3 + 28 * Math.cos(0.5) * Math.sin(1.18), y: -44 * Math.sin(0.5) };
 
 interface Layer {
@@ -79,8 +81,9 @@ export class HitEffects {
       frame = createFrame(150, 120, ox - 75, oy - 92);
     } else {
       // Sparks start at the contact point and their chips fall to the stage floor.
-      mod = (kind === 'heavy' ? critHit : kind === 'block' ? parry : hitSpark) as FxModule;
+      mod = (kind === 'heavy' ? critHit : (kind === 'block' || kind === 'parry') ? parry : hitSpark) as FxModule;
       if (kind === 'block') options.palette = BLOCK_PALETTE;
+      else if (kind === 'parry') options.palette = PARRY_PALETTE;
       flip = blowLeft;
       ox = lx; oy = Math.max(ly, floor);
       options.height = oy - ly;

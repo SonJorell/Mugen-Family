@@ -60,6 +60,8 @@ export interface MatchRules {
   map: number;
   /** «Caída Libre»: arena items toggle (omitted when default 'all'). */
   items?: ItemMode;
+  /** «Caída Libre»: 2-team battle (Azul vs Rojo, no friendly fire; omitted when false). */
+  teams?: boolean;
 }
 export function normalizeRules(value?: Partial<MatchRules>): MatchRules {
   if (value?.kind !== 'caidaLibre') return { kind: 'classic', stocks: 1, timeLimit: null, fighters: 2, map: 0 };
@@ -67,12 +69,15 @@ export function normalizeRules(value?: Partial<MatchRules>): MatchRules {
     typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(max, Math.max(min, v))) : fallback;
   const timeLimit = typeof value.timeLimit === 'number' && value.timeLimit > 0 ? Math.round(value.timeLimit) : null;
   const items = normalizeItemMode(value.items);
+  const fighters = clamp(value.fighters, 2, P.MAX_FIGHTERS, 2);
+  const teams = Boolean(value.teams) && fighters >= 3;
   return {
     kind: 'caidaLibre', timeLimit,
     stocks: clamp(value.stocks, P.STOCKS.MIN, P.STOCKS.MAX, P.STOCKS.DEFAULT),
-    fighters: clamp(value.fighters, 2, P.MAX_FIGHTERS, 2),
+    fighters,
     map: clamp(value.map, 0, P.MAPS.length - 1, 0),
     ...(items !== 'all' ? { items } : {}),
+    ...(teams ? { teams: true } : {}),
   };
 }
 
@@ -398,6 +403,7 @@ export const GAME_CONFIG = {
       WAVE_FREQ: 1.45,
       SUPER_LAUNCH_MULT: 1.35,
       SUPER_LAUNCH_DAMAGE: 34,
+      POST_SUPER_INVULN_MS: 500,
     },
     /** Extra Chilean arena pickups in «Caída Libre»: Empanada (-25% damage) & Energética (+25% speed/damage). */
     ITEMS: {
@@ -454,6 +460,12 @@ export const GAME_CONFIG = {
    * held fighter in front of the thrower.
    */
   GRAB: { PRESS_WINDOW_MS: 60, TECH_WINDOW_MS: 250, HOLD_DISTANCE: 70, TECH_PUSH: 340 },
+
+  /**
+   * Just guard (Parry): pressing block within WINDOW_MS of an incoming attack negates chip damage
+   * and blockstun, grants ENERGY_GAIN, and triggers a golden parry flash for counterattack advantage.
+   */
+  PARRY: { WINDOW_MS: 110, ENERGY_GAIN: 15, HITSTOP_MS: 85 },
 
   /**
    * Juggles after a launcher (↓ + heavy punch): launch speed (px/s up), the pop each extra air hit

@@ -128,3 +128,49 @@ test('practice matches are not counted and two-player results go to their own li
   expect(saved.vsCpu).toEqual({ wins: 0, losses: 0, draws: 0 });
   expect(saved.versus).toEqual({ played: 2, p1: 1, p2: 1 });
 });
+
+test('Caída Libre and network stats are recorded and displayed cleanly, and the 5-step tutorial opens from ModeSelect', async ({ page }) => {
+  await bootGame(page);
+  await page.evaluate(async () => {
+    localStorage.removeItem('fighter-stats');
+    const { recordCaidaMatch, recordNetMatch } = await import('/src/systems/Stats.ts');
+    recordCaidaMatch(true, 4, 2, true);
+    recordNetMatch(false);
+    const g = (window as any).__game;
+    g.scene.stop('MenuScene');
+    g.scene.start('StatsScene');
+  });
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('StatsScene'));
+  const view = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('StatsScene');
+    const items = s.content.list;
+    const help = items.find((c: any) => c.name === 'stats-help');
+    const maxBottom = Math.max(...items.filter((c: any) => c !== help).map((c: any) => c.getBounds().bottom));
+    return {
+      caida: items.find((c: any) => c.name === 'stats-caida')?.text ?? '',
+      extra: items.find((c: any) => c.name === 'stats-caida-extra')?.text ?? '',
+      net: items.find((c: any) => c.name === 'stats-net')?.text ?? '',
+      maxBottom,
+      helpTop: help.getBounds().top,
+    };
+  });
+  expect(view.caida).toContain('1 partida · 1 victoria');
+  expect(view.extra).toContain('K.O.s: 4 · Completos rotos: 2');
+  expect(view.net).toContain('2 partidas · 1 victoria');
+  expect(view.maxBottom).toBeLessThan(view.helpTop);
+
+  // Open ModeSelectScene -> press H -> TutorialScene (5 steps) -> Practice
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.scene.stop('StatsScene');
+    g.scene.start('ModeSelectScene');
+  });
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
+  await page.keyboard.press('KeyH');
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('TutorialScene'));
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('TutorialScene').stepIndex)).toBe(4);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('FightScene'), null, { timeout: 60000 });
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').trainingOptions.trials)).toBe(true);
+});

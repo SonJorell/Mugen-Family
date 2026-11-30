@@ -20,7 +20,7 @@ import type { SlotSetup } from './CaidaLibreScene';
 import { HUD } from '../ui/HUD';
 import { ComboDisplay } from '../ui/ComboDisplay';
 import { ImpactEffects } from '../ui/ImpactEffects';
-import { PlatformArena } from '../ui/PlatformArena';
+import { PlatformArena, showArenaToast } from '../ui/PlatformArena';
 import { TouchControls, isTouchDevice } from '../ui/TouchControls';
 import { BANNER_STYLES, showBanner } from '../ui/EpicBanner';
 import { preloadFighters } from '../ui/FighterLoading';
@@ -29,11 +29,15 @@ import { drawPickupGlow, ensurePickupTextures, pickupTextureKey } from '../comba
 import { createSuperSequence, SuperSync } from '../combat/SuperMove';
 import type { SuperSequence } from '../combat/SuperSequence';
 import { FONT_UI } from '../ui/fonts';
-import { CHIP_PRIMARY } from '../ui/theme';
+import { C, CHIP_PRIMARY } from '../ui/theme';
 
 interface StartData {
   kind: 'classic' | 'caidaLibre';
-  match: { stageIndex?: number; playerChoice?: FighterChoice; opponentChoice?: FighterChoice; slots?: SlotSetup[]; rules?: { map?: number; stocks?: number } };
+  match: {
+    stageIndex?: number; netNames?: [string, string];
+    playerChoice?: FighterChoice; opponentChoice?: FighterChoice;
+    slots?: SlotSetup[]; rules?: { map?: number; stocks?: number; timeLimit?: number | null };
+  };
   seats: NetSeat[];
   setup?: unknown;
 }
@@ -67,7 +71,10 @@ export class NetViewScene extends Phaser.Scene {
   private pickupGlow?: Phaser.GameObjects.Graphics;
   private pickupSprites = new Map<number, Phaser.GameObjects.Image>();
   private pingText?: Phaser.GameObjects.Text;
+  private reconnectText?: Phaser.GameObjects.Text;
   private pingTimerMs = 0;
+  private lastInputKey = '';
+  private sinceInputSendMs = 0;
   /** Latest measured round-trip latency to host (ms), or null before first pong. */
   pingMs: number | null = null;
   /** Full super cinematic running locally on the guest in lockstep with the host. */
@@ -100,7 +107,7 @@ export class NetViewScene extends Phaser.Scene {
       : (data.match.slots ?? []).map(s => rosterEntry(s.characterId).id);
     this.views = []; this.last = null; this.phase = ''; this.leaving = false;
     this.netSuper = null; this.netSuperKey = ''; this.netSuperElapsed = 0; this.netSuperDmg = 0;
-    this.pingMs = null; this.pingTimerMs = 0;
+    this.pingMs = null; this.pingTimerMs = 0; this.lastInputKey = ''; this.sinceInputSendMs = 0;
     this.playedAudio.length = 0;
   }
 
@@ -144,7 +151,10 @@ export class NetViewScene extends Phaser.Scene {
         currentHealth: entry.stats.maxHealth, maxHealth: entry.stats.maxHealth,
         energy: 0, superReady: false, boosted: false, inSuper: false, percent: 0, combatState: { state: 'IDLE' }, x: 0, y: 0, getDebugInfo: () => ({}) };
     });
-    const names = this.ids.map((id, i) => `${rosterEntry(id).name.toUpperCase()} · J${i + 1}`);
+    const names = this.ids.map((id, i) => {
+      const nick = this.start.match.netNames?.[i]?.toUpperCase();
+      return `${rosterEntry(id).name.toUpperCase()} · ${nick || `J${i + 1}`}`;
+    });
     if (kind === 'classic') {
       this.hud = new HUD(this, names[0], names[1], this.views[0].maxHealth, this.views[1].maxHealth, [this.ids[0], this.ids[1]],
         [this.views[0].sprite.tintTopLeft, this.views[1].sprite.tintTopLeft]);
@@ -153,8 +163,9 @@ export class NetViewScene extends Phaser.Scene {
       let person = 0;
       this.arena!.createHud(this.views.map((v, i) => ({
         fighter: v as unknown as Fighter, characterId: this.ids[i], tint: v.sprite.tintTopLeft,
-        tag: slots[i]?.control === 'cpu' ? 'CPU' : `J${++person}`,
-      })), this.start.match.rules?.stocks ?? GAME_CONFIG.PLATFORM.STOCKS.DEFAULT);
+        tag: slots[i]?.name || (slots[i]?.control === 'cpu' ? 'CPU' : `J${++person}`),
+        team: slots[i]?.team,
+      })), this.start.match.rules?.stocks ?? GAME_CONFIG.PLATFORM.STOCKS.DEFAULT, !!this.start.match.rules?.timeLimit);
     }
     this.comboDisplay = new ComboDisplay(this);
     this.impacts = new ImpactEffects(this);
@@ -169,14 +180,19 @@ export class NetViewScene extends Phaser.Scene {
     // This guest's buttons: keyboard of J1, the first pad and the touch joystick/buttons.
     this.touchControls = isTouchDevice(this.game) ? new TouchControls(this) : null;
     this.input1 = new InputManager(this, activeKeys(loadBindings(), 'p1', false), 0, this.touchControls);
-    this.add.text(GAME_CONFIG.WIDTH - 26, 92, 'Salir', {
+    const chipY = kind === 'caidaLibre' ? 14 : 92;
+    this.add.text(GAME_CONFIG.WIDTH - 26, chipY, 'Salir', {
       fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'bold', ...CHIP_PRIMARY, padding: { x: 14, y: 10 },
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(60).setName('net-leave').setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.leave('Saliste de la sala.'));
-    this.pingText = this.add.text(GAME_CONFIG.WIDTH - 108, 100, 'Red: …', {
+    this.pingText = this.add.text(GAME_CONFIG.WIDTH - 108, chipY + 8, 'Red: …', {
       fontFamily: FONT_UI, fontSize: '14px', fontStyle: 'bold', color: '#8ef0b0', backgroundColor: 'rgba(18,17,20,0.72)',
       padding: { x: 8, y: 4 },
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(60).setName('net-ping');
+    this.reconnectText = this.add.text(GAME_CONFIG.WIDTH / 2, 64, 'Reconectando con el anfitrión…', {
+      fontFamily: FONT_UI, fontSize: '16px', fontStyle: 'bold', color: '#ffd24d', backgroundColor: 'rgba(18,17,20,0.85)',
+      padding: { x: 14, y: 6 },
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(90).setVisible(false).setName('net-reconnect');
     this.input.keyboard!.on('keydown-ESC', () => this.leave('Saliste de la sala.'));
 
     const client = this.client;
@@ -327,8 +343,9 @@ export class NetViewScene extends Phaser.Scene {
     if (snap.wins && this.hud) this.hud.setRoundWins(snap.wins[0], snap.wins[1]);
     for (const e of snap.ev) {
       if (e.k === 'hit') {
-        this.impacts.spawn(e.x, e.y, (e.s === 'block' ? 'block' : e.s === 'light' ? 'light' : 'heavy') as never, true, false);
-        const sound = e.s === 'block' ? 'hit-block' : e.s === 'light' ? 'hit-light' : 'hit-heavy';
+        const impact = e.s === 'parry' ? 'parry' : e.s === 'block' ? 'block' : e.s === 'light' ? 'light' : 'heavy';
+        this.impacts.spawn(e.x, e.y, impact, true, false);
+        const sound = e.s === 'parry' ? 'hit-special' : e.s === 'block' ? 'hit-block' : e.s === 'light' ? 'hit-light' : 'hit-heavy';
         if (this.cache.audio.exists(sound)) this.sound.play(sound, { volume: 0.6 });
       } else if (e.k === 'voice' && e.s) {
         this.playGuestVoice(e.x, e.s);
@@ -341,8 +358,10 @@ export class NetViewScene extends Phaser.Scene {
         this.comboDisplay?.end(e.x);
       } else if (e.k === 'combo-clear') {
         this.comboDisplay?.clear();
+      } else if (e.k === 'toast' && e.s) {
+        showArenaToast(this, e.s, e.c ?? '', e.x || C.gold);
       } else if (e.k === 'banner' && e.s) {
-        showBanner(this, e.s, { ...(e.x === 1 ? BANNER_STYLES.victory : BANNER_STYLES.fight), caption: e.c, hold: 1100, depth: 200 });
+        showArenaToast(this, e.s, e.c ?? '', e.x === 1 ? C.primary : C.gold);
       }
     }
     if (snap.phase !== this.phase) this.onPhase(snap);
@@ -391,12 +410,22 @@ export class NetViewScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.sinceSnap += delta;
     this.pingTimerMs += delta;
+    this.sinceInputSendMs += delta;
     if (this.pingTimerMs >= 1000 && this.client && !this.leaving) {
       this.pingTimerMs = 0;
       this.client.relay({ type: 'ping', t: performance.now() });
     }
-    // Buttons to the host, every frame.
-    if (this.client && !this.leaving) this.client.relay({ type: 'input', state: this.input1.getState() });
+    this.reconnectText?.setVisible(!!this.last && this.sinceSnap > 1500 && !this.leaving);
+    // Smart input throttling: transmit immediately whenever buttons change, plus a 100 ms heartbeat while held.
+    if (this.client && !this.leaving) {
+      const state = this.input1.getState();
+      const key = `${+!!state.moveLeft}${+!!state.moveRight}${+!!state.jump}${+!!state.crouch}${+!!state.block}${+!!state.lightPunch}${+!!state.heavyPunch}${+!!state.lightKick}${+!!state.heavyKick}${+!!state.special}${+!!state.dash}${+!!state.taunt}${+!!state.pause}`;
+      if (key !== this.lastInputKey || this.sinceInputSendMs >= 100) {
+        this.lastInputKey = key;
+        this.sinceInputSendMs = 0;
+        this.client.relay({ type: 'input', state });
+      }
+    }
     this.touchControls?.setSuperReady(this.views[this.slot]?.superReady ?? false);
     // Advance full super cinematic smoothly at 60 FPS on the guest.
     if (this.netSuper) {
@@ -408,7 +437,7 @@ export class NetViewScene extends Phaser.Scene {
     for (const v of this.views) if (v.from && v.to) v.sprite.setPosition(v.from.x + (v.to.x - v.from.x) * k, v.from.y + (v.to.y - v.from.y) * k);
     if (this.last) {
       if (this.hud) this.hud.update(this.views[0] as unknown as Fighter, this.views[1] as unknown as Fighter, this.last.time);
-      if (this.arena) this.arena.updateHud(this.last.f.map(f => f.st));
+      if (this.arena) this.arena.updateHud(this.last.f.map(f => f.st), this.last.kos);
     }
   }
 }

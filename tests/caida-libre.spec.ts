@@ -482,19 +482,107 @@ test('a classic fight is unchanged: no platforms, no second camera', async ({ pa
   })).toEqual({ world: null, ui: null });
 });
 
+test('frameless bottom HUD shows critical % color progression and compact non-blocking top toast', async ({ page }) => {
+  await startCaida(page, { mode: 'training', rules: { ...RULES, fighters: 4 } });
+  const hud = await page.evaluate(async () => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    const { showArenaToast } = await import('/src/ui/PlatformArena.ts');
+    const card0 = s.children.getByName('caida-card-0');
+    const cardBounds = card0.getBounds();
+    const pct = s.children.getByName('caida-percent-0');
+    const sample = (val: number) => {
+      s.fighters[0].percent = val;
+      s.arena.updateHud(s.match.stocks, s.kos);
+      return pct.style.color;
+    };
+    const colors = { zero: sample(0), mid: sample(70), crit: sample(150) };
+    showArenaToast(s, '¡EL COMPLETO!', 'Rómpelo para ganar tu Súper');
+    const toastBounds = s.children.getByName('caida-toast').getBounds();
+    return {
+      fillAlpha: card0.fillAlpha,
+      cardTop: cardBounds.top,
+      cardBottom: cardBounds.bottom,
+      colors,
+      toastTop: toastBounds.top,
+      toastBottom: toastBounds.bottom,
+      toastHeight: toastBounds.height,
+    };
+  });
+  // Frameless at the bottom edge
+  expect(hud.fillAlpha).toBe(0);
+  expect(hud.cardTop).toBeGreaterThan(560);
+  expect(hud.cardBottom).toBeLessThanOrEqual(720);
+  // Critical color ramp changes visibly from white -> amber/orange -> crimson
+  expect(hud.colors.zero).toBe('#ffffff');
+  expect(hud.colors.mid).not.toBe(hud.colors.zero);
+  expect(hud.colors.crit).not.toBe(hud.colors.mid);
+  expect(hud.colors.crit).toBe('#d90024');
+  // Compact non-blocking toast near the top edge (never covers center arena)
+  expect(hud.toastHeight).toBeLessThanOrEqual(48);
+  expect(hud.toastBottom).toBeLessThan(90);
+});
+
+test('2-team mode prevents friendly fire and awards victory to the surviving team', async ({ page }) => {
+  await startCaida(page, { mode: 'training', rules: { ...RULES, fighters: 4, stocks: 1, teams: true } });
+  const result = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    const [f0, f1, f2, f3] = s.fighters; // teams alternate: 0 -> team 0, 1 -> team 1, 2 -> team 0, 3 -> team 1
+    // Park others far away and test friendly fire: f0 attacks f2 (same team 0) through real scene update
+    f0.x = 900; f0.y = s.world.main.top; f2.x = 975; f2.y = s.world.main.top;
+    f1.x = 400; f1.y = s.world.main.top; f3.x = 450; f3.y = s.world.main.top;
+    f0.updateFacing(f2.x); f0.invulnTimer = 0; f2.invulnTimer = 0;
+    f0.input.getState = () => ({});
+    f0.executeAttack('HEAVY_PUNCH');
+    for (let i = 0; i < 16; i++) s.update(0, 1000 / 60);
+    const friendlyPct = f2.percent;
+    // Test enemy hit: f0 attacks f1 (team 1)
+    f0.finishRound('IDLE'); f0.x = 900; f0.y = s.world.main.top; f1.x = 975; f1.y = s.world.main.top;
+    f2.x = 400; f0.updateFacing(f1.x); f1.invulnTimer = 0;
+    f0.executeAttack('HEAVY_PUNCH');
+    for (let i = 0; i < 16; i++) s.update(0, 1000 / 60);
+    const enemyPct = f1.percent;
+    // KO both members of team 1 -> team 0 wins
+    f1.x = s.world.blast.right + 100;
+    f3.x = s.world.blast.right + 100;
+    s.update(0, 1000 / 60);
+    return { friendlyPct, enemyPct, phase: s.phase, winnerTeam: s.winnerTeam };
+  });
+  expect(result.friendlyPct).toBe(0);
+  expect(result.enemyPct).toBeGreaterThan(0);
+  expect(result.phase).toBe('end');
+  expect(result.winnerTeam).toBe(0);
+});
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 915, height: 412 } });
 
-  test('six cards fit above the touch buttons, and the fight is played with taps', async ({ page }) => {
+  test('six frameless bottom counters fit cleanly between joystick and touch buttons, and the fight is played with taps', async ({ page }) => {
     await startCaida(page, { mode: 'training', rules: { ...RULES, fighters: 6 } }, false);
     const layout = await page.evaluate(() => {
       const s = (window as any).__game.scene.getScene('CaidaLibreScene');
-      const cards = [0, 1, 2, 3, 4, 5].map(i => s.children.getByName(`caida-card-${i}`).getBounds());
-      const touchTop = Math.min(...s.touchControls.buttons.map((b: any) => b.y - b.r));
-      return { lowestCard: Math.max(...cards.map((c: any) => c.bottom)), touchTop, right: Math.max(...cards.map((c: any) => c.right)) };
+      const cards = [0, 1, 2, 3, 4, 5].map(i => {
+        const obj = s.children.getByName(`caida-card-${i}`);
+        const b = obj.getBounds();
+        return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, fillAlpha: obj.fillAlpha };
+      });
+      const stickRight = s.touchControls.joystick.x + s.touchControls.joystick.r;
+      const buttonsLeft = Math.min(...s.touchControls.buttons.map((b: any) => b.x - b.r));
+      return {
+        cards,
+        minLeft: Math.min(...cards.map(c => c.left)),
+        maxRight: Math.max(...cards.map(c => c.right)),
+        minTop: Math.min(...cards.map(c => c.top)),
+        maxBottom: Math.max(...cards.map(c => c.bottom)),
+        allFrameless: cards.every(c => c.fillAlpha === 0),
+        stickRight,
+        buttonsLeft,
+      };
     });
-    expect(layout.lowestCard).toBeLessThan(layout.touchTop);
-    expect(layout.right).toBeLessThanOrEqual(1280);
+    expect(layout.allFrameless).toBe(true);
+    expect(layout.minTop).toBeGreaterThan(560);
+    expect(layout.maxBottom).toBeLessThanOrEqual(720);
+    expect(layout.minLeft).toBeGreaterThanOrEqual(layout.stickRight);
+    expect(layout.maxRight).toBeLessThanOrEqual(layout.buttonsLeft);
     await page.evaluate(() => {
       const s = (window as any).__game.scene.getScene('CaidaLibreScene');
       s.fighters[0].x = 900; s.fighters[1].x = 1010; s.fighters[0].updateFacing(1010);

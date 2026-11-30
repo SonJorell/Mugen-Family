@@ -51,11 +51,13 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   `config/combos.ts` (4 por luchador, genéricos para luchadores sin lista propia). Pruebas en
   `tests/movelist.spec.ts`.
 
-### [ ] FUN-09 · Combos de prueba en el modo práctica
+### [x] FUN-09 · Combos de prueba en el modo práctica
 - **Hacer:** lista corta de retos por luchador (los combos de `config/combos.ts`) en la pausa del
   modo práctica, que se marcan al lograrlos y se recuerdan en el navegador.
 - **Terminado cuando:** una prueba completa un reto con entradas reales y lo ve marcado.
-- **Nota:** quedó fuera de la tanda 4 por tamaño; los combos de ejemplo ya existen como datos.
+- **Hecho:** `systems/ComboTrials.ts` + tarjeta en vivo en `TrainingOverlay` (`RETOS DE COMBO` en la
+  pausa de práctica, Tab cambia de reto, persistencia en `fighter-trials`, aviso «¡RETO COMPLETADO!»).
+  Pruebas en `tests/training.spec.ts`.
 
 ### [x] PEL-11 · Agarre
 - **Hacer:** puño suave + patada suave de cerca, rompe la guardia, se escapa pulsando lo mismo en
@@ -391,9 +393,11 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
   sirve para ambas escenas (`PauseScene` recibe `from`). Pruebas en `tests/caida-libre.spec.ts`.
   FPS (`CAIDA=2|6 node scripts/measure-fps.mjs`, ventana de teléfono, CPU ×4, sin GPU): con 2
   luchadores 32,6 → 37,2 fps («Alta» → «Rendimiento»); con 6, 18,8 → 29,2 fps.
-- **Trabajo futuro:** objetos, más de 6 jugadores, escenarios con plataformas móviles, agarrarse al
-  borde, menú para elegir cada puesto (humano/CPU y dificultad) y tiempo límite elegible en la
-  selección (el motor ya lo admite con `rules.timeLimit`).
+- **Trabajo futuro:** más de 6 jugadores, dificultad por puesto de CPU y re-grabación con voces
+  reales de Voicebox para los 6 luchadores restantes (ya tienen guiones y voces provisionales).
+  *(Ya hechos en iteraciones posteriores: objetos El Completo/Empanada/Energética, 6 mapas con
+  plataformas móviles, agarre de borde, selector de puestos y colores, modo 2 Equipos, HUD
+  inferior sin marco y avisos compactos, y tiempo límite elegible).*
 
 ### [x] CAL-04 · Limpiar versiones viejas de sprites
 - **Hoy:** en `public/assets/characters` conviven `tilin`, `tilin-v2`, `tilin-v3`, `cesar` y
@@ -445,7 +449,6 @@ Estado: `[ ]` pendiente · `[~]` en curso · `[x]` terminado.
 ## Trabajo futuro (no MVP)
 
 - Más luchadores (la escalera arcade y el balance se adaptan solos).
-- Segundo especial por luchador con comandos de movimiento.
-- Combos aéreos y juggles.
-- «Caída Libre»: objetos, escenarios con plataformas móviles, agarrarse al borde y menú de puestos.
-- Multijugador por internet (WebRTC y servidor de señalización; la red local ya existe: NET-LAN).
+- Voces reales grabadas con Voicebox para César, Joako, Jorell, Tata, Pai y Mai (hoy usan voces provisionales).
+- Multijugador por internet con rollback netcode dedicado (ya existe red local `npm run lan` y WebRTC P2P gratuito en itch.io).
+- Replay ligero de combates (grabación de semillas + entradas) y modo espectador.
