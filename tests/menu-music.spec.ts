@@ -112,6 +112,25 @@ test('Configuración switches the fight music to the original track and remember
   await expect.poll(async () => (await music(page))?.key, { timeout: 15000 }).toBe('music-fight');
 });
 
+test('Jukebox selector on SelectionScene cycles tracks and overrides the fight music', async ({ page }) => {
+  await bootGame(page);
+  await page.keyboard.press('Shift');
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.scene.stop('MenuScene');
+    g.scene.start('SelectionScene', { selectionPhase: 'stage', mode: 'training' });
+  });
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
+  await page.waitForTimeout(300);
+  // auto -> hardline -> original
+  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyM');
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').musicTrack)).toBe('original');
+  await page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').confirm());
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
+  await expect.poll(async () => (await music(page))?.key, { timeout: 15000 }).toBe('music-fight');
+});
+
 test('if «Hardline Beatdown» cannot load, the fight plays the original track', async ({ page }) => {
   await page.route('**/hardline-beatdown.mp3', route => route.abort());
   await bootGame(page);

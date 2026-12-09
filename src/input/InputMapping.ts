@@ -15,6 +15,7 @@ export interface KeyBindings {
   DASH: string[];
   SPECIAL: string[];
   TAUNT: string[];
+  ASSIST: string[];
   PAUSE: string[];
   DEBUG_TOGGLE: string[];
 }
@@ -32,6 +33,7 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   DASH:        ['SPACE'],
   SPECIAL:     ['O'],
   TAUNT:       ['P'],
+  ASSIST:      ['H'],
   PAUSE:       ['ESC'],
   DEBUG_TOGGLE: ['F1'],
 };
@@ -65,6 +67,7 @@ export const MOVE_LIST: readonly { binding: keyof KeyBindings; with?: keyof KeyB
   { binding: 'DASH', label: 'Dash', note: 'o doble toque → / ←' },
   { binding: 'LIGHT_PUNCH', with: 'LIGHT_KICK', label: 'Agarre / lanzar', note: 'agarra al rival cercano o lanza un objeto de Arica' },
   { binding: 'CROUCH', label: 'Ataques bajos', note: '+ suave, + puño fuerte lanza, + patada fuerte barre' },
+  { binding: 'ASSIST', label: 'Refuerzo', note: 'invoca a tu mascota elegida (con recarga; choca si ambos lanzan)' },
   { binding: 'TAUNT', label: 'Provocar' },
 ];
 

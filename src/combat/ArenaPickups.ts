@@ -1,163 +1,75 @@
-// ============================================================
-// ArenaPickups — Extra Chilean arena items for «Caída Libre»: Empanada (-25%) & Energética (+25% vel/daño)
-// ============================================================
-
 import Phaser from 'phaser';
 import type { Fighter } from '../characters/Fighter';
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { SnapPickup } from '../net/NetHost';
-import type { PlatformWorld } from '../systems/PlatformWorld';
+import type { Platform, PlatformWorld } from '../systems/PlatformWorld';
+import { isPetKind } from './PetAssists';
 
-export type PickupKind = 'empanada' | 'energetica';
-
-export const EMPANADA_TEXTURE_KEY = 'item-empanada-pino';
-export const ENERGETICA_TEXTURE_KEY = 'item-energetica-can';
-
-export function pickupTextureKey(kind: PickupKind): string {
-  return kind === 'empanada' ? EMPANADA_TEXTURE_KEY : ENERGETICA_TEXTURE_KEY;
+export const MARKET_ITEMS = {
+  polar: { name: 'Polar', detail: 'Salta hacia el rival más cercano', color: 0xa9dcff },
+  toffe: { name: 'Toffe', detail: 'Ladrido en zona', color: 0xffc578 },
+  paton: { name: 'Patón', detail: 'Embestida en línea', color: 0xe6aa69 },
+  empanada: { name: 'Empanada de pino', detail: '−25 puntos de daño', color: 0x6ef293 },
+  energetica: { name: 'Monster', detail: '+25% de velocidad por 8 s', color: 0x9aef46 },
+  merken: { name: 'Merkén', detail: '+25% de daño por 8 s', color: 0xff9259 },
+  bolsa: { name: 'Bolsa de la feria', detail: 'Sorpresa', color: 0xd799ff },
+  olla: { name: 'Olla de porotos', detail: '¡Sal del círculo antes del vapor!', color: 0xffad56 },
+  trompo: { name: 'Trompo chúcaro', detail: '¡Salta cuando vuelva!', color: 0x7accff },
+} as const;
+export type PickupKind = keyof typeof MARKET_ITEMS;
+export interface ActiveHazardInfo {
+  kind: 'olla' | 'trompo';
+  x: number;
+  y: number;
+  radius: number;
+  dir: number;
+  returning: boolean;
 }
+const kinds = Object.keys(MARKET_ITEMS) as PickupKind[];
+const cfg = GAME_CONFIG.PLATFORM.ITEMS;
 
-/** Builds procedural comic CanvasTextures for Empanada de pino and Energética once per game. */
-export function ensurePickupTextures(scene: Phaser.Scene): void {
-  if (!scene.textures.exists(EMPANADA_TEXTURE_KEY)) {
-    const w = 96, h = 76;
-    const tex = scene.textures.createCanvas(EMPANADA_TEXTURE_KEY, w, h)!;
-    const c = tex.context;
-    c.clearRect(0, 0, w, h);
+export function pickupTextureKey(kind: PickupKind): string { return 'item-feria-' + kind; }
 
-    // Warm healing green-gold halo
-    const halo = c.createRadialGradient(w / 2, h / 2 + 4, 8, w / 2, h / 2 + 4, 42);
-    halo.addColorStop(0, 'rgba(130, 245, 145, 0.5)');
-    halo.addColorStop(1, 'rgba(130, 245, 145, 0)');
-    c.fillStyle = halo;
-    c.fillRect(0, 0, w, h);
-
-    c.save();
-    c.translate(w / 2, h / 2 + 8);
-
-    // Rising steam curls
-    c.strokeStyle = 'rgba(255,253,245,0.85)';
-    c.lineWidth = 3;
-    c.lineCap = 'round';
-    for (const sx of [-14, 0, 14]) {
-      c.beginPath();
-      c.moveTo(sx, -20);
-      c.quadraticCurveTo(sx - 5, -28, sx + 2, -35);
-      c.stroke();
-    }
-
-    // Baked golden Chilean empanada body (classic rectangular/rounded pinched oven shape)
-    const crust = c.createLinearGradient(0, -18, 0, 18);
-    crust.addColorStop(0, '#ffd470');
-    crust.addColorStop(0.55, '#e6a03c');
-    crust.addColorStop(1, '#b5681f');
-    c.fillStyle = crust;
-    c.strokeStyle = '#121114';
-    c.lineWidth = 3.5;
-    c.beginPath();
-    c.moveTo(-34, 8);
-    c.lineTo(-26, -15);
-    c.quadraticCurveTo(0, -24, 26, -15);
-    c.lineTo(34, 8);
-    c.quadraticCurveTo(0, 18, -34, 8);
-    c.closePath();
-    c.fill();
-    c.stroke();
-
-    // Folded/pinched side corners ("cachitos")
-    c.fillStyle = '#cc7d28';
-    for (const dir of [-1, 1]) {
-      c.beginPath();
-      c.moveTo(dir * 26, -12);
-      c.lineTo(dir * 38, 10);
-      c.lineTo(dir * 20, 12);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    }
-
-    // Glossy egg-wash highlight + healing green plus badge
-    c.fillStyle = 'rgba(255, 250, 224, 0.55)';
-    c.beginPath();
-    c.ellipse(0, -8, 16, 5, 0, 0, Math.PI * 2);
-    c.fill();
-
-    // Small green '+' heal emblem
-    c.fillStyle = '#38d96c';
-    c.strokeStyle = '#121114';
-    c.lineWidth = 2;
-    c.fillRect(-4, -3, 8, 16);
-    c.fillRect(-8, 1, 16, 8);
-    c.strokeRect(-4, -3, 8, 16);
-
-    c.restore();
-    tex.refresh();
-    scene.textures.get(EMPANADA_TEXTURE_KEY).setFilter(Phaser.Textures.FilterMode.LINEAR);
+export function preloadPickupTextures(scene: Phaser.Scene): void {
+  for (const kind of kinds) {
+    const key = pickupTextureKey(kind);
+    const file = isPetKind(kind) ? '/assets/assists/' + kind + '-icon.webp' : '/assets/items/feria/' + kind + '.webp';
+    if (!scene.textures.exists(key)) scene.load.image(key, file);
   }
-
-  if (!scene.textures.exists(ENERGETICA_TEXTURE_KEY)) {
-    const w = 72, h = 92;
-    const tex = scene.textures.createCanvas(ENERGETICA_TEXTURE_KEY, w, h)!;
-    const c = tex.context;
-    c.clearRect(0, 0, w, h);
-
-    // Electric cyan aura
-    const halo = c.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, 40);
-    halo.addColorStop(0, 'rgba(72, 232, 255, 0.58)');
-    halo.addColorStop(1, 'rgba(72, 232, 255, 0)');
-    c.fillStyle = halo;
-    c.fillRect(0, 0, w, h);
-
-    c.save();
-    c.translate(w / 2, h / 2);
-    c.rotate(0.1);
-
-    // Tall sleek black/cyan energy can
-    const body = c.createLinearGradient(-18, 0, 18, 0);
-    body.addColorStop(0, '#101826');
-    body.addColorStop(0.35, '#1d324d');
-    body.addColorStop(0.75, '#0e1724');
-    body.addColorStop(1, '#26466b');
-    c.fillStyle = body;
-    c.strokeStyle = '#121114';
-    c.lineWidth = 3.5;
-    c.beginPath();
-    c.roundRect(-17, -28, 34, 56, 7);
-    c.fill();
-    c.stroke();
-
-    // Metallic silver rim top & bottom
-    c.fillStyle = '#d6e4f0';
-    c.fillRect(-15, -28, 30, 6);
-    c.fillRect(-14, 22, 28, 5);
-
-    // Neon cyan/lime claw stripe & lightning bolt
-    c.fillStyle = '#3ef0ff';
-    c.strokeStyle = '#121114';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(3, -18);
-    c.lineTo(-9, 2);
-    c.lineTo(0, 2);
-    c.lineTo(-4, 18);
-    c.lineTo(10, -3);
-    c.lineTo(1, -3);
-    c.closePath();
-    c.fill();
-    c.stroke();
-
-    c.restore();
-    tex.refresh();
-    scene.textures.get(ENERGETICA_TEXTURE_KEY).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  for (const sfx of ['sfx-olla-steam', 'sfx-trompo-whir'] as const) {
+    if (!scene.cache.audio.exists(sfx)) scene.load.audio(sfx, `/assets/audio/${sfx}.wav`);
   }
 }
 
-/** Draws subtle bobbing aura ring beneath/around a pickup (shared by host & NetViewScene). */
-export function drawPickupGlow(g: Phaser.GameObjects.Graphics, kind: PickupKind, x: number, y: number, t: number): void {
-  const pulse = 0.5 + 0.5 * Math.sin(t * 5.5);
-  const color = kind === 'empanada' ? 0x6ef293 : 0x45e8ff;
-  g.fillStyle(color, 0.14 + pulse * 0.1).fillCircle(x, y, 30 + pulse * 6);
-  g.lineStyle(2.5, color, 0.72 + pulse * 0.25).strokeCircle(x, y, 27 + pulse * 4);
+export function drawPickupGlow(g: Phaser.GameObjects.Graphics, kind: PickupKind, x: number, y: number, t: number, armed = false): void {
+  const pulse = .5 + .5 * Math.sin(t * (armed ? 16 : 5.5));
+  const color = armed ? 0xff634b : MARKET_ITEMS[kind].color;
+  const radius = armed && kind === 'olla' ? cfg.OLLA_RADIUS : 28;
+  g.fillStyle(color, .08 + pulse * .08).fillCircle(x, y, radius);
+  g.lineStyle(3, color, .6 + pulse * .35).strokeCircle(x, y, radius);
+}
+
+export function pickupRotation(kind: PickupKind, armed: boolean, time: number): number {
+  if (!armed) return 0;
+  return kind === 'olla' ? .13 * Math.sin(time*32) : .32 * Math.sin(time*38);
+}
+
+export function showSteam(scene: Phaser.Scene, x: number, y: number): void {
+  const cloud = scene.add.graphics().setPosition(x,y).setDepth(16);
+  cloud.lineStyle(4, 0xffdea3, .9).strokeCircle(0,0,cfg.OLLA_RADIUS);
+  for (let i=0; i<10; i++) {
+    const a = i*Math.PI/5;
+    cloud.fillStyle(0xfff5dd, .38).fillCircle(119*Math.cos(a),119*Math.sin(a),32+(i%3)*6);
+  }
+  scene.tweens.add({ targets: cloud, alpha: 0, duration: 360, onComplete: () => cloud.destroy() });
+}
+
+interface Activation {
+  owner: Fighter;
+  dir: number;
+  originX: number;
+  ms: number;
+  struck: Set<Fighter>;
 }
 
 interface ActivePickup {
@@ -166,7 +78,8 @@ interface ActivePickup {
   x: number;
   y: number;
   vy: number;
-  grounded: boolean;
+  support?: Platform;
+  activation?: Activation;
   clock: number;
   aliveMs: number;
   sprite: Phaser.GameObjects.Image;
@@ -179,13 +92,15 @@ export class ArenaPickups {
   private readonly glow: Phaser.GameObjects.Graphics;
   enabled = true;
 
-  onCollect?: (fighter: Fighter, kind: PickupKind, x: number, y: number) => void;
+  onCollect?: (fighter: Fighter, kind: PickupKind, x: number, y: number, detail: string) => void;
+  onHazardHit?: (owner: Fighter, victim: Fighter) => void;
+  onSteam?: (x: number, y: number) => void;
+  canHit?: (owner: Fighter, victim: Fighter) => boolean;
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: PlatformWorld, enabled = true) {
     this.enabled = enabled;
     const cfg = GAME_CONFIG.PLATFORM.ITEMS;
     this.spawnTimerMs = this.randomRange(cfg.FIRST_SPAWN_MS);
-    ensurePickupTextures(scene);
     this.glow = scene.add.graphics().setDepth(13).setName('caida-pickups-glow');
   }
 
@@ -195,7 +110,8 @@ export class ArenaPickups {
 
   /** Spawns a pickup directly (helpful for tests or events). */
   spawnNow(kind?: PickupKind, x?: number, y?: number): void {
-    const pickKind: PickupKind = kind ?? (Math.random() < 0.52 ? 'empanada' : 'energetica');
+    if (!this.enabled) return;
+    const pickKind = kind ?? kinds[Math.floor(Math.random() * kinds.length)];
     const platforms = this.world.platforms;
     const targetPlat = platforms[Math.floor(Math.random() * platforms.length)] ?? this.world.main;
     const pad = 40;
@@ -203,19 +119,101 @@ export class ArenaPickups {
     const px = x ?? (targetPlat.left + pad + Math.random() * span);
     const py = y ?? (targetPlat.top - 220);
     const sprite = this.scene.add.image(px, py, pickupTextureKey(pickKind)).setDepth(14).setName(`caida-pickup-${this.nextId}`);
-    this.items.push({ id: this.nextId++, kind: pickKind, x: px, y: py, vy: 40, grounded: false, clock: 0, aliveMs: 0, sprite });
+    this.items.push({ id: this.nextId++, kind: pickKind, x: px, y: py, vy: 40, clock: 0, aliveMs: 0, sprite });
   }
 
   get activeCount(): number { return this.items.length; }
+
+  /** Active armed hazards (for CPU evasion). */
+  activeHazards(): ActiveHazardInfo[] {
+    return this.items.flatMap(it => {
+      if (!it.activation || (it.kind !== 'olla' && it.kind !== 'trompo')) return [];
+      return [{
+        kind: it.kind,
+        x: it.x,
+        y: it.y,
+        radius: it.kind === 'olla' ? cfg.OLLA_RADIUS : 48,
+        dir: it.activation.dir,
+        returning: it.activation.ms >= cfg.TROMPO_TRIP_MS * 0.42,
+      }];
+    });
+  }
+
+  /** Highest-value reachable pickup on safe ground for a CPU fighter. */
+  bestPickupFor(x: number, y: number, percent: number): { x: number; y: number; kind: PickupKind } | null {
+    let best: { x: number; y: number; kind: PickupKind; score: number } | null = null;
+    for (const it of this.items) {
+      if (it.activation || !it.support || !this.world.overGround(it.x)) continue;
+      const dist = Math.hypot(it.x - x, (it.y - (y - 95)) * 1.25);
+      if (dist > 520) continue;
+      let value = 120;
+      if (it.kind === 'empanada') value = percent >= 45 ? 360 : percent >= 15 ? 180 : -200;
+      else if (isPetKind(it.kind)) value = 300;
+      else if (it.kind === 'merken' || it.kind === 'energetica') value = 240;
+      else if (it.kind === 'bolsa') value = percent < 90 ? 150 : 40;
+      else if (it.kind === 'trompo' || it.kind === 'olla') value = 110;
+      if (value < 0) continue;
+      const score = value - dist * 0.55;
+      if (!best || score > best.score) best = { x: it.x, y: it.y, kind: it.kind, score };
+    }
+    return best ? { x: best.x, y: best.y, kind: best.kind } : null;
+  }
 
   snapshot(): SnapPickup[] {
     return this.items.map(it => ({
       id: it.id,
       k: it.kind,
       x: Math.round(it.x),
-      y: Math.round(it.y + (it.grounded ? Math.sin(it.clock * 4.2) * 5 : 0)),
+      y: Math.round(it.sprite.y), ...(it.activation ? { armed: true } : {}),
       t: Number(it.clock.toFixed(2)),
     }));
+  }
+
+  private collect(item: ActivePickup, fighter: Fighter): void {
+    const kind = item.kind;
+    let detail: string = MARKET_ITEMS[kind].detail;
+    let reward: PickupKind | 'aji' = kind;
+    if (kind === 'bolsa') {
+      const roll = Math.random();
+      reward = roll < .25 ? 'empanada' : roll < .375 ? 'energetica' : roll < .5 ? 'merken' : 'aji';
+      detail = reward === 'aji' ? '¡Ají bravo! +12 puntos de daño' : MARKET_ITEMS[reward].name + ' · ' + MARKET_ITEMS[reward].detail;
+    }
+    switch (reward) {
+      case 'empanada': fighter.healPercent(cfg.EMPANADA_HEAL); break;
+      case 'energetica': fighter.applyEnergyBoost(); break;
+      case 'merken': fighter.applyAttackBoost(); break;
+      case 'aji': fighter.percent = Math.min(999, fighter.percent + 12); break;
+      case 'olla':
+      case 'trompo':
+        item.activation = { owner: fighter, dir: fighter.facingRight ? 1 : -1, originX: item.x, ms: 0, struck: new Set() };
+        break;
+    }
+    this.onCollect?.(fighter, kind, item.x, item.y, detail);
+  }
+
+  /** The top travels out and back. The pot warns once, then hits everyone still inside its circle. */
+  private advanceHazard(item: ActivePickup, delta: number, fighters: Fighter[]): boolean {
+    const active = item.activation!;
+    active.ms += delta;
+    const prevX = item.x;
+    const pot = item.kind === 'olla';
+    const p = Math.min(1, active.ms / cfg.TROMPO_TRIP_MS);
+    if (pot && active.ms < cfg.OLLA_FUSE_MS) return false;
+    if (pot) this.onSteam?.(item.x, item.y);
+    else item.x = active.originX + active.dir * cfg.TROMPO_REACH * Math.sin(p * Math.PI);
+    for (const f of fighters) {
+      if (!f.sprite.visible || f.inSuper || active.struck.has(f)) continue;
+      if (!pot && f === active.owner && p < .5) continue;
+      if (f !== active.owner && this.canHit && !this.canHit(active.owner, f)) continue;
+      const closestX = Phaser.Math.Clamp(f.x, Math.min(prevX,item.x), Math.max(prevX,item.x));
+      const near = pot ? Math.hypot(f.x-item.x, f.y-95-item.y) <= cfg.OLLA_RADIUS
+        : Math.abs(f.x-closestX) <= 44 && Math.abs(f.y-85-item.y) <= 82;
+      if (!near) continue;
+      const hit = f.receiveHit(pot ? 22 : 14, 12, 0, false, item.x > f.x);
+      if (hit !== 'ignored') active.struck.add(f);
+      if (hit === 'hit') this.onHazardHit?.(active.owner, f);
+    }
+    return pot || p >= 1;
   }
 
   update(delta: number, fighters: Fighter[]): void {
@@ -238,12 +236,15 @@ export class ArenaPickups {
     for (const item of this.items) {
       item.clock += dt;
       item.aliveMs += delta;
-      if (item.aliveMs >= cfg.LIFETIME_MS || this.world.outOfBounds(item.x, item.y)) {
+      if ((!item.activation && item.aliveMs >= cfg.LIFETIME_MS) || this.world.outOfBounds(item.x, item.y)) {
         item.sprite.destroy();
         continue;
       }
 
-      if (!item.grounded) {
+      if (item.activation && item.kind === 'trompo') {
+        // Once launched, the top follows its own trajectory instead of riding its original platform.
+        item.support = undefined;
+      } else if (!item.support) {
         const prevY = item.y;
         item.vy += GAME_CONFIG.GRAVITY * 0.45 * dt;
         item.y += item.vy * dt;
@@ -251,24 +252,24 @@ export class ArenaPickups {
         if (landed) {
           item.y = landed.top - 28;
           item.vy = 0;
-          item.grounded = true;
+          item.support = landed;
         }
       } else {
-        const sup = this.world.support(item.x, item.y + 28);
-        if (sup) {
-          item.x += sup.dx ?? 0;
-          item.y = sup.top - 28;
-        } else {
-          item.grounded = false;
-        }
+        item.x += item.support.dx ?? 0;
+        item.y = item.support.top - 28;
       }
 
-      const drawY = item.y + (item.grounded ? Math.sin(item.clock * 4.2) * 5 : 0);
-      item.sprite.setPosition(item.x, drawY);
+      if (item.activation && this.advanceHazard(item, delta, fighters)) {
+        item.sprite.destroy();
+        continue;
+      }
+      const drawY = item.y + (item.support && !item.activation ? Math.sin(item.clock * 4.2) * 5 : 0);
+      item.sprite.setPosition(item.x, drawY).setRotation(pickupRotation(item.kind, !!item.activation, item.clock));
       // Blink gently during its last 2.5 s before vanishing
-      const fading = cfg.LIFETIME_MS - item.aliveMs < 2500;
+      const fading = !item.activation && cfg.LIFETIME_MS - item.aliveMs < 2500;
       item.sprite.setAlpha(fading && Math.floor(item.aliveMs / 110) % 2 === 0 ? 0.35 : 1);
-      drawPickupGlow(this.glow, item.kind, item.x, drawY, item.clock);
+      drawPickupGlow(this.glow, item.kind, item.x, drawY, item.clock, !!item.activation);
+      if (item.activation) { kept.push(item); continue; }
 
       let collected = false;
       for (const f of fighters) {
@@ -276,11 +277,9 @@ export class ArenaPickups {
         const dx = f.x - item.x;
         const dy = (f.y - 95) - drawY;
         if (dx * dx + dy * dy <= (cfg.RADIUS + 46) ** 2) {
-          if (item.kind === 'empanada') f.healPercent(cfg.EMPANADA_HEAL);
-          else f.applyEnergyBoost(cfg.ENERGETICA_MS);
-          this.onCollect?.(f, item.kind, item.x, drawY);
-          item.sprite.destroy();
-          collected = true;
+          this.collect(item, f);
+          collected = !item.activation;
+          if (collected) item.sprite.destroy();
           break;
         }
       }

@@ -73,10 +73,14 @@ El HUD de combate está animado. Las barras de vida se llenan al abrir la ronda,
 
 Pelea de plataformas de **2 a 6 luchadores**, todos contra todos, sobre islas frente a Arica. En el
 menú, **Elegir modo → Caída Libre**; luego cuántos luchadores y cuántas personas, y en su selección:
-cada puesto (luchador y Jugador o CPU), **Mapa** (6 arenas amplias sin cortes de cámara: *Isla del
-Morro*, *Playa Chinchorro*, *Plaza de la Catedral*, *Muelle de Pescadores* con plataforma móvil
-horizontal, *Templo Antiguo* y *Azotea de Rascacielos* con elevador vertical), **Vidas** (1 a 5),
+cada puesto (luchador y Jugador o CPU), **Mapa** (9 arenas), **Vidas** (1 a 5),
 **Tiempo**, **Objetos** (*Todos*, *Solo Completo* o *Ninguno*) y la dificultad de la CPU.
+
+En *Cuevas de Anzota* se puede volver por las cornisas laterales. En *Viaducto de Lluta*
+un carro cruza el vacío entre dos tramos de vía. En *Salar de Surire* dos plataformas suben
+y bajan por turnos a los lados de la isla central. También puedes elegir *Isla del Morro*,
+*Playa Chinchorro*, *Plaza de la Catedral*, *Muelle de Pescadores* (con plataforma móvil
+horizontal), *Templo Antiguo* y *Azotea de Rascacielos* (con elevador vertical).
 
 - Los golpes no quitan vida: suman **%**. Mientras más % tiene un luchador, más lejos sale volando
   (los livianos vuelan más).
@@ -87,12 +91,17 @@ horizontal, *Templo Antiguo* y *Azotea de Rascacielos* con elevador vertical), *
   **especial** (O / RT / SP) es un salto fuerte hacia arriba, una vez por cada viaje al aire. **↓**
   sobre una plataforma flotante la atraviesa.
 - **Objetos chilenos en combate:**
+  - **Polar, Toffe y Patón** aparecen al azar como retratos con la opción de objetos «Todos». Polar salta hacia el rival más cercano, Toffe ladra en zona y Patón embiste en línea y puede alcanzar a varios rivales. En Clásico, el tercer golpe de un combo llama automáticamente a la siguiente mascota en ese orden, con al menos 4,5 segundos entre llamadas de cada luchador.
   - **El Completo Italiano volador:** aparece al azar cruzando la arena con alas doradas. La CPU y
     los jugadores pueden perseguirlo y golpearlo; quien lo rompe recibe carga completa de **Súper**
     (aura dorada y etiqueta `★ SÚPER`) y puede lanzar la cinemática de su personaje en tierra con
     **O / RT / SP** para rematar y mandar a volar al rival.
   - **Empanada de pino:** cae sobre las plataformas y recupera **−25 %** de daño acumulado.
-  - **Energética:** otorga **+25 % de velocidad y daño** durante 8 segundos con aura celeste.
+  - **Monster** aumenta la velocidad de movimiento un 25 % durante 8 segundos.
+  - **Merkén** aumenta el daño de los golpes un 25 % durante 8 segundos. Se puede combinar con la Monster.
+  - **Bolsa de la feria** tiene un 50 % de dar empanada, Monster o merkén y un 50 % de traer ají bravo, que suma 12 puntos de daño.
+  - **Olla de porotos** avisa con un círculo al tocarla. Tras 1,4 segundos, su vapor golpea a quienes sigan dentro por 22 puntos.
+  - **Trompo chúcaro** sale hacia donde miras y vuelve en 1,6 segundos. Golpea por 14 puntos una vez por luchador y puede alcanzarte al regreso.
 - Quién juega: J1 con su teclado, el primer mando o el joystick táctil; J2 con su teclado o el
   segundo mando si el rival es «Jugador 2»; un tercer y cuarto mando conectados se suman como J3 y
   J4. Los demás puestos son CPU (en práctica, muñecos). Se puede activar **Modo 2 Equipos** (Azul

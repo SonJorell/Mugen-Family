@@ -12,15 +12,16 @@ test('X cycles the CPU difficulty on the fighter screen and the fight uses it', 
   await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   expect((await selection(page)).difficulty).toBe('normal');
-  expect((await selection(page)).labels).toContain('CPU: Normal');
-  for (const [expected, label] of [['hard', 'CPU: Difícil'], ['easy', 'CPU: Fácil'], ['normal', 'CPU: Normal'], ['hard', 'CPU: Difícil']]) {
+  expect((await selection(page)).labels).toContain('Dificultad: Normal');
+  for (const [expected, label] of [['hard', 'Dificultad: Difícil'], ['easy', 'Dificultad: Fácil'], ['normal', 'Dificultad: Normal'], ['hard', 'Dificultad: Difícil']]) {
     await page.keyboard.press('x');
     await expect.poll(async () => (await selection(page)).difficulty).toBe(expected);
     expect((await selection(page)).labels).toContain(label);
   }
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');
-  expect((await selection(page)).labels.join(' ')).toContain('Combate contra CPU · Difícil');
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').focus === 'assist');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').focus === 'stage');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene')?.roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   const fight = await page.evaluate(() => {

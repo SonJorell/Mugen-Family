@@ -8,7 +8,11 @@ import type { InputState } from '../input/InputManager';
 import { LanClient, LanMessage } from './LanClient';
 import { RemoteInput } from './RemoteInput';
 import type { CompletoSnapshot } from '../combat/CompletoItem';
+import type { PickupKind } from '../combat/ArenaPickups';
+import type { WaveStyle } from '../combat/SonicWave';
 import type { SuperSync } from '../combat/SuperMove';
+import type { PetKind } from '../combat/PetAssists';
+import type { SnapProp } from '../systems/StageProps';
 
 /** Which seat each guest plays. */
 export interface NetSeat { slot: number; peer: string }
@@ -19,17 +23,24 @@ export interface NetConfig { role: 'host'; seats: NetSeat[]; setup?: unknown }
 /** One fighter as the guests draw it. */
 export interface SnapFighter {
   k: string; x: number; y: number; fx: boolean; tint: number; a: number; v: boolean; s: number; sy: number; d: number;
-  hp: number; mhp: number; e: number; pct: number; st: number; state: string; waves: [number, number, number][];
+  hp: number; mhp: number; e: number; pct: number; st: number; state: string;
+  waves: [number, number, number, WaveStyle?, number?][];
   boost?: boolean;
+  attackBoost?: boolean;
 }
 
-export interface SnapPickup { id: number; k: 'empanada' | 'energetica'; x: number; y: number; t: number }
+export interface SnapPickup { id: number; k: PickupKind; x: number; y: number; t: number; armed?: boolean }
+export interface SnapAssist { pet: PetKind; cd: number; max: number; active: boolean }
 
 export interface Snapshot {
+  pets?: import('../combat/PetAssists').PetPose[];
+  assists?: [SnapAssist, SnapAssist];
+  props?: SnapProp[];
   type: 'snap'; kind: 'classic' | 'caidaLibre'; phase: string; time: number; cam: { x: number; y: number; zoom: number };
   stage?: number; round?: number; wins?: [number, number]; f: SnapFighter[];
   ev: { k: string; x: number; y: number; s?: string; c?: string }[];
   winner?: string | null; super?: boolean; superInfo?: SuperSync | null;
+  winnerSlot?: number; winnerTeam?: 0 | 1;
   item?: CompletoSnapshot | null; pickups?: SnapPickup[]; worldTime?: number; kos?: number[]; note?: string;
 }
 
@@ -42,8 +53,9 @@ export function snapFighter(f: Fighter, stocks = 0): SnapFighter {
     k: s.texture.key, x: Math.round(f.x), y: Math.round(f.y), fx: s.flipX, tint: s.tintTopLeft, a: s.alpha, v: s.visible,
     s: s.scaleX, sy: s.scaleY, d: s.depth, hp: f.currentHealth, mhp: f.maxHealth, e: Math.floor(f.energy), pct: Math.floor(f.percent),
     st: stocks, state: f.combatState.state,
-    waves: f.sonicWaves.filter(w => w.active).map(w => [Math.round(w.x), Math.round(w.y), w.direction] as [number, number, number]),
+    waves: f.sonicWaves.filter(w => w.active).map(w => [Math.round(w.x), Math.round(w.y), w.direction, w.style, Math.round(w.ageMs)]),
     ...(f.boosted ? { boost: true } : {}),
+    ...(f.attackBoosted ? { attackBoost: true } : {}),
   };
 }
 

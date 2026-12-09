@@ -9,15 +9,17 @@ async function boot(page: Page) {
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
 }
 
-test('the menu offers the modes, arcade, gallery, settings and stats', async ({ page }) => {
+test('the menu offers the modes (with Clásico/Locura drawer), arcade, settings and stats without move gallery', async ({ page }) => {
   await boot(page);
   const labels = await page.evaluate(() => (window as any).__game.scene.getScene('MenuScene').options.map((o: any) => o.label));
-  expect(labels).toEqual(['Elegir modo', 'Modo arcade', 'Galería de movimientos', 'Configuración', 'Estadísticas']);
+  expect(labels).toEqual(['Elegir modo', 'MODO ARCADE', 'CONFIGURACIÓN', 'ESTADÍSTICAS']);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => (window as any).__game.scene.getScene('MenuScene').modeOpen)).toBe(true);
 });
 
 test('settings adjust music, overall volume and mute, persist them, and return to the menu', async ({ page }) => {
   await boot(page);
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SettingsScene'));
   const state = () => page.evaluate(() => {

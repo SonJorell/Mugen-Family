@@ -13,6 +13,19 @@ import { isTouchDevice, touchLayout } from './TouchControls';
 import { ensureFaceTexture } from './selection/fighterFaces';
 import { FONT_NUMBER, FONT_UI } from './fonts';
 import { C, CSS } from './theme';
+import { drawRailDeck } from './RailDeck';
+
+export function platformBackdropKey(map: PlatformWorld['map']): string {
+  if (map.artPath) return map.backdrop;
+  return (GAME_CONFIG.STAGES.find(stage => stage.id === map.backdrop) ?? GAME_CONFIG.STAGES[0]).textureKey;
+}
+
+export function preloadPlatformBackdrop(scene: Phaser.Scene, map: PlatformWorld['map']): void {
+  if (!map.artPath) return;
+  if (!scene.textures.exists(map.backdrop)) scene.load.image(map.backdrop, map.artPath);
+  const ledge = map.backdrop + '-ledge';
+  if (!scene.textures.exists(ledge)) scene.load.image(ledge, map.artPath.replace('.webp', '-ledge.webp'));
+}
 
 const W = GAME_CONFIG.WIDTH, H = GAME_CONFIG.HEIGHT;
 /** Extra canvas margin around blast zones so camera zoom-out and shakes never show cut edges. */
@@ -117,6 +130,7 @@ export class PlatformArena {
   private tags: Phaser.GameObjects.Text[] = [];
   private auras: Phaser.GameObjects.Graphics[] = [];
   private movingGraphics?: Phaser.GameObjects.Graphics;
+  private readonly movingLedges = new Map<Platform, Phaser.GameObjects.Image>();
   private arrows?: Phaser.GameObjects.Graphics;
   private slots: ArenaSlot[] = [];
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -125,8 +139,7 @@ export class PlatformArena {
   private pulseClock = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: PlatformWorld) {
-    const backdrop = GAME_CONFIG.STAGES.find(stage => stage.id === world.map.backdrop) ?? GAME_CONFIG.STAGES[0];
-    this.drawBackdrop(backdrop.textureKey);
+    this.drawBackdrop(platformBackdropKey(world.map));
     this.drawPlatforms();
     if (world.moving.length) {
       this.movingGraphics = scene.add.graphics().setDepth(0.9).setName('caida-libre-moving');
@@ -164,7 +177,7 @@ export class PlatformArena {
     const outKey = `caida-feathered-${sourceKey}`;
     if (this.scene.textures.exists(outKey)) return outKey;
     const src = this.scene.textures.get(sourceKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-    const sw = src.width, sh = Math.round(src.height * 0.78);
+    const sw = src.width, sh = this.world.map.artPath ? src.height : Math.round(src.height * 0.78);
     const canvas = this.scene.textures.createCanvas(outKey, sw, sh)!;
     const ctx = canvas.context;
     ctx.clearRect(0, 0, sw, sh);
@@ -202,6 +215,16 @@ export class PlatformArena {
       const minW = Math.max(fullW, W / GAME_CONFIG.PLATFORM.CAMERA.MIN_ZOOM + 1200);
       const scale = minW / image.width;
       image.setScale(scale);
+      if (this.world.map.artPath) {
+        // Show the authored panorama across the play space; mirrored wings cover camera excursions.
+        const islandCenter = (this.world.main.left + this.world.main.right) / 2;
+        const width = Math.max(W / GAME_CONFIG.PLATFORM.CAMERA.MIN_ZOOM + 400 + 2 * Math.abs(midX - islandCenter), b.right - b.left);
+        image.setScale(width / image.width).setY(horizon + image.displayHeight * .36);
+        for (const side of [-1, 1]) {
+          s.add.image(midX + side*width, image.y, feathered).setOrigin(.5, 1)
+            .setScale(image.scaleX).setFlipX(true).setDepth(-2);
+        }
+      }
     }
 
     const mist = s.add.graphics().setDepth(-1);
@@ -230,6 +253,21 @@ export class PlatformArena {
   private drawPlatforms(): void {
     const t = this.world.map.theme;
     const g = this.scene.add.graphics().setDepth(0.8).setName('caida-libre-platforms');
+    const ledgeKey = this.world.map.backdrop + '-ledge';
+    if (this.world.map.artPath && this.scene.textures.exists(ledgeKey)) {
+      for (const [i, p] of this.world.platforms.entries()) {
+        if (this.world.map.id === 'lluta' && p.passThrough) {
+          if (!p.moving) drawRailDeck(g, p, this.world.map);
+          continue;
+        }
+        const width = p.right - p.left;
+        const depth = p.passThrough ? Phaser.Math.Clamp(width * .13, 28, 46) : Phaser.Math.Clamp(width * .25, 78, 240);
+        const ledge = this.scene.add.image((p.left+p.right)/2, p.top, ledgeKey).setOrigin(.5, 0)
+          .setDisplaySize(width, depth).setFlipX(i%2 === 1).setDepth(.85);
+        if (p.moving) this.movingLedges.set(p, ledge);
+      }
+      return;
+    }
     for (const p of this.world.platforms.filter(q => !q.passThrough)) this.drawIsland(g, p, p === this.world.main ? 280 : 185);
     for (const p of this.world.platforms.filter(q => q.passThrough && !q.moving)) {
       const w = p.right - p.left;
@@ -247,6 +285,17 @@ export class PlatformArena {
     g.clear();
     for (const p of this.world.moving) {
       const def = p.moving!;
+      const ledge = this.movingLedges.get(p);
+      if (ledge) {
+        ledge.setPosition((p.left + p.right) / 2, p.top);
+        continue;
+      }
+      if (this.world.map.id === 'lluta') {
+        g.lineStyle(3, 0x594b4a, .8).lineBetween(def.x0-def.ampX-def.width/2, def.y0+36,
+          def.x0+def.ampX+def.width/2, def.y0+36);
+        drawRailDeck(g, p, this.world.map);
+        continue;
+      }
       const w = p.right - p.left;
       const cx = (p.left + p.right) / 2;
       g.lineStyle(3, 0x7fd4ff, 0.25);
@@ -390,9 +439,10 @@ export class PlatformArena {
 
       const powered = alive && fighter.superReady;
       const boosted = alive && fighter.boosted;
-      entry.superTag.setVisible(powered || boosted)
-        .setText(powered ? '★ SÚPER' : '⚡ BOOST')
-        .setBackgroundColor(powered ? '#ffd24d' : '#45e8ff');
+      const attack = alive && fighter.attackBoosted;
+      entry.superTag.setVisible(powered || boosted || attack)
+        .setText([powered && '★ SÚPER', boosted && 'VEL', attack && 'ATQ'].filter(Boolean).join(' · '))
+        .setBackgroundColor(powered ? '#ffd24d' : attack ? '#ff9259' : '#9aef46');
 
       const dim = alive ? 1 : 0.3;
       entry.face?.setAlpha(dim);
@@ -441,7 +491,8 @@ export class PlatformArena {
     const cam = this.scene.cameras.main, cfg = GAME_CONFIG.PLATFORM.CAMERA, m = this.world.main;
     if (this.reduced.matches || fighters.length === 0) {
       cam.setZoom(cfg.MIN_ZOOM);
-      cam.centerOn((m.left + m.right) / 2, m.top - 160);
+      const center = this.world.map.artPath ? (this.world.blast.left + this.world.blast.right) / 2 : (m.left + m.right) / 2;
+      cam.centerOn(center, m.top - 160);
       return;
     }
     const xs = fighters.map(f => f.x), ys = fighters.flatMap(f => [f.y, f.y - cfg.HEAD]);

@@ -24,6 +24,8 @@ export interface PlaySetup {
   humans: number;
   /** «Caída Libre»: fighters in total (2–6). */
   fighters: number;
+  /** Optional 2-Team toggle carried into Caída Libre / Lobby. */
+  teams?: boolean;
 }
 
 const MODES: { kind: ModeKind; badge: string; title: string; lines: string[]; color: number; accentCss: string }[] = [
@@ -39,7 +41,7 @@ const MODES: { kind: ModeKind; badge: string; title: string; lines: string[]; co
     kind: 'caidaLibre',
     badge: 'PLATAFORMAS · 2 A 6',
     title: 'CAÍDA LIBRE',
-    lines: ['Sube el % y saca a tus rivales del mapa', '6 arenas con El Completo y objetos', 'Todos vs Todos, 2 Equipos o En red'],
+    lines: ['Sube el % y saca a tus rivales del mapa', `${GAME_CONFIG.PLATFORM.MAPS.length} arenas con El Completo y objetos`, 'Todos vs Todos, 2 Equipos o En red'],
     color: C.tertiary,
     accentCss: CSS.tertiary,
   },
@@ -83,6 +85,7 @@ export class ModeSelectScene extends Phaser.Scene {
     for (const k of ['DOWN', 'S']) key(k, () => this.move(0, 1));
     for (const k of ['ENTER', 'SPACE']) key(k, () => this.confirm());
     key('H', () => { if (this.step === 'mode') this.openTutorial(); });
+    key('T', () => { if (this.step === 'mode') this.openTournament(); });
     key('ESC', () => this.back());
     this.render();
   }
@@ -124,6 +127,11 @@ export class ModeSelectScene extends Phaser.Scene {
     this.scene.start('TutorialScene', this.returnData);
   }
 
+  openTournament(): void {
+    playUiSound(this, 'menu-whoosh', 0.5);
+    this.scene.start('TournamentScene', { ...this.returnData, fromModeSelect: true });
+  }
+
   /** One-click shortcut from the mode cards: skips the extra setup step cleanly. */
   quickStart(kind: ModeKind, preset: 'cpu' | 'versus' | 'training' | 'local' | 'teams' | 'lan'): void {
     playUiSound(this, 'menu-whoosh', 0.5);
@@ -141,7 +149,7 @@ export class ModeSelectScene extends Phaser.Scene {
       return;
     }
     const setup: PlaySetup = { kind: 'caidaLibre', where: 'local', humans: 1, fighters: 4 };
-    this.scene.start('CaidaSelectScene', { ...this.returnData, setup, ...(preset === 'teams' ? { teams: true } : {}) });
+    this.scene.start('CaidaSelectScene', { ...this.returnData, fromModeSelect: true, setup, ...(preset === 'teams' ? { teams: true } : {}) });
   }
 
   /** Goes on with the chosen setup: the selection of the mode, or the network lobby. */
@@ -151,7 +159,7 @@ export class ModeSelectScene extends Phaser.Scene {
     if (s.kind === 'classic') {
       this.scene.start('SelectionScene', { ...data, mode: s.humans === 2 ? 'versus' : 'cpu', selectionPhase: 'fighters' });
     } else {
-      this.scene.start('CaidaSelectScene', data);
+      this.scene.start('CaidaSelectScene', { ...data, fromModeSelect: true });
     }
   }
 
@@ -282,6 +290,14 @@ export class ModeSelectScene extends Phaser.Scene {
       back.on('pointerdown', () => this.back());
       add(this.add.text(164, navY, '‹  Menú', { fontFamily: FONT_IMPACT, fontSize: '24px', color: CSS.ivory }).setOrigin(0.5));
 
+      hardShadow(this, W / 2, navY, 290, navH, 4).forEach(add);
+      const tourney = add(this.add.rectangle(W / 2, navY, 290, navH, C.primary, 0.96)
+        .setStrokeStyle(2.5, C.gold, 1).setName('mode-tournament').setInteractive({ useHandCursor: true }));
+      tourney.on('pointerover', () => tourney.setStrokeStyle(3.5, C.ivory, 1));
+      tourney.on('pointerout', () => tourney.setStrokeStyle(2.5, C.gold, 1));
+      tourney.on('pointerdown', () => this.openTournament());
+      add(this.add.text(W / 2, navY, '🏆  Torneo local (T)', { fontFamily: FONT_IMPACT, fontSize: '25px', color: CSS.white }).setOrigin(0.5));
+
       hardShadow(this, W - 194, navY, 260, navH, 4).forEach(add);
       const tut = add(this.add.rectangle(W - 194, navY, 260, navH, C.ink, 0.9)
         .setStrokeStyle(2, C.gold, 0.95).setName('mode-tutorial').setInteractive({ useHandCursor: true }));
@@ -291,7 +307,7 @@ export class ModeSelectScene extends Phaser.Scene {
       add(this.add.text(W - 194, navY, '¿Cómo jugar? (H)', { fontFamily: FONT_IMPACT, fontSize: '23px', color: CSS.gold }).setOrigin(0.5));
 
       if (!this.touch) {
-        add(this.add.text(W / 2, 696, '← →  Elegir modo     Enter  Personalizar     H  ¿Cómo jugar?     Esc  Menú', {
+        add(this.add.text(W / 2, 696, '← →  Elegir modo     Enter  Personalizar     T  Torneo     H  ¿Cómo jugar?     Esc  Menú', {
           fontFamily: FONT_UI, fontSize: '15px', color: '#d8d2cc',
         }).setOrigin(0.5));
       }

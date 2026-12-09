@@ -17,8 +17,21 @@ interface Item {
   attack: AttackDefinition;
 }
 
-const heights = { ball: 48, crate: 53, buoy: 57 };
-const nouns = { ball: 'pelota', crate: 'cajón', buoy: 'boya' };
+export interface SnapProp {
+  slot: string;
+  k: StageProp;
+  state: 'ground' | 'held' | 'flight' | 'spent';
+  x: number;
+  y: number;
+  r: number;
+  v: boolean;
+  shX: number;
+  shS: number;
+  home: number;
+}
+
+export const PROP_HEIGHTS = { ball: 48, crate: 53, buoy: 57 } as const;
+export const PROP_NOUNS = { ball: 'pelota', crate: 'cajón', buoy: 'boya' } as const;
 
 export class StageProps {
   readonly items: Item[] = [];
@@ -45,7 +58,7 @@ export class StageProps {
     this.items.length = 0; this.hints.forEach(hint => hint.label.setVisible(false));
     const id = GAME_CONFIG.STAGES[index].id;
     SECTOR_PROPS[id]?.forEach((kind, i) => {
-      const home = rules.slots[i], slot = id + '-' + i, h = heights[kind];
+      const home = rules.slots[i], slot = id + '-' + i, h = PROP_HEIGHTS[kind];
       const image = this.scene.add.image(home, GAME_CONFIG.FLOOR_Y - h / 2, 'arica-' + kind).setDepth(10.2).setName('prop-' + kind);
       image.setScale(h / image.height);
       const shadow = this.scene.add.ellipse(home, GAME_CONFIG.FLOOR_Y + 1, image.displayWidth * .88, 9, 0x18222b, .35).setDepth(1);
@@ -79,7 +92,7 @@ export class StageProps {
 
   private putDown(item: Item): void {
     item.state = 'ground';
-    item.image.setPosition(item.home, GAME_CONFIG.FLOOR_Y - heights[item.kind] / 2).setRotation(0);
+    item.image.setPosition(item.home, GAME_CONFIG.FLOOR_Y - PROP_HEIGHTS[item.kind] / 2).setRotation(0);
     item.shadow.setX(item.home).setScale(1);
   }
 
@@ -94,7 +107,7 @@ export class StageProps {
         const t = Phaser.Math.Clamp(owner.combatState.stateTimer / (attack.startup * 1000 / 60), 0, 1);
         const lift = Phaser.Math.Easing.Sine.Out(t);
         item.image.setPosition(Phaser.Math.Linear(item.home, owner.x + item.direction * 55 * owner.stats.size, lift),
-          owner.y - heights[item.kind] / 2 - (152 * owner.stats.size) * lift).setRotation(item.direction * t * .24);
+          owner.y - PROP_HEIGHTS[item.kind] / 2 - (152 * owner.stats.size) * lift).setRotation(item.direction * t * .24);
         if (t >= 1) { item.state = 'flight'; item.vy = rules.throwLift; item.attack = attack; }
       } else if (item.state === 'flight') this.fly(item, delta / 1000);
       if (item.state === 'flight' || item.state === 'held') item.shadow.setX(item.image.x)
@@ -108,7 +121,7 @@ export class StageProps {
       if (item) {
         const alternateInput = this.scene.input.gamepad?.gamepads[i]?.connected || (i === 0 && this.scene.game.device.input.touch);
         const buttons = alternateInput ? 'Puño + patada suaves' : keys;
-        label.setText(buttons + ' · Lanzar ' + nouns[item.kind]).setPosition(item.home, GAME_CONFIG.FLOOR_Y - heights[item.kind] - 8);
+        label.setText(buttons + ' · Lanzar ' + PROP_NOUNS[item.kind]).setPosition(item.home, GAME_CONFIG.FLOOR_Y - PROP_HEIGHTS[item.kind] - 8);
       }
     });
   }
@@ -136,5 +149,20 @@ export class StageProps {
 
   private consume(item: Item): void {
     item.state = 'spent'; this.spent.add(item.slot); item.image.setVisible(false); item.shadow.setVisible(false);
+  }
+
+  snapshot(): SnapProp[] {
+    return this.items.map(i => ({
+      slot: i.slot, k: i.kind, state: i.state,
+      x: Math.round(i.image.x), y: Math.round(i.image.y), r: Number(i.image.rotation.toFixed(3)),
+      v: i.image.visible, shX: Math.round(i.shadow.x), shS: Number(i.shadow.scaleX.toFixed(3)), home: i.home,
+    }));
+  }
+
+  destroy(): void {
+    for (const item of this.items) { item.image.destroy(); item.shadow.destroy(); }
+    this.items.length = 0;
+    this.hints.forEach(h => h.label.destroy());
+    this.hints.length = 0;
   }
 }

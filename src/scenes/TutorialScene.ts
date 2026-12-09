@@ -55,17 +55,17 @@ function buildSteps(b: KeyBindings, touch: boolean): TutorialStep[] {
       tip: 'Un destello dorado y el aviso «¡GUARDIA JUSTA!» confirman que puedes contraatacar.',
     },
     {
-      badge: 'PASO 3 DE 5 · ATAQUES Y COMBOS',
-      title: 'ENCADENA GOLPES Y AGARRES',
+      badge: 'PASO 3 DE 5 · ATAQUES, REFUERZOS Y OBJETOS',
+      title: 'COMBOS, REFUERZOS Y OBJETOS DE ARICA',
       accent: C.tertiary,
       bullets: [
-        'Cancela ataques suaves en fuertes para armar combos naturales (Puño → Patada → Fuerte).',
-        'Usa Agachado + Puño fuerte para lanzar al rival al aire y seguir golpeando.',
-        'Si el rival se cubre demasiado, usa AGARRE de cerca (pulsa de nuevo para zafarte).',
+        'Cancela golpes suaves en fuertes (Puño → Patada → Fuerte) o usa Agachado + Puño fuerte para lanzar al aire.',
+        `Tras elegir luchador, escoge tu REFUERZO (Polar, Toffe o Patón) y llámalo con ${touch ? 'RF' : k('ASSIST')} (tiene recarga).`,
+        '¡Si ambos jugadores lanzan su refuerzo a la vez, chocan en el aire y se anulan! Agarre junto a objetos los arroja.',
       ],
       keys: touch
-        ? 'PS / PF (Puños)   ·   KS / KF (Patadas)   ·   PS + KS de cerca = Agarre'
-        : `${k('LIGHT_PUNCH')}/${k('HEAVY_PUNCH')} Puños   ·   ${k('LIGHT_KICK')}/${k('HEAVY_KICK')} Patadas   ·   ${k('LIGHT_PUNCH')} + ${k('LIGHT_KICK')} Agarre`,
+        ? 'PS / PF (Puños) · KS / KF (Patadas) · RF (Refuerzo) · PS + KS = Agarre / Objeto'
+        : `${k('LIGHT_PUNCH')}/${k('HEAVY_PUNCH')} Puños · ${k('LIGHT_KICK')}/${k('HEAVY_KICK')} Patadas · ${k('ASSIST')} Refuerzo · ${k('LIGHT_PUNCH')}+${k('LIGHT_KICK')} Agarre`,
       tip: 'En Modo Práctica puedes activar «Retos de combo» desde Pausa y practicar con guía en vivo.',
     },
     {
@@ -75,7 +75,7 @@ function buildSteps(b: KeyBindings, touch: boolean): TutorialStep[] {
       bullets: [
         'Cada uno de los 7 luchadores tiene un Especial de Comando único con cuarto de giro.',
         'Puedes cancelar un golpe suave que conecte directo hacia tu Especial de Comando.',
-        'Al llenar la barra de energía al 100%, desata el SÚPER cinemático de tu personaje.',
+        'Al llegar al 100% de energía, desata tu SÚPER cinemático (algunos abren a distancia, como el sartén de Mai o el canto de Tilín).',
       ],
       keys: touch
         ? '↓ ↘ → + Puño = Especial único   ·   Botón SP (brilla dorado al 100%) = Súper'
@@ -89,10 +89,10 @@ function buildSteps(b: KeyBindings, touch: boolean): TutorialStep[] {
       bullets: [
         'En Caída Libre, cuanto más alto es tu % (blanco → amarillo → rojo), más lejos sales volando.',
         'Si caes cerca de la orilla, te agarras automáticamente al borde: pulsa Salto para subir.',
-        'Rompe EL COMPLETO volador para activar tu Súper al instante; recoge Empanadas (-30%) y Energéticas.',
+        'Rompe el completo para cargar el Súper. La empanada cura 25 puntos, la Monster da velocidad y el merkén potencia golpes.',
       ],
       keys: 'Hasta 6 luchadores · Modo 2 Equipos (Azul vs Rojo) · Local o en red con código de 4 letras',
-      tip: '¿Listo? Pulsa «Practicar ahora» para probar los controles con Retos de combo activados.',
+      tip: 'La bolsa puede traer ají bravo. Al tocar la olla, sal del círculo. Si lanzas el trompo, salta cuando vuelva.',
     },
   ];
 }

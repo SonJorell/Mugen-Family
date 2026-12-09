@@ -75,7 +75,7 @@ test('matches, the best combo and arcade clears are saved and shown in the stats
   await page.waitForFunction(() => (window as any).__game.scene.isActive('ArcadeScene'));
   expect((await stats(page)).arcade).toEqual({ cesar: { clears: 1, fewestContinues: 1 } });
 
-  // The stats screen from the main menu (fifth option).
+  // The stats screen from the main menu (fourth option).
   await page.evaluate(() => {
     const g = (window as any).__game;
     g.scene.getScenes(true).forEach((s: any) => g.scene.stop(s.scene.key));
@@ -83,7 +83,7 @@ test('matches, the best combo and arcade clears are saved and shown in the stats
   });
   await page.waitForFunction(() => (window as any).__game.scene.isActive('MenuScene'));
   await expect.poll(() => page.evaluate(() => (window as any).__game.scene.getScene('MenuScene').introDone), { timeout: 15000 }).toBe(true);
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('StatsScene'));
   const statsScreen = await page.evaluate(() => {
@@ -133,9 +133,13 @@ test('Caída Libre and network stats are recorded and displayed cleanly, and the
   await bootGame(page);
   await page.evaluate(async () => {
     localStorage.removeItem('fighter-stats');
-    const { recordCaidaMatch, recordNetMatch } = await import('/src/systems/Stats.ts');
+    const { recordCaidaMatch, recordNetMatch, recordAssistEvent } = await import('/src/systems/Stats.ts');
     recordCaidaMatch(true, 4, 2, true);
     recordNetMatch(false);
+    recordAssistEvent('called');
+    recordAssistEvent('called');
+    recordAssistEvent('clashes');
+    recordAssistEvent('bursts');
     const g = (window as any).__game;
     g.scene.stop('MenuScene');
     g.scene.start('StatsScene');
@@ -150,6 +154,7 @@ test('Caída Libre and network stats are recorded and displayed cleanly, and the
       caida: items.find((c: any) => c.name === 'stats-caida')?.text ?? '',
       extra: items.find((c: any) => c.name === 'stats-caida-extra')?.text ?? '',
       net: items.find((c: any) => c.name === 'stats-net')?.text ?? '',
+      assists: items.find((c: any) => c.name === 'stats-assists')?.text ?? '',
       maxBottom,
       helpTop: help.getBounds().top,
     };
@@ -157,6 +162,7 @@ test('Caída Libre and network stats are recorded and displayed cleanly, and the
   expect(view.caida).toContain('1 partida · 1 victoria');
   expect(view.extra).toContain('K.O.s: 4 · Completos rotos: 2');
   expect(view.net).toContain('2 partidas · 1 victoria');
+  expect(view.assists).toContain('Invocados: 2 · Choques: 1 · Rompe-combo: 1');
   expect(view.maxBottom).toBeLessThan(view.helpTop);
 
   // Open ModeSelectScene -> press H -> TutorialScene (5 steps) -> Practice

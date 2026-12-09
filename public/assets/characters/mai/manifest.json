@@ -310,7 +310,7 @@
         "alignFeet": true,
         "sourceAnchorX": 83
       },
-      "SPECIAL_ATTACK": {
+      "BROOM_SWEEP": {
         "frameRate": 15,
         "repeat": 0,
         "impactStart": 4,
@@ -363,6 +363,34 @@
         "canvasWidth": 768,
         "canvasHeight": 550,
         "sourceAnchorX": 139
+      },
+      "SPECIAL_ATTACK": {
+        "frameRate": 15,
+        "repeat": 0,
+        "impactStart": 4,
+        "impactEnd": 6,
+        "columns": 4,
+        "rows": 2,
+        "frameCount": 8,
+        "sourceBodyHeight": 448,
+        "groundY": 460,
+        "alignFeet": false,
+        "canvasWidth": 768,
+        "canvasHeight": 550,
+        "sourceAnchorX": 191
+      },
+      "SPOON_SLAM": {
+        "frameRate": 12,
+        "repeat": 0,
+        "columns": 2,
+        "rows": 4,
+        "frameCount": 8,
+        "sourceBodyHeight": 450,
+        "groundY": 486,
+        "alignFeet": false,
+        "canvasWidth": 960,
+        "canvasHeight": 550,
+        "sourceAnchorX": 606
       }
     }
   },
@@ -448,8 +476,8 @@
     "LANDING": [
       "/assets/characters/mai-unified/LANDING.webp"
     ],
-    "SPECIAL_ATTACK": [
-      "/assets/characters/mai-unified/SPECIAL_ATTACK.webp"
+    "BROOM_SWEEP": [
+      "/assets/characters/mai-unified/BROOM_SWEEP.webp"
     ],
     "BROOM_SPIN": [
       "/assets/characters/mai-unified/BROOM_SPIN.webp"
@@ -459,6 +487,12 @@
     ],
     "BROOM_RETURN": [
       "/assets/characters/mai-unified/BROOM_RETURN.webp"
+    ],
+    "SPECIAL_ATTACK": [
+      "/assets/characters/mai-unified/SPECIAL_ATTACK.webp"
+    ],
+    "SPOON_SLAM": [
+      "/assets/characters/mai-unified/SPOON_SLAM.webp"
     ]
   }
 }

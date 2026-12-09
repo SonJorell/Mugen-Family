@@ -10,7 +10,9 @@ test('low attacks, low guard and the backward dodge show their authored poses in
     p.input.getState = () => ({ crouch: true, block: true });
     p.processInput(16);
     const guard = p.sprite.texture.key;
-    p.receiveHit(5, 10, 40, false, true, false, 6, 20, false, 'low');
+    // Hold through the just-guard window so this hit exercises ordinary blockstun.
+    for (let i = 0; i < 20 && p.parryWindowMs > 0; i++) { p.processInput(16); p.update(16); }
+    const result = p.receiveHit(5, 10, 40, false, true, false, 6, 20, false, 'low');
     const blockstun = p.sprite.texture.key;
     const kicks = ['CROUCH_LIGHT', 'SWEEP'].map(name => {
       p.resetForRound(600);
@@ -23,9 +25,10 @@ test('low attacks, low guard and the backward dodge show their authored poses in
     for (let i = 0; i < 28 && q.combatState.state === 'DASHING'; i++) {
       dodge.add(q.sprite.texture.key); q.update(1000 / 60);
     }
-    return { guard, blockstun, kicks, dodge: [...dodge], facing: q.sprite.flipX };
+    return { guard, blockstun, result, kicks, dodge: [...dodge], facing: q.sprite.flipX };
   });
   expect(result.guard).toContain('_CROUCH_BLOCK_');
+  expect(result.result).toBe('blocked');
   expect(result.blockstun).toContain('_CROUCH_BLOCK_');
   for (const hit of result.kicks) {
     expect(hit.active).toBe(true);

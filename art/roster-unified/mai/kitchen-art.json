@@ -1,0 +1,18 @@
+[
+  {
+    "key": "pan",
+    "source": "9590df11",
+    "prompt": "One isolated well-used household frying pan painted for a semi-realistic arcade fighting game, shown flying in a clear three-quarter top view, with its long dark wooden handle pointing left, oval round black cast iron skillet bowl on the right. Warm worn bronze highlights on the rim, silvery glints, subtle dark cook surface, realistic scale and painterly shading. The entire single pan tightly framed in a wide landscape with actual transparent RGBA background and absolutely zero environment, motion lines, food, other objects or shadow. Designed to be highly recognizable at 90 pixels wide."
+  },
+  {
+    "key": "pan-throw",
+    "source": "b9b3a126",
+    "prompt": "Game-ready hand-painted semi-realistic 2D fighter animation atlas. EXACTLY EIGHT full body poses of Mai, arranged in exactly 4 equally spaced columns by 2 rows, with large clear transparent gutters and all heads/sandals intact. Same right-facing adult woman as reference: exact ponytail, face, light cream floral blue jumpsuit, black-free waist, sandals, slim blue bracelet, realistic head proportion, exact same painted arcade style. SAME SCALE and foot baseline in all tiles. A fast overhand kitchen frying pan throw, directed to the RIGHT. Read left to right: 1 athletic guard, visibly gripping small dark gray metal frying pan low at hip; 2 step back and draw pan back; 3 windup bent elbow near shoulder pan behind head; 4 rotate torso and bring pan forward elbow first; 5 exact release with EMPTY extended right hand and no pan; 6 follow-through empty hand extended; 7 lower arm; 8 back to guard with empty hands. All 8 silhouettes separate. No floating pan in any tile, no other objects, no broom/spoon, shadows or effects, no background, no labels. True transparent RGBA everywhere outside people. Wide landscape 1536x1024.",
+    "alphaCorrection": "exec-b54fa300-2aca-40a3-ac1a-7a23334fbd6a"
+  },
+  {
+    "key": "spoon-slam",
+    "source": "b3e932a0",
+    "prompt": "TRUE TRANSPARENT game sprite sheet, exactly eight full-body connected figures in strict four columns x two rows. One and the same right-facing Mai as reference in every cell: adult, ponytail, blue-floral cream wide-leg jumpsuit and sandals, no bag. Warm semi-realistic painted arcade art. All poses show the whole woman and a SINGLE wooden kitchen spoon with honey wood and an OVAL concave bowl at its end, physically held in both hands, NO BROOM. Choreograph an OVERHEAD hammer-like swing to RIGHT, consistent feet spacing and character size through all 8 frames. Row 1: 1 standing holding normal wooden spoon, 2 crouch to lift and spoon growing, 3 straightens knees with hands ABOVE FOREHEAD, huge spoon points rearward overhead, 4 deep anticipation, both hands high above head tilted back, enormous spoon poised well above and behind. Row 2: 5 body twists forward, folding from hips as the giant spoon arcs from overhead to diagonal forward, 6 powerful CONTACT: wide lunge to right, both hands forward and low, huge golden spoon bowl SMASHES DOWN ON THE FLOOR FAR RIGHT of her front foot, 7 stays crouched for followthrough with bowl still at ground, 8 recovers upright holding small spoon at side. Foot baseline consistent. Keep character scale large enough to read but generous whitespace around each complete spoon and set of feet, no detached elements. No ground, cast shadows, enemies, trails, dust or lettering. Fully separated transparent sprites for direct import, landscape 1536x1024."
+  }
+]

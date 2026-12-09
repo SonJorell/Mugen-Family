@@ -29,12 +29,10 @@ export async function startFight(page: Page, player = 'tilin', opponent = 'tilin
 }
 
 /**
- * From the menu's «Elegir modo» to the classic selection: the mode cards (Combate clásico is
- * highlighted) and the setup step (Local, 1 player; «Continuar» is highlighted).
+ * From the menu's «Elegir modo» drawer (opened by the first Enter): «CLÁSICO» is highlighted
+ * by default, so pressing Enter opens SelectionScene directly.
  */
 export async function passModeSelect(page: Page) {
-  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('ModeSelectScene').step === 'setup');
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('MenuScene')?.modeOpen === true);
   await page.keyboard.press('Enter');
 }

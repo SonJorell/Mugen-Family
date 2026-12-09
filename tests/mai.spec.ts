@@ -24,7 +24,7 @@ test('Mai can be selected at 180 cm and the gallery loads her complete painted m
     return { choice: s.playerChoice.characterId, label: s.content.getByName('selection-height-player').text,
       clips: registry.getAvailable().map((name: string) => {
         const frames = registry.get(name).frames;
-        const brush = ['SPECIAL_ATTACK', 'BROOM_SPIN', 'BROOM_FINISH', 'BROOM_RETURN'].includes(name);
+        const brush = ['BROOM_SWEEP', 'BROOM_SPIN', 'BROOM_FINISH', 'BROOM_RETURN'].includes(name);
         const valid = frames.every((key: string) => {
           if (!key.startsWith('mai_') || !s.textures.exists(key)) return false;
           const c = s.textures.get(key).getSourceImage() as HTMLCanvasElement;
@@ -48,23 +48,23 @@ test('Mai can be selected at 180 cm and the gallery loads her complete painted m
     'IDLE', 'DOUBLE_JUMP', 'LANDING', 'CROUCH_BLOCK', 'BACK_DASH', 'SWEEP', 'VICTORY',
     'SPECIAL_ATTACK', 'BROOM_SPIN', 'BROOM_FINISH', 'BROOM_RETURN',
   ]));
-  expect(report.clips.length).toBe(30);
-  expect(report.clips.reduce((sum: number, a: any) => sum + a.count, 0)).toBe(192);
+  expect(report.clips.length).toBe(32);
+  expect(report.clips.reduce((sum: number, a: any) => sum + a.count, 0)).toBe(208);
   expect(report.clips.filter((a: any) => !a.valid)).toEqual([]);
 });
 
-test('only a confirmed broom sweep spends full energy on a cinematic, with mirrored art and no late damage', async ({ page }) => {
+test('only a confirmed flying pan spends full energy on a cinematic, with mirrored art and no late damage', async ({ page }) => {
   await startFight(page, 'mai', 'tilin', { mode: 'training' });
   const report = await page.evaluate(() => {
     const s = (window as any).__game.scene.getScene('FightScene'), mai = s.player, rival = s.opponent;
     const run = (mode: string, left = true) => {
       s.superMove.cancel();
       mai.resetForRound(left ? 600 : 1000);
-      rival.resetForRound(mai.x + (left ? 1 : -1) * (mode === 'miss' ? 500 : 130));
+      rival.resetForRound(mai.x + (left ? 1 : -1) * (mode === 'miss' ? 950 : mode === 'hit' ? 300 : 130));
       mai.updateFacing(rival.x); rival.updateFacing(mai.x);
       mai.gainEnergy(mode === 'partial' ? 99 : 100);
       if (mode === 'guard') rival.combatState.setState('BLOCKING');
-      if (mode === 'jump') { rival.isGrounded = false; rival.y -= 160; }
+      if (mode === 'jump') { rival.isGrounded = false; rival.y -= 380; }
       if (mode === 'dodge') rival.dash(true);
       mai.executeAttack('SPECIAL_ATTACK');
       if (mode === 'interrupt') mai.receiveHit(4, 4, 0, false, !left);
@@ -80,10 +80,10 @@ test('only a confirmed broom sweep spends full energy on a cinematic, with mirro
       if (!start.active) return { start, frames: [], hp: rival.currentHealth };
       const layer = s.children.getByName('super-cinematic');
       const actor = layer.getByName('mai-world').getByName('mai-caster');
-      const frames = [650, 1180, 1660, 2450, 2990, 3800].map(t => {
+      const frames = [650, 1180, 1860, 2450, 2990, 3800].map(t => {
         s.superMove.update(t - s.superMove.elapsed);
-        const spoon = layer.getByName('mai-world').getByName('mai-spoon');
-        return { key: actor.texture.key, flipped: actor.flipX, spoonWidth: spoon?.visible ? Math.abs(spoon.displayWidth) : 0 };
+        const victim = layer.getByName('mai-world').getByName('mai-rival');
+        return { key: actor.texture.key, flipped: actor.flipX, victimKey: victim.texture.key };
       });
       s.superMove.update(10000);
       const hp = rival.currentHealth;
@@ -101,9 +101,9 @@ test('only a confirmed broom sweep spends full energy on a cinematic, with mirro
   }
   report.sides.forEach((side, i) => {
     expect(side.start).toMatchObject({ active: true, spent: 0, hp: 94 });
-    expect(side.frames.map(f => f.key).join(' ')).toMatch(/SPECIAL_ATTACK.*BROOM_SPIN.*HEAVY_PUNCH/);
-    expect(side.frames[3].spoonWidth).toBeGreaterThan(20);
-    expect(side.frames[4].spoonWidth).toBeGreaterThan(side.frames[3].spoonWidth * 3);
+    expect(side.frames.map(f => f.key).join(' ')).toMatch(/SPECIAL_ATTACK.*BROOM_SWEEP.*SPOON_SLAM/);
+    expect(side.frames[2].victimKey).toContain('KNOCKDOWN');
+    expect(side.frames[4].key).toContain('SPOON_SLAM_5');
     expect(side.frames.every(f => f.flipped === !!i)).toBe(true);
     expect(side).toMatchObject({ hp: 40, after: 40, clean: true });
   });

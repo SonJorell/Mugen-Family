@@ -38,4 +38,4 @@ Las animaciones incluyen combate, salto, doble salto, caída y recuperación, br
 
 Los retratos, las entradas del súper y las poses de combate de Mai y Pai toman los rasgos de sus fotos y la iluminación del plantel. Mai mide 180 cm, viste el enterito crema de flores azules y usa la escoba verde. Pai mide 170 cm y lleva los lentes sobre la cabeza, la polera azul, el short estampado y las sandalias negras. Su ilustración de «Barrida blindada» lo muestra entrando en la barrida.
 
-Las referencias y los encargos de las ilustraciones están en [estilo-mai-pai.json](estilo-mai-pai.json). Para reconstruir las 30 animaciones de Mai y las 29 de Pai a partir de los maestros con transparencia, ejecuta `node scripts/pack-roster.mjs --characters=mai,pai`.
+Mai lanza el sartén con `SPECIAL_ATTACK`, barre los pies con `BROOM_SWEEP` y remata desde arriba con `SPOON_SLAM`. Las referencias de los personajes están en [estilo-mai-pai.json](estilo-mai-pai.json) y el arte de estos utensilios en [kitchen-art.json](mai/kitchen-art.json). Para reconstruir las 32 animaciones de Mai y las 29 de Pai, ejecuta `node scripts/pack-roster.mjs --characters=mai,pai`.

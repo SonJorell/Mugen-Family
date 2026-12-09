@@ -14,6 +14,7 @@ import type { NetSeat } from '../net/NetHost';
 import type { SlotSetup } from './CaidaLibreScene';
 import type { PlaySetup } from './ModeSelectScene';
 import { platformMap } from '../systems/PlatformWorld';
+import { isPetKind, PET_KINDS, petInfo, PetKind } from '../combat/PetAssists';
 import { drawArcadeBackdrop, hardShadow } from '../ui/PanelChrome';
 import { ensureFaceTexture } from '../ui/selection/fighterFaces';
 import { SLOT_COLORS } from '../ui/PlatformArena';
@@ -55,6 +56,8 @@ export class LobbyScene extends Phaser.Scene {
   picks: Record<string, string> = {};
   /** Palette id chosen by each player (by peer id). */
   palettes: Record<string, string> = {};
+  /** Refuerzo assist pet chosen by each player in Classic rooms (by peer id). */
+  assists: Record<string, PetKind> = {};
   /** Optional custom nickname per player (by peer id). */
   names: Record<string, string> = {};
   /** Ready status per guest (by peer id). */
@@ -63,6 +66,7 @@ export class LobbyScene extends Phaser.Scene {
   map = 0;
   stocks: number = GAME_CONFIG.PLATFORM.STOCKS.DEFAULT;
   itemsMode: ItemMode = 'all';
+  teams = false;
   private autoJoin = '';
   private editingNick = false;
   private client: LanClient | null = null;
@@ -78,7 +82,10 @@ export class LobbyScene extends Phaser.Scene {
 
   init(data: Record<string, unknown> & { setup?: PlaySetup; rematch?: boolean; autoJoin?: string }): void {
     this.returnData = { ...(data ?? {}) };
-    if (data?.setup) this.setup = { ...data.setup, where: 'lan' };
+    if (data?.setup) {
+      this.setup = { ...data.setup, where: 'lan' };
+      if (typeof data.setup.teams === 'boolean') this.teams = data.setup.teams;
+    }
     this.error = ''; this.notice = ''; this.typed = ''; this.joiningCode = ''; this.editingNick = false;
     this.nickname = loadNickname();
     this.autoJoin = typeof data?.autoJoin === 'string' ? extractRoomCode(data.autoJoin) : '';
@@ -103,11 +110,12 @@ export class LobbyScene extends Phaser.Scene {
       const client = LanClient.active!;
       const alive = new Set(client.players.map(p => p.id));
       for (const id of Object.keys(this.picks)) {
-        if (!alive.has(id)) { delete this.picks[id]; delete this.palettes[id]; delete this.names[id]; delete this.ready[id]; }
+        if (!alive.has(id)) { delete this.picks[id]; delete this.palettes[id]; delete this.assists[id]; delete this.names[id]; delete this.ready[id]; }
       }
       for (const id of Object.keys(this.ready)) this.ready[id] = false;
       if (!this.picks[client.you]) this.picks[client.you] = FIGHTER_ROSTER[0].id;
       if (!this.palettes[client.you]) this.palettes[client.you] = FIGHTER_PALETTES[0].id;
+      if (!this.assists[client.you]) this.assists[client.you] = 'polar';
       if (this.nickname) this.names[client.you] = this.nickname;
       this.attach(client);
       if (this.isHost) { client.send({ t: 'end' }); this.share(); }
@@ -145,6 +153,7 @@ export class LobbyScene extends Phaser.Scene {
       client.code = String(m.code); client.role = 'host';
       this.picks = { [client.you]: FIGHTER_ROSTER[0].id };
       this.palettes = { [client.you]: FIGHTER_PALETTES[0].id };
+      this.assists = { [client.you]: 'polar' };
       this.names = this.nickname ? { [client.you]: this.nickname } : {};
       this.ready = {};
       this.view = 'room'; this.render();
@@ -164,6 +173,7 @@ export class LobbyScene extends Phaser.Scene {
       const idx = Object.keys(this.picks).length;
       this.picks[id] = FIGHTER_ROSTER[idx % FIGHTER_ROSTER.length].id;
       this.palettes[id] = FIGHTER_PALETTES[idx % FIGHTER_PALETTES.length].id;
+      this.assists[id] = PET_KINDS[idx % PET_KINDS.length];
       const incomingName = typeof m.name === 'string' && !/^J\d+$/.test(m.name) ? m.name.trim().slice(0, 12) : '';
       if (incomingName) this.names[id] = incomingName;
       this.ready[id] = false;
@@ -171,7 +181,7 @@ export class LobbyScene extends Phaser.Scene {
     });
     on('peer-left', m => {
       const id = String(m.id);
-      delete this.picks[id]; delete this.palettes[id]; delete this.names[id]; delete this.ready[id];
+      delete this.picks[id]; delete this.palettes[id]; delete this.assists[id]; delete this.names[id]; delete this.ready[id];
       this.share(); this.render();
     });
     on('players', () => this.render());
@@ -183,10 +193,10 @@ export class LobbyScene extends Phaser.Scene {
     on('closed', () => { this.joiningCode = ''; this.view = 'offline'; this.render(); });
     on('relay', m => {
       const data = m.data as {
-        type?: string; characterId?: string; paletteId?: string; name?: string; value?: boolean;
+        type?: string; characterId?: string; paletteId?: string; assist?: string; name?: string; value?: boolean;
         kind?: string; fighters?: number;
-        picks?: Record<string, string>; palettes?: Record<string, string>; names?: Record<string, string>; ready?: Record<string, boolean>;
-        stageIndex?: number; map?: number; stocks?: number; itemsMode?: string;
+        picks?: Record<string, string>; palettes?: Record<string, string>; assists?: Record<string, PetKind>; names?: Record<string, string>; ready?: Record<string, boolean>;
+        stageIndex?: number; map?: number; stocks?: number; itemsMode?: string; teams?: boolean;
       } | undefined;
       if (!data) return;
       const from = String(m.from ?? '');
@@ -202,6 +212,10 @@ export class LobbyScene extends Phaser.Scene {
           this.share(); this.render();
         }
       }
+      if (this.isHost && data.type === 'assist' && data.assist && isPetKind(data.assist)) {
+        this.assists[from] = data.assist;
+        this.share(); this.render();
+      }
       if (this.isHost && data.type === 'nick' && typeof data.name === 'string') {
         const clean = data.name.trim().slice(0, 12);
         if (clean) this.names[from] = clean; else delete this.names[from];
@@ -214,6 +228,7 @@ export class LobbyScene extends Phaser.Scene {
       if (!this.isHost && data.type === 'lobby') {
         this.picks = data.picks ?? {};
         this.palettes = data.palettes ?? {};
+        this.assists = data.assists ?? {};
         this.names = data.names ?? {};
         this.ready = data.ready ?? {};
         if (data.kind === 'classic' || data.kind === 'caidaLibre') {
@@ -223,6 +238,7 @@ export class LobbyScene extends Phaser.Scene {
         this.map = data.map ?? 0;
         this.stocks = data.stocks ?? this.stocks;
         if (data.itemsMode) this.itemsMode = normalizeItemMode(data.itemsMode);
+        if (typeof data.teams === 'boolean') this.teams = data.teams;
         this.render();
       }
     });
@@ -243,14 +259,15 @@ export class LobbyScene extends Phaser.Scene {
     if (this.isHost) {
       this.client?.relay({
         type: 'lobby', kind: this.setup.kind, fighters: this.setup.fighters,
-        picks: this.picks, palettes: this.palettes, names: this.names, ready: this.ready,
-        stageIndex: this.stageIndex, map: this.map, stocks: this.stocks, itemsMode: this.itemsMode,
+        picks: this.picks, palettes: this.palettes, assists: this.assists, names: this.names, ready: this.ready,
+        stageIndex: this.stageIndex, map: this.map, stocks: this.stocks, itemsMode: this.itemsMode, teams: this.teams,
       });
     }
   }
 
   private myPick(): string { return this.picks[this.client?.you ?? ''] ?? FIGHTER_ROSTER[0].id; }
   private myPalette(): string { return this.palettes[this.client?.you ?? ''] ?? FIGHTER_PALETTES[0].id; }
+  private myAssist(): PetKind { return this.assists[this.client?.you ?? ''] ?? 'polar'; }
   private myReady(): boolean { return !!this.ready[this.client?.you ?? '']; }
 
   private pick(characterId: string): void {
@@ -271,6 +288,15 @@ export class LobbyScene extends Phaser.Scene {
     this.render();
   }
 
+  cycleAssist(): void {
+    if (!this.client) return;
+    const next = PET_KINDS[(PET_KINDS.indexOf(this.myAssist()) + 1) % PET_KINDS.length];
+    this.assists[this.client.you] = next;
+    if (this.isHost) this.share(); else this.client.relay({ type: 'assist', assist: next });
+    playUiSound(this, 'menu-move', 0.45);
+    this.render();
+  }
+
   /** Guest toggles ready check; synced cleanly to host and all room peers. */
   toggleReady(): void {
     if (!this.client || this.isHost) return;
@@ -278,6 +304,15 @@ export class LobbyScene extends Phaser.Scene {
     this.ready[this.client.you] = next;
     this.client.relay({ type: 'ready', value: next });
     playUiSound(this, 'menu-move', 0.5);
+    this.render();
+  }
+
+  /** Host toggles 2-Team mode (Azul vs Rojo) inside an open Caída Libre room. */
+  toggleTeams(): void {
+    if (!this.isHost || this.setup.kind !== 'caidaLibre') return;
+    this.teams = !this.teams;
+    this.share();
+    playUiSound(this, 'menu-move', 0.45);
     this.render();
   }
 
@@ -414,6 +449,8 @@ export class LobbyScene extends Phaser.Scene {
         netNames: [p1Name, p2Name],
         playerChoice: { characterId: p1Char, paletteId: p1Pal },
         opponentChoice: { characterId: p2Char, paletteId: p2Pal },
+        playerAssist: this.myAssist(),
+        opponentAssist: this.assists[guests[0].id] ?? (this.myAssist() === 'toffe' ? 'polar' : 'toffe'),
       };
     } else {
       scene = 'CaidaLibreScene';
@@ -432,16 +469,21 @@ export class LobbyScene extends Phaser.Scene {
       ];
       while (slots.length < total) slots.push({ characterId: cpu[(slots.length - 1) % Math.max(1, cpu.length)] ?? 'tilin', control: 'cpu' });
       const seen = new Map<string, Set<string>>();
-      slots.forEach(s => {
+      slots.forEach((s, i) => {
         const taken = seen.get(s.characterId) ?? new Set<string>();
         seen.set(s.characterId, taken);
         const preferred = s.paletteId && !taken.has(s.paletteId) ? s.paletteId : FIGHTER_PALETTES.find(p => !taken.has(p.id))?.id ?? 'original';
         s.paletteId = preferred;
         taken.add(preferred);
+        if (this.teams) s.team = i % 2 === 0 ? 0 : 1;
       });
       match = {
         mode: 'cpu',
-        rules: { kind: 'caidaLibre', stocks: this.stocks, timeLimit: null, fighters: total, map: this.map, ...(this.itemsMode !== 'all' ? { items: this.itemsMode } : {}) },
+        rules: {
+          kind: 'caidaLibre', stocks: this.stocks, timeLimit: null, fighters: total, map: this.map,
+          ...(this.itemsMode !== 'all' ? { items: this.itemsMode } : {}),
+          ...(this.teams ? { teams: true } : {}),
+        },
         slots,
         playerChoice: { characterId: this.myPick(), paletteId: slots[0].paletteId },
         opponentChoice: { characterId: slots[1].characterId, paletteId: slots[1].paletteId },
@@ -452,7 +494,7 @@ export class LobbyScene extends Phaser.Scene {
     this.scene.start(scene, { ...match, net });
   }
 
-  private leaveRoom(): void { this.joiningCode = ''; this.notice = ''; this.client?.leave(); this.picks = {}; this.palettes = {}; this.names = {}; this.ready = {}; this.view = 'menu'; this.askRooms(); this.render(); }
+  private leaveRoom(): void { this.joiningCode = ''; this.notice = ''; this.client?.leave(); this.picks = {}; this.palettes = {}; this.assists = {}; this.names = {}; this.ready = {}; this.view = 'menu'; this.askRooms(); this.render(); }
 
   private back(): void {
     if (this.editingNick) { this.editingNick = false; this.render(); return; }
@@ -564,6 +606,7 @@ export class LobbyScene extends Phaser.Scene {
       if (event.key === 'ArrowLeft' || event.key === 'a') this.pick(ids[Phaser.Math.Wrap(i - 1, 0, ids.length)]);
       else if (event.key === 'ArrowRight' || event.key === 'd') this.pick(ids[Phaser.Math.Wrap(i + 1, 0, ids.length)]);
       else if (event.key === 'p' || event.key === 'P') this.cyclePalette();
+      else if ((event.key === 'e' || event.key === 'E') && this.setup.kind === 'classic') this.cycleAssist();
       else if ((event.key === 'r' || event.key === 'R') && !this.isHost) this.toggleReady();
       else if ((event.key === 'm' || event.key === 'M') && this.isHost) this.toggleMode();
       else if (event.key === 'Enter') this.start();
@@ -580,6 +623,8 @@ export class LobbyScene extends Phaser.Scene {
         const nextF = this.setup.fighters >= GAME_CONFIG.PLATFORM.MAX_FIGHTERS ? minF : this.setup.fighters + 1;
         this.setup = { ...this.setup, fighters: nextF };
         this.share(); this.render();
+      } else if (this.isHost && this.setup.kind === 'caidaLibre' && (event.key === 't' || event.key === 'T')) {
+        this.toggleTeams();
       } else if ((event.key === 'g' || event.key === 'G') && this.isHost && this.setup.kind === 'caidaLibre') {
         this.itemsMode = ITEM_MODES[(ITEM_MODES.indexOf(this.itemsMode) + 1) % ITEM_MODES.length];
         this.share(); this.render();
@@ -674,7 +719,8 @@ export class LobbyScene extends Phaser.Scene {
     client.players.forEach((p, i) => {
       const x = W / 2 + (i - (client.players.length - 1) / 2) * 194, y = 286, id = this.picks[p.id] ?? FIGHTER_ROSTER[0].id;
       const pal = FIGHTER_PALETTES.find(pl => pl.id === (this.palettes[p.id] ?? 'original')) ?? FIGHTER_PALETTES[0];
-      const color = SLOT_COLORS[i % SLOT_COLORS.length];
+      const teamColor = this.setup.kind === 'caidaLibre' && this.teams ? (i % 2 === 0 ? 0x38b6ff : 0xff4d4d) : undefined;
+      const color = teamColor ?? SLOT_COLORS[i % SLOT_COLORS.length];
       const isReady = !p.host && !!this.ready[p.id];
       hardShadow(this, x, y, 178, 152, 4).forEach(s => this.content.add(s));
       this.content.add(this.add.rectangle(x, y, 178, 152, C.ink, 0.88).setStrokeStyle(p.id === client.you ? 3.5 : 2, isReady ? 0x6ef293 : p.id === client.you ? C.gold : color));
@@ -682,8 +728,9 @@ export class LobbyScene extends Phaser.Scene {
       const face = ensureFaceTexture(this, id);
       if (face) this.content.add(this.add.image(x, y - 20, face).setDisplaySize(84, 84).setTint(pal.tint));
       const who = this.names[p.id] || `J${i + 1}`;
+      const teamSuffix = teamColor !== undefined ? (i % 2 === 0 ? ' · Azul' : ' · Rojo') : '';
       this.text(x, y + 36, `${who} · ${rosterEntry(id).name}${p.host ? ' ★' : ''}`, 14);
-      this.text(x, y + 57, isReady ? `${pal.name} · ✓ Listo` : `${pal.name}${p.id === client.you ? ' · tú' : ''}`, 12, isReady ? '#8ef0b0' : CSS.tertiary);
+      this.text(x, y + 57, isReady ? `${pal.name}${teamSuffix} · ✓ Listo` : `${pal.name}${teamSuffix}${p.id === client.you ? ' · tú' : ''}`, 12, isReady ? '#8ef0b0' : teamColor !== undefined ? (i % 2 === 0 ? '#7fd4ff' : '#ff8a8a') : CSS.tertiary);
     });
     // Your fighter: tap a face (or ← →).
     const tile = this.touch ? 74 : 66;
@@ -699,38 +746,43 @@ export class LobbyScene extends Phaser.Scene {
     const myPalName = FIGHTER_PALETTES.find(pl => pl.id === this.myPalette())?.name ?? 'Original';
     if (this.setup.kind === 'caidaLibre') {
       const totalF = Math.max(this.setup.fighters, client.players.length);
-      this.text(W / 2, 480, `Mapa: ${platformMap(this.map).name}  ·  Objetos: ${ITEM_LABELS[this.itemsMode]}  ·  Vidas: ${this.stocks}  ·  Luchadores: ${totalF}`, 16, CSS.tertiary);
+      const teamLabel = this.teams ? '2 Equipos (Azul vs Rojo)' : 'Todos vs Todos';
+      this.text(W / 2, 480, `Mapa: ${platformMap(this.map).name}  ·  ${teamLabel}  ·  Objetos: ${ITEM_LABELS[this.itemsMode]}  ·  Vidas: ${this.stocks}  ·  Luchadores: ${totalF}`, 15.5, CSS.tertiary);
       if (this.isHost) {
-        this.button(W / 2 - 480, 540, 200, 'Cambiar mapa', 'lobby-map', () => { this.map = (this.map + 1) % GAME_CONFIG.PLATFORM.MAPS.length; this.share(); this.render(); }, false, C.ink, C.tertiary);
-        this.button(W / 2 - 260, 540, 210, `Objetos: ${ITEM_LABELS[this.itemsMode]}`, 'lobby-items', () => {
+        this.button(W / 2 - 495, 540, 186, 'Cambiar mapa', 'lobby-map', () => { this.map = (this.map + 1) % GAME_CONFIG.PLATFORM.MAPS.length; this.share(); this.render(); }, false, C.ink, C.tertiary);
+        this.button(W / 2 - 297, 540, 186, this.teams ? 'Equipos: Azul/Rojo' : 'Modo: Todos', 'lobby-teams', () => this.toggleTeams(), false, this.teams ? 0x1e3c58 : C.ink, this.teams ? 0x38b6ff : C.tertiary);
+        this.button(W / 2 - 99, 540, 186, `Objetos: ${ITEM_LABELS[this.itemsMode]}`, 'lobby-items', () => {
           this.itemsMode = ITEM_MODES[(ITEM_MODES.indexOf(this.itemsMode) + 1) % ITEM_MODES.length];
           this.share(); this.render();
         });
-        this.button(W / 2 - 45, 540, 190, `Vidas: ${this.stocks}`, 'lobby-stocks', () => {
+        this.button(W / 2 + 99, 540, 186, `Vidas: ${this.stocks}`, 'lobby-stocks', () => {
           const { MIN, MAX } = GAME_CONFIG.PLATFORM.STOCKS;
           this.stocks = this.stocks >= MAX ? MIN : this.stocks + 1;
           this.share(); this.render();
         });
-        this.button(W / 2 + 175, 540, 220, `Luchadores: ${totalF}`, 'lobby-fighters', () => {
+        this.button(W / 2 + 297, 540, 186, `Luchadores: ${totalF}`, 'lobby-fighters', () => {
           const minF = Math.max(2, client.players.length);
           const nextF = totalF >= GAME_CONFIG.PLATFORM.MAX_FIGHTERS ? minF : totalF + 1;
           this.setup = { ...this.setup, fighters: nextF };
           this.share(); this.render();
         });
-        this.button(W / 2 + 410, 540, 210, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
+        this.button(W / 2 + 495, 540, 186, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
       } else {
         this.button(W / 2 - 140, 540, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
         this.button(W / 2 + 140, 540, 230, this.myReady() ? '✓ ¡Listo!' : 'Marcar Listo', 'lobby-ready', () => this.toggleReady(), false, this.myReady() ? 0x24854c : C.ink, this.myReady() ? 0x8ef0b0 : C.tertiary);
       }
     } else {
       const stage = GAME_CONFIG.STAGES[this.stageIndex] ?? GAME_CONFIG.STAGES[0];
-      this.text(W / 2, 480, `Escenario: ${stage.name}`, 18, CSS.tertiary);
+      const myPetName = petInfo(this.myAssist()).name;
+      this.text(W / 2, 480, `Escenario: ${stage.name}  ·  Tu refuerzo: ${myPetName}`, 18, CSS.tertiary);
       if (this.isHost) {
-        this.button(W / 2 - 160, 540, 280, 'Cambiar escenario', 'lobby-stage', () => { this.stageIndex = (this.stageIndex + 1) % GAME_CONFIG.STAGES.length; this.share(); this.render(); }, false, C.ink, C.tertiary);
-        this.button(W / 2 + 160, 540, 250, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
+        this.button(W / 2 - 280, 540, 260, 'Cambiar escenario', 'lobby-stage', () => { this.stageIndex = (this.stageIndex + 1) % GAME_CONFIG.STAGES.length; this.share(); this.render(); }, false, C.ink, C.tertiary);
+        this.button(W / 2, 540, 240, `Refuerzo: ${myPetName}`, 'lobby-assist', () => this.cycleAssist(), false, C.ink, C.tertiary);
+        this.button(W / 2 + 270, 540, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
       } else {
-        this.button(W / 2 - 140, 540, 230, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
-        this.button(W / 2 + 140, 540, 230, this.myReady() ? '✓ ¡Listo!' : 'Marcar Listo', 'lobby-ready', () => this.toggleReady(), false, this.myReady() ? 0x24854c : C.ink, this.myReady() ? 0x8ef0b0 : C.tertiary);
+        this.button(W / 2 - 260, 540, 220, `Refuerzo: ${myPetName}`, 'lobby-assist', () => this.cycleAssist(), false, C.ink, C.tertiary);
+        this.button(W / 2, 540, 210, `Color: ${myPalName}`, 'lobby-palette', () => this.cyclePalette(), false, C.ink, C.gold);
+        this.button(W / 2 + 250, 540, 220, this.myReady() ? '✓ ¡Listo!' : 'Marcar Listo', 'lobby-ready', () => this.toggleReady(), false, this.myReady() ? 0x24854c : C.ink, this.myReady() ? 0x8ef0b0 : C.tertiary);
       }
     }
     this.button(W / 2 - 150, 628, 240, 'Salir de la sala', 'lobby-leave', () => this.leaveRoom());

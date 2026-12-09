@@ -168,7 +168,7 @@ busca el alcance), así que conviene revisar estas cifras con partidas reales de
 | **Jorell** | 182 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Kamehameha (golpe cercano, 60) | Palma de ki |
 | **Tata** | 165 cm | 110 | 1.04 | 0.95 | 0.90 | 0.94 | 1.15 | Brindis a pedales (empujón cercano, 60) | Empujón veterano |
 | **Pai** | 170 cm | 104 | 1.00 | 1.02 | 1.03 | 1.02 | 1.03 | Barrida blindada (barrida baja, 62) | Barrida rápida |
-| **Mai** | 180 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Barrida impecable (escobazo cercano, 60) | Escobazo ascendente |
+| **Mai** | 180 cm | 100 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | Barrida impecable (sartén arrojado, 60) | Escobazo ascendente |
 
 ### Simulación 7×7 CPU contra CPU (`node scripts/simulate-balance.mjs 4 normal`)
 

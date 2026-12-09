@@ -44,6 +44,136 @@ async function play(page: Page, opts: { gap?: number; steps?: Step[]; chain?: Re
 
 const LP = { lightPunch: true }, LK = { lightKick: true }, HP = { heavyPunch: true };
 
+test('refuerzo en clásico: el jugador invoca su mascota elegida con cooldown, y al lanzarse a la vez ambos chocan y se anulan', async ({ page }) => {
+  await startFight(page, 'tilin', 'cesar', { mode: 'training', playerAssist: 'paton', opponentAssist: 'polar' });
+  const solo = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('FightScene');
+    const p = s.player, o = s.opponent;
+    p.finishRound('IDLE'); o.finishRound('IDLE');
+    p.x = 760; o.x = 980; p.updateFacing(o.x); o.updateFacing(p.x);
+    const hp0 = o.currentHealth;
+    const first = s.tryCallAssist(p, s.playerAssist);
+    const blockedDuringCd = s.tryCallAssist(p, s.playerAssist);
+    const cdAfterCall = s.pets.cooldownRemaining(p);
+    const hudLabel = s.children.getByName('hud-assist-label-0')?.text ?? '';
+    for (let i = 0; i < 65; i++) s.update(0, 1000 / 60);
+    const hpAfter = o.currentHealth;
+    // Fast-forward remaining cooldown and verify assist becomes ready again.
+    s.pets.update(9000);
+    const readyAfter = s.pets.cooldownState(p, s.playerAssist).ready;
+    return { first, blockedDuringCd, cdAfterCall, hudLabel, dmg: hp0 - hpAfter, readyAfter };
+  });
+  expect(solo.first).toBe(true);
+  expect(solo.blockedDuringCd).toBe(false);
+  expect(solo.cdAfterCall).toBeGreaterThan(7000);
+  expect(solo.hudLabel).toContain('PAT');
+  expect(solo.dmg).toBeGreaterThan(0);
+  expect(solo.readyAfter).toBe(true);
+
+  // Simultaneous launch: both players summon their Refuerzo at once → they collide mid-stage and cancel with 0 damage!
+  const clash = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('FightScene');
+    const p = s.player, o = s.opponent;
+    s.pets.reset();
+    p.finishRound('IDLE'); o.finishRound('IDLE');
+    p.x = 740; o.x = 1040; p.updateFacing(o.x); o.updateFacing(p.x);
+    p.currentHealth = p.maxHealth; o.currentHealth = o.maxHealth;
+    let clashed = 0;
+    const orig = s.pets.onClash;
+    s.pets.onClash = (...args: any[]) => { clashed++; orig?.(...args); };
+    const a = s.tryCallAssist(p, s.playerAssist);
+    const b = s.tryCallAssist(o, s.opponentAssist);
+    for (let i = 0; i < 65; i++) s.update(0, 1000 / 60);
+    return {
+      a, b, clashed,
+      pDmg: p.maxHealth - p.currentHealth,
+      oDmg: o.maxHealth - o.currentHealth,
+      pCd: s.pets.cooldownRemaining(p),
+      oCd: s.pets.cooldownRemaining(o),
+      activeLeft: s.pets.snapshot().length,
+    };
+  });
+  expect(clash.a).toBe(true);
+  expect(clash.b).toBe(true);
+  expect(clash.clashed).toBe(1);
+  expect(clash.pDmg).toBe(0);
+  expect(clash.oDmg).toBe(0);
+  expect(clash.pCd).toBeGreaterThan(5000);
+  expect(clash.oCd).toBeGreaterThan(5000);
+  expect(clash.activeLeft).toBe(0);
+});
+
+test('defensive Refuerzo Burst frees a trapped fighter at 1.5x cooldown with zero damage', async ({ page }) => {
+  await startFight(page, 'tilin', 'cesar', { mode: 'training' });
+  const burst = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('FightScene');
+    const p = s.player, o = s.opponent;
+    s.pets.reset();
+    p.finishRound('IDLE'); o.finishRound('IDLE');
+    p.x = 780; o.x = 870; p.updateFacing(o.x); o.updateFacing(p.x);
+    p.currentHealth = p.maxHealth; o.currentHealth = o.maxHealth;
+    // Trap P1 in hitstun as if being comboed
+    p.receiveHit(8, 12, 40, false, true, false, 0, 0);
+    s.updateAssistHud();
+    const hudBefore = s.children.list.find((c: any) => c.name === 'hud-assist-label-0')?.text ?? '';
+    const trappedState = p.combatState.state;
+    const oXBefore = o.x;
+    const ok = s.tryCallAssist(p, s.playerAssist);
+    const afterState = p.combatState.state;
+    const invuln = p.invulnerableMs;
+    const cd = s.pets.cooldownRemaining(p);
+    const oVx = o.velocityX;
+    for (let i = 0; i < 16; i++) s.update(0, 1000 / 60);
+    return {
+      hudBefore,
+      trappedState,
+      ok,
+      afterState,
+      invuln,
+      cd,
+      oVx,
+      oDmg: o.maxHealth - o.currentHealth,
+      oPush: o.x - oXBefore,
+    };
+  });
+  expect(burst.trappedState).toBe('HIT');
+  expect(burst.hudBefore).toContain('BURST');
+  expect(burst.ok).toBe(true);
+  expect(burst.afterState).toBe('IDLE');
+  expect(burst.invuln).toBeGreaterThan(200);
+  expect(burst.cd).toBeGreaterThan(10000);
+  expect(burst.oVx).toBeGreaterThan(200);
+  expect(burst.oDmg).toBe(0);
+  expect(burst.oPush).toBeGreaterThan(20);
+});
+
+test('KoReplay plays a brief slow-motion K.O. highlight and restores camera & poses cleanly', async ({ page }) => {
+  await startFight(page, 'tilin', 'cesar', { mode: 'training' });
+  const res = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('FightScene');
+    const p = s.player, o = s.opponent;
+    s.koReplay.reset();
+    for (let i = 0; i < 20; i++) {
+      p.x += 2;
+      s.koReplay.capture(p, o);
+    }
+    const savedX = p.x;
+    const started = s.koReplay.play(p, o, 300, 16);
+    const activeMid = s.koReplay.active;
+    const hasBadge = !!s.children.getByName('ko-replay-badge');
+    for (let i = 0; i < 24; i++) s.koReplay.update(16);
+    const activeAfter = s.koReplay.active;
+    const badgeAfter = !!s.children.getByName('ko-replay-badge');
+    return { started, activeMid, hasBadge, activeAfter, badgeAfter, restoredX: p.sprite.x, savedX };
+  });
+  expect(res.started).toBe(true);
+  expect(res.activeMid).toBe(true);
+  expect(res.hasBadge).toBe(true);
+  expect(res.activeAfter).toBe(false);
+  expect(res.badgeAfter).toBe(false);
+  expect(res.restoredX).toBeCloseTo(res.savedX, 1);
+});
+
 test('the full route light → light → heavy → command special → super connects as one combo', async ({ page }) => {
   await startFight(page, 'tilin', 'cesar', { mode: 'training' });
   const r = await page.evaluate(() => {

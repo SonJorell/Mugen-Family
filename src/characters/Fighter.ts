@@ -15,6 +15,10 @@ import { Hitbox, Hurtbox, DEFAULT_HURTBOX } from '../combat/Hitbox';
 import { AttackDefinition, ATTACK_DEFINITIONS, COMMAND_MOVES, CONTACT_SUPERS, GuardHeight, STAGE_THROW } from '../combat/AttackDefinition';
 import { SonicWave } from '../combat/SonicWave';
 import { DEFAULT_STATS, FighterStats } from '../config/roster';
+import { drawFighterDebugBoxes, drawFighterStatusOverlays } from './FighterOverlays';
+import { platformKnockback, stepPlatformMovement } from './FighterPlatformMotion';
+
+export { platformKnockback };
 
 export interface FighterOptions {
   scene: Phaser.Scene;
@@ -57,9 +61,10 @@ export class Fighter {
   ledgeSide: -1 | 1 = 1;
   /** True while clinging to a solid island ledge. */
   get onLedge(): boolean { return this.ledgeHoldMs > 0; }
-  /** Temporary speed & damage boost from the «Energética» pickup (ms left). */
+  /** Independent timers for Monster speed and merkén attack power. */
   private boostMs = 0;
-  /** True while Energética boost is active. */
+  private attackBoostMs = 0;
+  get attackBoosted(): boolean { return this.attackBoostMs > 0; }
   get boosted(): boolean { return this.boostMs > 0; }
   sprite!: Phaser.GameObjects.Image;
 
@@ -202,10 +207,10 @@ export class Fighter {
     return k === 1 ? box : { x: box.x * k, y: box.y * k, width: box.width * k, height: box.height * k };
   }
 
-  /** Applies the fighter's speed, damage (including Energética boost) and reach to a shared attack definition. */
+  /** Applies the fighter's speed, damage and reach to a shared attack definition. */
   private scaleAttack(def: AttackDefinition): AttackDefinition {
     const s = this.stats;
-    const dmgMult = s.damage * (this.boosted ? GAME_CONFIG.PLATFORM.ITEMS.ENERGETICA_DAMAGE : 1);
+    const dmgMult = s.damage * (this.attackBoosted ? GAME_CONFIG.PLATFORM.ITEMS.MERKEN_DAMAGE : 1);
     if (s.attackSpeed === 1 && dmgMult === 1 && s.size === 1) return def;
     const frames = (n: number) => Math.max(1, Math.round(n / s.attackSpeed));
     return {
@@ -475,12 +480,14 @@ export class Fighter {
     if (!this.currentAttackDef) return;
     const { startup, active, recovery } = this.currentAttackDef;
     const elapsedFrames = this.combatState.stateTimer * 60 / 1000;
-    if (this.currentAttackDef.name === 'SPECIAL_ATTACK' && (this.stats.special === 'sonic' || this.stats.special === 'build') && !this.sonicReleased && elapsedFrames + 1e-6 >= startup) {
+    if (this.currentAttackDef.name === 'SPECIAL_ATTACK' && !CONTACT_SUPERS[this.stats.special] && !this.sonicReleased && elapsedFrames + 1e-6 >= startup) {
       this.sonicReleased = true;
       const direction = this.facingRight ? 1 : -1;
       const ball = this.stats.special === 'build';
-      this.sonicWaves.push(new SonicWave(this.scene, this.x + direction * 65, this.y - (ball ? 225 : 215), direction, ball ? 'ball' : 'sonic'));
-      this.playImpactSound(ball ? 'hit-light' : 'voice-canto');
+      const pan = this.stats.special === 'broom';
+      this.sonicWaves.push(new SonicWave(this.scene, this.x + direction * (pan ? 105 : 65),
+        this.y - (pan ? 225*this.stats.size : ball ? 225 : 215), direction, pan ? 'pan' : ball ? 'ball' : 'sonic'));
+      this.playImpactSound(ball || pan ? 'hit-light' : 'voice-canto');
       this.voice?.say('special');
     }
     if (elapsedFrames + 1e-6 >= startup + active + recovery) {
@@ -697,6 +704,7 @@ export class Fighter {
     this.percent = 0;
     this.energyValue = 0;
     this.boostMs = 0;
+    this.attackBoostMs = 0;
     this.ledgeHoldMs = 0;
     this.ledgeCooldownMs = 0;
     this.standingPlatform = null;
@@ -721,10 +729,12 @@ export class Fighter {
     return before - this.percent;
   }
 
-  /** Temporary speed & damage buff in «Caída Libre» (Energética). */
+  /** Refreshing a buff extends its timer without multiplying its strength. */
   applyEnergyBoost(ms = GAME_CONFIG.PLATFORM.ITEMS.ENERGETICA_MS): void {
     this.boostMs = Math.max(this.boostMs, ms);
   }
+
+  applyAttackBoost(): void { this.attackBoostMs = GAME_CONFIG.PLATFORM.ITEMS.MERKEN_MS; }
 
   /** Climbs up onto the island (`hop = true`) or drops from a grabbed ledge (`hop = false`). */
   climbLedge(hop = true): boolean {
@@ -906,87 +916,24 @@ export class Fighter {
    * through), ride moving platforms, grab island ledges when falling past a rim, and apply air drag.
    */
   private applyPlatformMovement(delta: number): void {
-    const world = this.world!, dt = delta / 1000, frames = delta / (1000 / 60);
-    this.dropThroughMs = Math.max(0, this.dropThroughMs - delta);
-    if (this.respawnPlatMs > 0) {
-      this.respawnPlatMs = Math.max(0, this.respawnPlatMs - delta);
-      const acted = Math.abs(this.velocityX) > 25 || !this.isGrounded
-        || this.combatState.state === 'ATTACKING' || this.combatState.state === 'CROUCHING' || this.combatState.state === 'DASHING';
-      if (!acted && this.respawnPlatMs > 0) {
-        this.velocityX = 0;
-        this.velocityY = 0;
-        this.isGrounded = true;
-        this.sprite.setPosition(this.x, this.y);
-        return;
-      }
-      this.respawnPlatMs = 0;
-      if (!world.support(this.x, this.y)) {
-        this.isGrounded = false;
-        this.standingPlatform = null;
-      }
-    }
-    if (this.onLedge) {
-      this.velocityX = 0;
-      this.velocityY = 0;
-      this.sprite.setPosition(this.x, this.y);
-      return;
-    }
-    // Ride a moving platform smoothly while standing on it.
-    if (this.isGrounded && this.standingPlatform && (this.standingPlatform.dx || this.standingPlatform.dy)) {
-      this.x += this.standingPlatform.dx ?? 0;
-      this.y = this.standingPlatform.top;
-    }
-    const prevY = this.y;
-    this.x += this.velocityX * dt;
-    this.y += this.velocityY * dt;
-    if (this.isGrounded) {
-      const sup = world.support(this.x, this.y);
-      if (sup) {
-        this.standingPlatform = sup;
-        this.y = sup.top;
-      } else {
-        // Walked (or was pushed) off the edge: short ledge cooldown so stepping off never re-snaps immediately.
-        this.standingPlatform = null;
-        this.isGrounded = false;
-        this.ledgeCooldownMs = Math.max(this.ledgeCooldownMs, 360);
-        if (this.combatState.canAct()) { this.combatState.setState('JUMPING'); this.playAnimation(this.jumpAnimation, true); }
-      }
-    } else if (this.velocityY >= 0) {
-      const platform = world.landing(this.x, prevY, this.y, this.dropThroughMs > 0);
-      if (platform) {
-        this.standingPlatform = platform;
-        this.y = platform.top;
-        this.velocityY = 0;
-        this.land();
-      } else if (
-        this.velocityY > 40 && this.ledgeCooldownMs <= 0 && this.dropThroughMs <= 0
-        && (this.combatState.canAct() || this.combatState.state === 'JUMPING')
-      ) {
-        const ledge = world.ledgeNear(this.x, this.y);
-        if (ledge) {
-          this.x = ledge.x;
-          this.y = ledge.y;
-          this.velocityX = 0;
-          this.velocityY = 0;
-          this.ledgeHoldMs = GAME_CONFIG.PLATFORM.LEDGE_GRAB.MAX_MS;
-          this.ledgeSide = ledge.side;
-          this.jumpsUsed = 0;
-          this.recoveryUsed = false;
-          this.facingRight = ledge.side < 0;
-          this.sprite.setFlipX(!this.facingRight);
-          this.combatState.setState('JUMPING');
-          this.playAnimation(this.registry.has('CROUCH') ? 'CROUCH' : 'JUMP', true);
-          if (this.scene.cache.audio.exists('menu-whoosh')) this.scene.sound.play('menu-whoosh', { volume: 0.35, detune: 480 });
-        }
-      }
-    }
-    if (this.isGrounded) {
-      this.velocityX *= Math.pow(0.7, frames);
-      if (Math.abs(this.velocityX) < 1) this.velocityX = 0;
-    } else if (!this.onLedge) {
-      this.velocityX *= Math.pow(GAME_CONFIG.PLATFORM.AIR_DRAG, frames);
-    }
-    this.sprite.setPosition(this.x, this.y);
+    const hooks = {
+      scene: this.scene,
+      registry: this.registry,
+      world: this.world!,
+      jumpAnimation: this.jumpAnimation,
+      dropThroughMs: this.dropThroughMs,
+      ledgeCooldownMs: this.ledgeCooldownMs,
+      ledgeHoldMs: this.ledgeHoldMs,
+      jumpsUsed: this.jumpsUsed,
+      standingPlatform: this.standingPlatform,
+      onLand: () => this.land(),
+    };
+    stepPlatformMovement(this, hooks, delta);
+    this.dropThroughMs = hooks.dropThroughMs;
+    this.ledgeCooldownMs = hooks.ledgeCooldownMs;
+    this.ledgeHoldMs = hooks.ledgeHoldMs;
+    this.jumpsUsed = hooks.jumpsUsed;
+    this.standingPlatform = hooks.standingPlatform;
   }
 
   /** Touching the ground after being in the air. */
@@ -1053,6 +1000,7 @@ export class Fighter {
       this.sprite.setAlpha(this.invulnerableMs > 0 && Math.floor(this.invulnerableMs / 90) % 2 === 0 ? 0.45 : 1);
     }
     if (this.boostMs > 0) this.boostMs = Math.max(0, this.boostMs - delta);
+    if (this.attackBoostMs > 0) this.attackBoostMs = Math.max(0, this.attackBoostMs - delta);
     if (this.parryWindowMs > 0) this.parryWindowMs = Math.max(0, this.parryWindowMs - delta);
     if (this.ledgeCooldownMs > 0) this.ledgeCooldownMs = Math.max(0, this.ledgeCooldownMs - delta);
     if (this.ledgeHoldMs > 0) {
@@ -1065,30 +1013,17 @@ export class Fighter {
     this.updateGrab();
     this.updateAttackFrames(delta);
     this.applyMovement(delta);
-    this.stunArt.clear();
-    if (this.respawnPlatMs > 0) {
-      const pulse = 0.72 + 0.25 * Math.sin(this.respawnPlatMs * 0.015);
-      this.stunArt.fillStyle(0x00e5ff, 0.28 * pulse).fillRoundedRect(this.x - 58, this.y + 2, 116, 14, 6);
-      this.stunArt.fillStyle(0xffb800, 0.92).fillRect(this.x - 48, this.y, 96, 5);
-      this.stunArt.lineStyle(2, 0xfdfbf7, 0.9).strokeRect(this.x - 48, this.y, 96, 5);
-    }
-    if (this.onLedge) {
-      const gx = this.x - this.ledgeSide * 14, gy = this.y - GAME_CONFIG.PLATFORM.LEDGE_GRAB.HANG_OFFSET_Y;
-      this.stunArt.lineStyle(3, 0x7fd4ff, 0.9).strokeCircle(gx, gy, 13);
-      this.stunArt.fillStyle(0xffd24d, 0.9).fillCircle(gx, gy, 5);
-    }
-    if (this.currentAttackDef?.name === 'SPECIAL_ATTACK' && !this.sonicReleased) {
-      const charge = Math.min(1, this.combatState.stateTimer / 350);
-      this.stunArt.lineStyle(3, 0xf5bd75, 0.8).strokeCircle(this.x, this.y - 140, 40 + charge * 55);
-      this.stunArt.lineStyle(2, 0x9fe8e1, 0.8).strokeCircle(this.x, this.y - 140, 28 + charge * 42);
-    }
-    if (this.combatState.state === 'STUNNED') {
-      for (let i = 0; i < 3; i++) {
-        const angle = this.combatState.stateTimer * 0.006 + i * Math.PI * 2 / 3;
-        this.stunArt.fillStyle(0xffe49a, 1);
-        this.stunArt.fillCircle(this.x + Math.cos(angle) * 32, this.y - 265 + Math.sin(angle) * 9, 4);
-      }
-    }
+    drawFighterStatusOverlays(this.stunArt, {
+      x: this.x,
+      y: this.y,
+      respawnPlatMs: this.respawnPlatMs,
+      onLedge: this.onLedge,
+      ledgeSide: this.ledgeSide,
+      chargingSuper: this.currentAttackDef?.name === 'SPECIAL_ATTACK' && !this.sonicReleased,
+      stateTimer: this.combatState.stateTimer,
+      stunned: this.combatState.state === 'STUNNED',
+      attackBoosted: this.attackBoosted,
+    });
     this.drawDebug();
   }
 
@@ -1107,28 +1042,7 @@ export class Fighter {
   // ── Debug ────────────────────────────────────────────────
 
   private drawDebug(): void {
-    this.debugGraphics?.clear();
-    if (!GAME_CONFIG.DEBUG_MODE || !this.debugGraphics) return;
-
-    // Draw hurtbox
-    if (GAME_CONFIG.SHOW_HURTBOXES) {
-      const hr = this.hurtbox.getWorldRect(this.x, this.y, this.facingRight);
-      this.debugGraphics.lineStyle(2, 0x00ff00, 0.8);
-      this.debugGraphics.strokeRect(hr.worldX, hr.worldY, hr.width, hr.height);
-    }
-
-    // Draw hitbox
-    if (GAME_CONFIG.SHOW_HITBOXES && this.hitbox?.active) {
-      const hb = this.hitbox.getWorldRect(this.x, this.y, this.facingRight);
-      this.debugGraphics.lineStyle(2, 0xff0000, 0.9);
-      this.debugGraphics.strokeRect(hb.worldX, hb.worldY, hb.width, hb.height);
-    }
-
-    // Draw anchor
-    if (GAME_CONFIG.SHOW_ANCHOR) {
-      this.debugGraphics.fillStyle(0xffff00, 1);
-      this.debugGraphics.fillCircle(this.x, this.y, 4);
-    }
+    drawFighterDebugBoxes(this.debugGraphics, this.x, this.y, this.facingRight, this.hurtbox, this.hitbox);
   }
 
   getActiveAttackDef(): AttackDefinition | null {
@@ -1154,10 +1068,4 @@ export class Fighter {
     this.sprite?.destroy();
     this.debugGraphics?.destroy();
   }
-}
-
-/** Launch speed of a hit in «Caída Libre» (GAME_CONFIG.PLATFORM.KNOCKBACK). */
-export function platformKnockback(percent: number, damage: number, weight: number): number {
-  const kb = GAME_CONFIG.PLATFORM.KNOCKBACK;
-  return (kb.BASE + kb.PER_PERCENT * percent) * (1 + kb.PER_DAMAGE * damage) / Math.max(0.3, weight);
 }

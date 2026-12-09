@@ -8,12 +8,19 @@ import { GameAudio } from '../systems/GameAudio';
 import { toggleFullscreen } from '../systems/MobileShell';
 import { GAME_CONFIG } from '../config/gameConfig';
 import { isTouchDevice } from '../ui/TouchControls';
-import { canVibrate, DeviceSettings, loadDeviceSettings, saveDeviceSettings, stepOption, vibrate } from '../systems/DeviceSettings';
+import { canVibrate, DeviceSettings, MovePad, loadDeviceSettings, saveDeviceSettings, stepOption, vibrate } from '../systems/DeviceSettings';
 
 const TOUCH = GAME_CONFIG.TOUCH;
 import { FONT_UI, FONT_IMPACT } from '../ui/fonts';
 import { drawArcadeBackdrop, hardShadow } from '../ui/PanelChrome';
 import { C, CSS } from '../ui/theme';
+
+/** Choices of the on-screen movement control, in the order the row cycles through them. */
+const MOVE_PADS: readonly { label: string; movePad: MovePad; floatingJoystick: boolean }[] = [
+  { label: 'Joystick', movePad: 'joystick', floatingJoystick: false },
+  { label: 'Joystick flotante', movePad: 'joystick', floatingJoystick: true },
+  { label: 'Cruceta', movePad: 'dpad', floatingJoystick: false },
+];
 
 /** Tabs of the settings screen; each row names its page. */
 const PAGES = ['Pantalla y audio', 'Música y teclas', 'Táctil y calidad'] as const;
@@ -134,18 +141,19 @@ export class SettingsScene extends Phaser.Scene {
         adjust: direction => { this.device = saveDeviceSettings({ touchAlpha: stepOption(TOUCH.OPACITIES, this.device.touchAlpha, direction) }); },
       },
       {
-        label: 'Modo zurdo (joystick a la derecha)',
+        label: 'Modo zurdo (movimiento a la derecha)',
         page: 2,
         value: () => this.device.leftHanded ? 'Sí' : 'No',
         activate: () => { this.device = saveDeviceSettings({ leftHanded: !this.device.leftHanded }); },
         adjust: () => { this.device = saveDeviceSettings({ leftHanded: !this.device.leftHanded }); },
       },
       {
-        label: 'Joystick flotante (sigue al pulgar)',
+        // Joystick fijo → joystick flotante (sigue al pulgar) → cruceta, and around.
+        label: 'Control de movimiento',
         page: 2,
-        value: () => this.device.floatingJoystick ? 'Sí' : 'No',
-        activate: () => { this.device = saveDeviceSettings({ floatingJoystick: !this.device.floatingJoystick }); },
-        adjust: () => { this.device = saveDeviceSettings({ floatingJoystick: !this.device.floatingJoystick }); },
+        value: () => MOVE_PADS[this.movePadIndex()].label,
+        activate: () => this.stepMovePad(1),
+        adjust: direction => this.stepMovePad(direction),
       },
       {
         label: 'Vibración al golpear',
@@ -284,6 +292,18 @@ export class SettingsScene extends Phaser.Scene {
         o.bar.setDisplaySize(Math.max(1, 150 * Phaser.Math.Clamp(row.level(), 0, 1)), 10);
       }
     });
+  }
+
+  /** Which of MOVE_PADS the saved settings describe. */
+  private movePadIndex(): number {
+    if (this.device.movePad === 'dpad') return 2;
+    return this.device.floatingJoystick ? 1 : 0;
+  }
+
+  /** Joystick → joystick flotante → cruceta, wrapping around in both directions. */
+  private stepMovePad(direction: number): void {
+    const next = MOVE_PADS[(this.movePadIndex() + Math.sign(direction || 1) + MOVE_PADS.length) % MOVE_PADS.length];
+    this.device = saveDeviceSettings({ movePad: next.movePad, floatingJoystick: next.floatingJoystick });
   }
 
   /** «Alta» ↔ «Rendimiento»; the menu and the next fight use it. */

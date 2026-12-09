@@ -111,7 +111,8 @@ test.describe('on a touch screen', () => {
     expect(info.names).toContain('touch-joystick-base');
     expect(info.names).toContain('touch-joystick-knob');
     expect(info.names).not.toContain('touch-moveLeft');
-    expect(info.names.length).toBe(9); // joystick base + knob + 7 action buttons
+    expect(info.names).toContain('touch-assist');
+    expect(info.names.length).toBe(10); // joystick base + knob + 8 action buttons (incl. RF assist)
     expect(info.minTop).toBeGreaterThan(260);
   });
 

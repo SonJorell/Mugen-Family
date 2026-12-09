@@ -39,7 +39,7 @@ export function normalizeDifficulty(value?: string): CpuDifficulty {
 
 /** Kind of fight: the classic best of 3 with health bars, or «Caída Libre» on platforms with stocks (FUN-10). */
 export type RuleKind = 'classic' | 'caidaLibre';
-/** Which arena items appear in «Caída Libre»: all (Completo + Empanada + Energética), only El Completo, or none. */
+/** Chilean market items and hazards, only El Completo, or none. */
 export type ItemMode = 'all' | 'completo' | 'none';
 export const ITEM_MODES: readonly ItemMode[] = ['all', 'completo', 'none'];
 export function normalizeItemMode(value?: string): ItemMode {
@@ -158,6 +158,11 @@ export const GAME_CONFIG = {
   ROUND_TIME: 99,
   /** An attack pressed this long before the fighter can act again still comes out (ms). */
   INPUT_BUFFER_MS: 120,
+  /**
+   * A jump pressed this long before the fighter can jump again (attack recovery, dash, landing
+   * without jumps left) still comes out as soon as it can (ms).
+   */
+  JUMP_BUFFER_MS: 120,
   /** Rounds needed to win the match (best of 3). */
   ROUNDS_TO_WIN: 2,
   /** Hard cap so repeated draws cannot extend a match forever. */
@@ -202,8 +207,8 @@ export const GAME_CONFIG = {
    */
   COMMAND: { WINDOW_MS: 450, PRESS_MS: 260 },
 
-  /** Arcade ladder: fewest fights, and the arenas used in order. */
-  ARCADE: { MIN_FIGHTS: 3, STAGE_ORDER: [0, 2, 7, 8, 1, 6, 3, 4, 5] },
+  /** Arcade ladder: fewest fights, and the arenas used in order (culminating at El Morro). */
+  ARCADE: { MIN_FIGHTS: 3, STAGE_ORDER: [2, 1, 6, 7, 8, 3, 4, 0, 5] },
 
   /** Practice mode: inputs kept in the viewer, and the calm needed before health refills (ms). */
   TRAINING: { INPUT_HISTORY: 12, REFILL_DELAY_MS: 1000 },
@@ -229,6 +234,13 @@ export const GAME_CONFIG = {
     OPACITIES: [0.2, 0.3, 0.42, 0.55, 0.7],
     /** Space kept between a scaled button group and the screen edge. */
     EDGE_MARGIN: 10,
+    /**
+     * Reading the joystick and the cruceta (D-pad): no direction inside DEADZONE (fraction of the
+     * radius); outside it, the thumb's angle picks one of 8 directions. Within CARDINAL_DEG of
+     * straight sideways only left/right count (so walking never jumps or crouches by accident),
+     * within CARDINAL_DEG of straight up/down only jump/crouch; in between, both (diagonals).
+     */
+    STICK: { DEADZONE: 0.24, DPAD_DEADZONE: 0.16, CARDINAL_DEG: 30 },
     /** Vibration (ms) when player 1 lands a hit, has it blocked, or takes one. */
     VIBRATE_MS: { HIT: 18, BLOCKED: 8, HURT: 40 },
   },
@@ -371,6 +383,49 @@ export const GAME_CONFIG = {
         respawn: [220, 1780, 620, 1380, 420, 1580],
         blast: { left: -900, right: 2900, top: -900, bottom: 1300 },
       },
+      {
+        id: 'anzota', name: 'Cuevas de Anzota', hint: 'Cornisas a distintas alturas', backdrop: 'smash-anzota', artPath: '/assets/stages/smash/anzota.webp',
+        theme: { skyTop: 0x36416a, skyBottom: 0xe8a575, abyssTop: 0x24586b, abyssBottom: 0x102335, rock: 0x634956, deck: 0xb87e61, plank: 0x805a5c, trim: 0xffdcac },
+        main: { left: 440, right: 1540, top: 650 },
+        solid: [{ left: 20, right: 300, top: 555 }, { left: 1690, right: 1980, top: 490 }],
+        floating: [
+          { left: 250, right: 535, top: 405 }, { left: 545, right: 860, top: 490 },
+          { left: 865, right: 1150, top: 335 }, { left: 1230, right: 1520, top: 495 },
+          { left: 1470, right: 1740, top: 335 }, { left: 1130, right: 1390, top: 180 },
+        ],
+        respawn: [620, 1380, 170, 1840, 845, 1155],
+        blast: { left: -620, right: 2590, top: -790, bottom: 1260 },
+      },
+      {
+        id: 'lluta', name: 'Viaducto de Lluta', hint: 'Un carro cruza el vacío', backdrop: 'smash-lluta', artPath: '/assets/stages/smash/lluta.webp',
+        theme: { skyTop: 0x457795, skyBottom: 0xf3d8a3, abyssTop: 0x8a7055, abyssBottom: 0x344036, rock: 0x534544, deck: 0xa95f43, plank: 0x5a4744, trim: 0xffca79 },
+        main: { left: 70, right: 830, top: 595 },
+        solid: [{ left: 1170, right: 1930, top: 595 }],
+        floating: [
+          { left: 375, right: 700, top: 445 }, { left: 1300, right: 1625, top: 445 },
+          { left: 665, right: 980, top: 300 }, { left: 1020, right: 1335, top: 300 },
+        ],
+        moving: [{ width: 260, x0: 1000, y0: 525, ampX: 235, ampY: 0, speed: 0.75 }],
+        respawn: [585, 1415, 245, 1755, 735, 1265],
+        blast: { left: -545, right: 2545, top: -780, bottom: 1240 },
+      },
+      {
+        id: 'surire', name: 'Salar de Surire', hint: 'Dos elevadores alternos', backdrop: 'smash-surire', artPath: '/assets/stages/smash/surire.webp',
+        theme: { skyTop: 0x516c9b, skyBottom: 0xf4d3bf, abyssTop: 0x519b9c, abyssBottom: 0x244855, rock: 0x6a919b, deck: 0xd9ded6, plank: 0x9ebbbd, trim: 0xfff4de },
+        main: { left: 705, right: 1295, top: 505 },
+        solid: [{ left: 90, right: 515, top: 640 }, { left: 1485, right: 1910, top: 640 }],
+        floating: [
+          { left: 160, right: 450, top: 480 }, { left: 1550, right: 1840, top: 480 },
+          { left: 565, right: 870, top: 335 }, { left: 1130, right: 1435, top: 335 },
+          { left: 865, right: 1135, top: 180 },
+        ],
+        moving: [
+          { width: 160, x0: 605, y0: 570, ampX: 0, ampY: 95, speed: 0.67 },
+          { width: 160, x0: 1395, y0: 570, ampX: 0, ampY: 95, speed: 0.67, phase: Math.PI },
+        ],
+        respawn: [830, 1170, 305, 1695, 450, 1550],
+        blast: { left: -540, right: 2540, top: -810, bottom: 1260 },
+      },
     ],
     /** Highest step between platforms (px): every fighter clears it with the double jump. */
     PLATFORM_REACH: 190,
@@ -405,7 +460,7 @@ export const GAME_CONFIG = {
       SUPER_LAUNCH_DAMAGE: 34,
       POST_SUPER_INVULN_MS: 500,
     },
-    /** Extra Chilean arena pickups in «Caída Libre»: Empanada (-25% damage) & Energética (+25% speed/damage). */
+    /** Chilean market items in «Caída Libre». */
     ITEMS: {
       FIRST_SPAWN_MS: [8000, 13000] as readonly [number, number],
       RESPAWN_MS: [11000, 18000] as readonly [number, number],
@@ -415,7 +470,12 @@ export const GAME_CONFIG = {
       EMPANADA_HEAL: 25,
       ENERGETICA_MS: 8000,
       ENERGETICA_SPEED: 1.25,
-      ENERGETICA_DAMAGE: 1.25,
+      MERKEN_DAMAGE: 1.25,
+      MERKEN_MS: 8000,
+      OLLA_FUSE_MS: 1400,
+      OLLA_RADIUS: 188,
+      TROMPO_TRIP_MS: 1600,
+      TROMPO_REACH: 320,
     },
   },
 
@@ -500,6 +560,7 @@ export const GAME_CONFIG = {
 
   // Camera
   CAMERA_ZOOM: 1.0,
+  CLASSIC_CAMERA_RISE: 80,
 
   // Debug (Toggle with F1 in-game)
   DEBUG_MODE: false,

@@ -91,8 +91,8 @@ test('music switches with scenes, pauses with combat, and mute survives restart'
     .filter((s: any) => s.key.startsWith('music-') && !s.pendingRemove).map((s: any) => ({ key: s.key, playing: s.isPlaying, paused: s.isPaused, mute: s.mute })));
   // The menu plays «Cinturão de Elite», loaded in the background (AUD-01).
   await expect.poll(currentMusic, { timeout: 15000 }).toEqual([{ key: 'music-cinturao', playing: true, paused: false, mute: false }]);
-  // Music is muted from Configuración (the only place with sound settings): Música → apagar.
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  // Music is muted from Configuración (index 2, already at 1 from unlocking audio): Música → apagar.
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SettingsScene'));
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   await expect.poll(async () => (await currentMusic())[0]?.mute).toBe(true);
@@ -113,20 +113,18 @@ test('music switches with scenes, pauses with combat, and mute survives restart'
   expect((await currentMusic())[0]?.mute).toBe(true);
 });
 
-test('stage selection after the fighters uses the chosen arena', async ({ page }) => {
+test('stage selection inline uses the chosen arena', async ({ page }) => {
   await boot(page, false);
   await page.keyboard.press('Enter');
   await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');
-  await page.mouse.click(640, 370);
+  await page.mouse.click(750, 420);
   const selection = await page.evaluate(() => {
     const s = (window as any).__game.scene.getScene('SelectionScene');
-    return { index: s.stageIndex, phase: s.phase };
+    return { index: s.stageIndex, focus: s.focus };
   });
-  expect(selection).toEqual({ index: 1, phase: 'stage' });
-  await page.mouse.click(1080, 630);
+  expect(selection).toEqual({ index: 1, focus: 'stage' });
+  await page.mouse.click(755, 602);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('FightScene'));
   expect(await page.evaluate(() => (window as any).__game.scene.getScene('FightScene').getMatchData().stageIndex)).toBe(1);
 });

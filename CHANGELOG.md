@@ -6,6 +6,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 ## [Sin publicar]
 
 ### Añadido
+- **Controles más fluidos**: con ← y → apretadas a la vez manda la última (ya no se queda quieto al
+  cambiar de lado); un salto apretado justo antes de terminar un golpe, un dash o una caída sale
+  apenas se puede, sin perderse; el joystick táctil lee 8 direcciones por ángulo, así caminar con
+  el pulgar un poco alto ya no salta.
+- **Cruceta táctil**: en Configuración › Táctil y calidad › «Control de movimiento» se elige
+  Joystick, Joystick flotante o Cruceta (8 direcciones, se desliza el pulgar sin levantarlo).
 - **Elegir modo**: «Combate clásico» o «Caída Libre», local o en red, y cuántos juegan; cada modo
   con su pantalla de selección.
 - **Caída Libre**: pelea de plataformas de 2 a 6 luchadores, con %, vidas, tres mapas de Arica y

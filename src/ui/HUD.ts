@@ -10,6 +10,7 @@ import { Fighter } from '../characters/Fighter';
 import { FONT_UI } from './fonts';
 import { C, CSS, drawGlass } from './theme';
 import { ensureFaceTexture } from './selection/fighterFaces';
+import { AssistCooldownState, PetKind, petIconKey, petInfo } from '../combat/PetAssists';
 
 export class HUD {
   private scene: Phaser.Scene;
@@ -21,6 +22,10 @@ export class HUD {
   private chantLabels: Phaser.GameObjects.Text[] = [];
   private chantBars: Phaser.GameObjects.Rectangle[] = [];
   private chantGlows: Phaser.GameObjects.Rectangle[] = [];
+  private assistIcons: Phaser.GameObjects.Image[] = [];
+  private assistBars: Phaser.GameObjects.Rectangle[] = [];
+  private assistLabels: Phaser.GameObjects.Text[] = [];
+  private assistKeys: [string, string] = ['H', ''];
   private decor: Phaser.GameObjects.GameObject[] = [];
   private wasReady = [false, false];
   private debugBg: Phaser.GameObjects.Rectangle | null = null;
@@ -39,8 +44,11 @@ export class HUD {
     opponentMaxHealth = GAME_CONFIG.MAX_HEALTH,
     portraits?: [string, string],
     tints: [number, number] = [0xffffff, 0xffffff],
+    assists?: [PetKind, PetKind],
+    assistKeys: [string, string] = ['H', ''],
   ) {
     this.scene = scene;
+    this.assistKeys = assistKeys;
     // No full-width band: each health bar has its own glass plate (HealthBar), so the stage shows through.
 
     // Framed fighter face medallions flanking both health bars.
@@ -121,6 +129,40 @@ export class HUD {
         backgroundColor: 'rgba(253, 251, 247, 0.72)', padding: { x: 6, y: 3 } }).setOrigin(origin, 0).setDepth(56).setScrollFactor(0));
     }
 
+    // Refuerzo (Assist) gauges placed cleanly between each energy bar and the central timer.
+    if (assists) {
+      const boxW = 132, boxH = 38, boxY = 86;
+      const boxLefts = [368, 704];
+      assists.forEach((pet, side) => {
+        const info = petInfo(pet);
+        const left = boxLefts[side];
+        const accent = side === 0 ? C.primary : C.tertiary;
+        const plate = drawGlass(scene.add.graphics(), left, boxY, boxW, boxH, { alpha: 0.74, chamfer: 6, shadow: 2, rim: accent, rimAlpha: 0.9 })
+          .setDepth(55).setScrollFactor(0);
+        this.decor.push(plate);
+        const iconX = side === 0 ? left + 20 : left + boxW - 20;
+        const iconKey = petIconKey(pet);
+        if (scene.textures.exists(iconKey)) {
+          const icon = scene.add.image(iconX, boxY + boxH / 2, iconKey).setDisplaySize(30, 30)
+            .setFlipX(side === 1).setDepth(56).setScrollFactor(0).setName(`hud-assist-icon-${side}`);
+          this.assistIcons.push(icon);
+        }
+        const barW = 82;
+        const barLeft = side === 0 ? left + 40 : left + 10;
+        const barAnchor = side === 0 ? barLeft : barLeft + barW;
+        const barOrigin = side === 0 ? 0 : 1;
+        this.decor.push(scene.add.rectangle(barLeft, boxY + 25, barW, 7, C.ink, 0.85).setOrigin(0, 0).setDepth(55).setScrollFactor(0));
+        const fill = scene.add.rectangle(barAnchor, boxY + 25, barW, 7, info.accent)
+          .setOrigin(barOrigin, 0).setDepth(56).setScrollFactor(0).setName(`hud-assist-bar-${side}`);
+        this.assistBars.push(fill);
+        const txtX = side === 0 ? barLeft : barLeft + barW;
+        const label = scene.add.text(txtX, boxY + 5, info.name.toUpperCase(), {
+          fontFamily: FONT_UI, fontSize: '11.5px', fontStyle: 'bold', color: CSS.ink,
+        }).setOrigin(barOrigin, 0).setDepth(56).setScrollFactor(0).setName(`hud-assist-label-${side}`);
+        this.assistLabels.push(label);
+      });
+    }
+
     {
       this.debugBg = scene.add.rectangle(4, GAME_CONFIG.HEIGHT - 220, 280, 215, 0x000000, 0.65)
         .setOrigin(0, 0).setDepth(90).setScrollFactor(0);
@@ -182,6 +224,32 @@ export class HUD {
     }
   }
 
+  /** Updates the per-side Refuerzo cooldown bar and ready/countdown badge. */
+  updateAssists(states: [AssistCooldownState, AssistCooldownState], trapped: [boolean, boolean] = [false, false]): void {
+    states.forEach((st, i) => {
+      const bar = this.assistBars[i], label = this.assistLabels[i], icon = this.assistIcons[i];
+      if (!bar || !label) return;
+      const info = petInfo(st.pet);
+      const frac = st.active ? 1 : st.totalMs > 0 ? Phaser.Math.Clamp(1 - st.remainingMs / st.totalMs, 0, 1) : 1;
+      const canBurst = st.ready && trapped[i];
+      bar.setDisplaySize(82 * frac, 7).setFillStyle(st.active || canBurst ? C.gold : st.ready ? info.accent : C.primary);
+      const keyTag = this.assistKeys[i] ? `${this.assistKeys[i]} · ` : '';
+      if (st.active) {
+        label.setText(`${info.name.toUpperCase()} ¡YA!`).setColor(CSS.primary);
+        icon?.setAlpha(1);
+      } else if (canBurst) {
+        label.setText(`${keyTag}¡BURST!`).setColor(CSS.secondary);
+        icon?.setAlpha(1);
+      } else if (st.ready) {
+        label.setText(`${keyTag}LISTO`).setColor('#0f6a45');
+        icon?.setAlpha(1);
+      } else {
+        label.setText(`${info.name.toUpperCase()} ${(st.remainingMs / 1000).toFixed(1)}s`).setColor(CSS.ink);
+        icon?.setAlpha(0.5);
+      }
+    });
+  }
+
   /** Fills one pip per round won by each side. */
   setRoundWins(player: number, opponent: number): void {
     [player, opponent].forEach((wins, side) => this.roundPips[side].forEach((pip, r) =>
@@ -199,6 +267,9 @@ export class HUD {
     this.chantLabels.forEach(label => label.destroy());
     this.chantBars.forEach(bar => bar.destroy());
     this.chantGlows.forEach(glow => glow.destroy());
+    this.assistIcons.forEach(icon => icon.destroy());
+    this.assistBars.forEach(bar => bar.destroy());
+    this.assistLabels.forEach(label => label.destroy());
     this.decor.forEach(part => part.destroy());
   }
 }

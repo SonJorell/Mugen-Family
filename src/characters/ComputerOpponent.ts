@@ -1,7 +1,14 @@
 import { Fighter, FighterOptions } from './Fighter';
 import { CpuDifficulty, CpuProfile, GAME_CONFIG } from '../config/gameConfig';
 import { COMMAND_MOVES } from '../combat/AttackDefinition';
+import type { ActiveHazardInfo, PickupKind } from '../combat/ArenaPickups';
+import type { SonicWave } from '../combat/SonicWave';
 import { makeRandom } from '../utils/Random';
+
+export interface CpuArenaContext {
+  hazards: ActiveHazardInfo[];
+  pickup: { x: number; y: number; kind: PickupKind } | null;
+}
 
 const ATTACKS = ['LIGHT_PUNCH', 'LIGHT_KICK', 'HEAVY_PUNCH', 'HEAVY_KICK'] as const;
 
@@ -26,7 +33,13 @@ export class ComputerOpponent extends Fighter {
   private judgedCombo = -1;
   /** A throw on this CPU was already judged (break it or not). */
   private judgedGrab = false;
+  /** Incoming projectile already judged once so faster ticks add no extra rolls. */
+  private judgedWave: SonicWave | null = null;
   nearStageProp?: () => boolean;
+  /** Optional Classic-mode hook to summon this CPU's chosen Refuerzo (returns true when invoked). */
+  tryAssist?: () => boolean;
+  /** True while an opposing player's Refuerzo is active (so the CPU may counter-clash it). */
+  enemyAssistActive?: () => boolean;
 
   constructor(opts: FighterOptions, cpu: CpuOptions = {}) {
     super(opts);
@@ -49,7 +62,7 @@ export class ComputerOpponent extends Fighter {
     return min + (max - min) * this.random();
   }
 
-  think(delta: number, target: Fighter, itemTarget?: { x: number; y: number } | null): void {
+  think(delta: number, target: Fighter, itemTarget?: { x: number; y: number } | null, arena?: CpuArenaContext): void {
     this.decisionTimer -= delta;
     this.attackCooldown -= delta;
     this.jumpCooldown -= delta;
@@ -77,7 +90,11 @@ export class ComputerOpponent extends Fighter {
       if (this.chance(this.profile.comboChance * 0.5)) { this.executeAttack('COMMAND_SPECIAL'); return; }
     }
     if (this.world && this.combatState.canAct() && this.keepOnStage(target)) return;
+    if (this.world && arena && this.combatState.canAct() && this.evadeHazards(arena.hazards)) return;
     if (this.world && itemTarget && !this.superReady && this.combatState.canAct() && this.chaseCompleto(itemTarget)) return;
+    if (this.world && arena?.pickup && this.combatState.canAct()
+      && (Math.abs(target.x - this.x) > 155 || (arena.pickup.kind === 'empanada' && this.percent >= 55))
+      && this.chasePickup(arena.pickup)) return;
     if (!this.combatState.canAct() || this.decisionTimer > 0) return;
     this.decisionTimer = this.profile.reactionMs;
     // Keep the original direction in the air so crossing over does not turn into orbiting.
@@ -99,6 +116,34 @@ export class ComputerOpponent extends Fighter {
       this.judgedJump = true;
       if (this.chance(this.profile.antiAirChance)) { this.strike('HEAVY_PUNCH'); return; }
     }
+    // Incoming projectile (Mai's frying pan, Joako's ball, Tilín's sonic wave, or ground quake).
+    const incomingWave = target.sonicWaves.find(w => w.active
+      && ((w.direction > 0 && w.x < this.x) || (w.direction < 0 && w.x > this.x))
+      && Math.abs(w.x - this.x) < 265);
+    if (!incomingWave) this.judgedWave = null;
+    else if (this.judgedWave !== incomingWave) {
+      this.judgedWave = incomingWave;
+      if (incomingWave.style === 'quake') {
+        if (this.jumpCooldown <= 0 && this.chance(this.profile.blockChance)) {
+          this.jump();
+          this.jumpCooldown = this.profile.jumpCooldownMs;
+          return;
+        }
+      } else if (this.chance(this.profile.blockChance)) {
+        if ((incomingWave.style === 'pan' || incomingWave.style === 'ball') && this.jumpCooldown <= 0 && this.chance(0.45)) {
+          this.jump();
+          this.jumpCooldown = this.profile.jumpCooldownMs;
+          return;
+        }
+        this.velocityX = 0;
+        this.crouchGuarding = false;
+        this.hurtbox.rect = this.standingHurtbox;
+        this.combatState.setState('BLOCKING');
+        this.playGuardPose();
+        return;
+      }
+    } else if (this.combatState.state === 'BLOCKING') return;
+
     // Guard against an attack that is still coming.
     if (targetAttack && !recovering && distance < 190) {
       if (this.judgedAttack !== target.attackSerial) {
@@ -115,6 +160,18 @@ export class ComputerOpponent extends Fighter {
         if (this.chance(this.profile.backdashChance) && this.dash(true)) return;
       } else if (this.combatState.state === 'BLOCKING') return;
     }
+    // Counter-clash an incoming rival Refuerzo, or call our own Refuerzo at mid-range.
+    if (this.tryAssist && !busy && !this.world) {
+      if (this.enemyAssistActive?.() && this.chance(this.profile.blockChance * 0.85)) {
+        if (this.tryAssist()) return;
+      } else if (this.attackCooldown <= 0 && distance >= 165 && distance <= 560 && this.chance(this.profile.commandChance * 0.4)) {
+        if (this.tryAssist()) {
+          this.attackCooldown = this.nextCooldown();
+          return;
+        }
+      }
+    }
+
     // Command special when the rival stands in its range.
     if (this.attackCooldown <= 0 && !busy && distance < 620 && this.nearStageProp?.()) {
       this.strike('THROW');
@@ -237,6 +294,85 @@ export class ComputerOpponent extends Fighter {
       this.velocityX = 0;
     }
     return true;
+  }
+
+  /**
+   * «Caída Libre»: steps out of an armed Olla de porotos steam circle and hops over an incoming Trompo chúcaro.
+   */
+  private evadeHazards(hazards: ActiveHazardInfo[]): boolean {
+    if (!hazards.length || this.difficulty === 'easy') return false;
+    const world = this.world!;
+    for (const h of hazards) {
+      if (h.kind === 'olla') {
+        const dist = Math.hypot(this.x - h.x, (this.y - 95) - h.y);
+        if (dist <= h.radius + 26) {
+          let escapeDir = this.x >= h.x ? 1 : -1;
+          const ground = this.isGrounded ? world.support(this.x, this.y) : null;
+          let roomAhead = 999;
+          if (ground && !ground.passThrough) {
+            if (escapeDir > 0 && this.x > ground.right - 90) escapeDir = -1;
+            else if (escapeDir < 0 && this.x < ground.left + 90) escapeDir = 1;
+            roomAhead = escapeDir > 0 ? ground.right - this.x : this.x - ground.left;
+          }
+          if (this.facingRight !== (escapeDir > 0)) {
+            this.facingRight = escapeDir > 0;
+            this.sprite.setFlipX(!this.facingRight);
+          }
+          if (this.isGrounded && roomAhead > 210 && this.dash(false)) return true;
+          this.combatState.setState('WALKING_FORWARD');
+          this.playAnimation('WALK_FORWARD');
+          this.velocityX = escapeDir * this.walkSpeed;
+          return true;
+        }
+      } else if (h.kind === 'trompo') {
+        const headingToward = (h.returning ? -h.dir : h.dir) * (this.x - h.x) > 0;
+        if (headingToward && Math.abs(this.x - h.x) < 145 && Math.abs((this.y - 85) - h.y) < 84) {
+          if (this.isGrounded && this.jumpCooldown <= 0) {
+            this.jump();
+            this.jumpCooldown = 520;
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * «Caída Libre»: walks or hops onto safe platforms to grab beneficial Feria pickups (Empanada, pets, Merkén, Monster).
+   */
+  private chasePickup(pickup: { x: number; y: number; kind: PickupKind }): boolean {
+    if (this.difficulty === 'easy') return false;
+    const world = this.world!;
+    if (!world.overGround(pickup.x)) return false;
+    const dx = pickup.x - this.x;
+    const absDx = Math.abs(dx);
+    const dy = pickup.y - (this.y - 95);
+    if (!this.isGrounded) {
+      this.velocityX = Math.sign(dx) * this.walkSpeed;
+      return true;
+    }
+    const ground = world.support(this.x, this.y);
+    if (ground && !ground.passThrough) {
+      const ahead = dx >= 0 ? 1 : -1;
+      const nearEdge = ahead > 0 ? this.x > ground.right - 75 : this.x < ground.left + 75;
+      if (nearEdge && ((ahead > 0 && pickup.x > ground.right) || (ahead < 0 && pickup.x < ground.left))) {
+        return false;
+      }
+    }
+    this.updateFacing(pickup.x);
+    if (dy < -75 && absDx < 200 && this.jumpCooldown <= 0) {
+      this.velocityX = Math.sign(dx) * this.walkSpeed;
+      this.jump();
+      this.jumpCooldown = 650;
+      return true;
+    }
+    if (absDx > 24) {
+      this.combatState.setState('WALKING_FORWARD');
+      this.playAnimation('WALK_FORWARD');
+      return true;
+    }
+    return false;
   }
 
   private strike(attack: string): void {

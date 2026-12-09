@@ -20,6 +20,10 @@ export interface PlayerStats {
   caidaLibre: { played: number; wins: number; kos: number; completos: number };
   /** Network matches (LAN or P2P), both classic and Caída Libre, from the host seat. */
   net: { played: number; wins: number };
+  /** Classic-mode Refuerzo assist activity (calls, mutual clashes, defensive combo-bursts). */
+  assists: { called: number; clashes: number; bursts: number };
+  /** Best endless Survival streak recorded in ArcadeScene. */
+  survivalBest?: { streak: number; fighter: string } | null;
 }
 
 export function emptyStats(): PlayerStats {
@@ -31,6 +35,7 @@ export function emptyStats(): PlayerStats {
     arcade: {},
     caidaLibre: { played: 0, wins: 0, kos: 0, completos: 0 },
     net: { played: 0, wins: 0 },
+    assists: { called: 0, clashes: 0, bursts: 0 },
   };
 }
 
@@ -46,6 +51,7 @@ export function loadStats(): PlayerStats {
       versus: { ...base.versus, ...(saved.versus ?? {}) },
       caidaLibre: { ...base.caidaLibre, ...(saved.caidaLibre ?? {}) },
       net: { ...base.net, ...(saved.net ?? {}) },
+      assists: { ...base.assists, ...(saved.assists ?? {}) },
     };
   } catch { return base; }
 }
@@ -113,5 +119,22 @@ export function recordNetMatch(won: boolean): void {
   const stats = loadStats();
   stats.net.played++;
   if (won) stats.net.wins++;
+  save(stats);
+}
+
+/** Saves the highest endless Survival win streak. */
+export function recordSurvivalStreak(streak: number, fighter: string): void {
+  if (streak < 1) return;
+  const stats = loadStats();
+  if (!stats.survivalBest || streak > stats.survivalBest.streak) {
+    stats.survivalBest = { streak, fighter };
+    save(stats);
+  }
+}
+
+/** Records Classic Refuerzo milestones (calls, mutual clashes, or defensive combo-bursts). */
+export function recordAssistEvent(kind: 'called' | 'clashes' | 'bursts'): void {
+  const stats = loadStats();
+  stats.assists[kind]++;
   save(stats);
 }

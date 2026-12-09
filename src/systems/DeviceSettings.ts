@@ -8,6 +8,8 @@ import { isTouchScreen } from './MobileShell';
 /** «Alta» keeps every effect; «Rendimiento» drops the costly ones (see QUALITY in gameConfig). */
 export type Quality = 'high' | 'performance';
 
+export type MovePad = 'joystick' | 'dpad';
+
 const STORAGE_KEY = 'fighter-device';
 
 export interface DeviceSettings {
@@ -19,6 +21,8 @@ export interface DeviceSettings {
   leftHanded: boolean;
   /** Virtual joystick snaps to wherever your thumb touches the movement half of the screen. */
   floatingJoystick: boolean;
+  /** On-screen movement control: analog joystick or an 8-way cruceta (D-pad). */
+  movePad: MovePad;
   /** Short buzz when player 1 lands or takes a hit (only where navigator.vibrate exists). */
   vibration: boolean;
   /** Graphics quality. Until the player picks one: «Rendimiento» on touch screens, «Alta» elsewhere. */
@@ -26,7 +30,7 @@ export interface DeviceSettings {
 }
 
 export function defaultDeviceSettings(): DeviceSettings {
-  return { touchScale: 1, touchAlpha: GAME_CONFIG.TOUCH.ALPHA, leftHanded: false, floatingJoystick: false, vibration: true,
+  return { touchScale: 1, touchAlpha: GAME_CONFIG.TOUCH.ALPHA, leftHanded: false, floatingJoystick: false, movePad: 'joystick', vibration: true,
     quality: isTouchScreen() ? 'performance' : 'high' };
 }
 
@@ -46,6 +50,7 @@ export function loadDeviceSettings(): DeviceSettings {
       touchAlpha: nearest(saved.touchAlpha, GAME_CONFIG.TOUCH.OPACITIES, base.touchAlpha),
       leftHanded: typeof saved.leftHanded === 'boolean' ? saved.leftHanded : base.leftHanded,
       floatingJoystick: typeof saved.floatingJoystick === 'boolean' ? saved.floatingJoystick : base.floatingJoystick,
+      movePad: saved.movePad === 'dpad' || saved.movePad === 'joystick' ? saved.movePad : base.movePad,
       vibration: typeof saved.vibration === 'boolean' ? saved.vibration : base.vibration,
       quality: saved.quality === 'high' || saved.quality === 'performance' ? saved.quality : base.quality,
     };

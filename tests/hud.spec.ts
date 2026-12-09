@@ -69,8 +69,8 @@ test('the countdown ring follows the clock and turns urgent in the last ten seco
 
 // Best of 3: each case is the deciding round (one round already won each way; the double K.O. at the round cap).
 for (const [name, health, verdict, wins, round] of [
-  ['a win', [100, 0], '¡VICTORIA!', { player: 1, opponent: 0 }, 2],
-  ['a loss', [0, 100], 'DERROTA', { player: 0, opponent: 1 }, 2],
+  ['a win', [100, 0], 'VICTORIA', { player: 1, opponent: 0 }, 2],
+  ['a loss', [0, 100], 'GANA EL RIVAL', { player: 0, opponent: 1 }, 2],
   ['a double K.O.', [0, 0], 'EMPATE', { player: 1, opponent: 1 }, 5],
 ] as const) {
   test(`${name} in the deciding round shows K.O. and then ${verdict}`, async ({ page }) => {
@@ -83,7 +83,15 @@ for (const [name, health, verdict, wins, round] of [
       s.player.currentHealth = player; s.opponent.currentHealth = opponent;
     }, [health, wins, round] as const);
     await expect.poll(() => banners(page), { timeout: 10000 }).toContain('K.O.');
-    await expect.poll(() => banners(page), { timeout: 10000 }).toContain(verdict);
+    if (verdict === 'EMPATE') {
+      await expect.poll(() => banners(page), { timeout: 10000 }).toContain('EMPATE');
+    } else {
+      await expect.poll(() => page.evaluate(() => {
+        const s = (window as any).__game.scene.getScene('FightScene');
+        const shot = s.children.getByName('victory-cinematic');
+        return shot ? shot.list.filter((c: any) => c.type === 'Text').map((c: any) => c.text) : [];
+      }), { timeout: 10000 }).toContain(verdict);
+    }
     await page.waitForFunction(() => (window as any).__game.scene.isActive('MenuScene'), null, { timeout: 20000 });
   });
 }

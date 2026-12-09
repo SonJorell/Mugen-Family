@@ -61,9 +61,12 @@ export class PauseScene extends Phaser.Scene {
     const matchData = fight.getMatchData();
     // The practice tools belong to the classic fight.
     const training = matchData.mode === 'training' && this.fightKey === 'FightScene';
-    this.items = this.OPTIONS.map(opt => matchData.net && opt.label === 'CAMBIAR SELECCIÓN'
-      ? { label: 'VOLVER A LA SALA', action: () => this.changeSelection() }
-      : opt);
+    this.items = this.OPTIONS.map(opt => {
+      if (opt.label !== 'CAMBIAR SELECCIÓN') return opt;
+      if (matchData.net) return { label: 'VOLVER A LA SALA', action: () => this.changeSelection() };
+      if (matchData.tournament) return { label: 'VOLVER AL TORNEO', action: () => this.changeSelection() };
+      return opt;
+    });
     if (training) {
       const toggle = (key: keyof TrainingOptions, label: string) => ({
         label: `${label}: ${fight.trainingOptions[key] ? 'SÍ' : 'NO'}`,
@@ -180,8 +183,8 @@ export class PauseScene extends Phaser.Scene {
     const keysOf = (move: typeof MOVE_LIST[number], keys: typeof p1) =>
       move.with ? `${describeKeys(move.binding, keys)} + ${describeKeys(move.with, keys)}` : describeKeys(move.binding, keys);
     MOVE_LIST.forEach((move, i) => {
-      const y = 270 + i * (touch ? 25 : 29);
-      const small = { ...row, fontSize: '18px' };
+      const y = 266 + i * (touch ? 24 : 27);
+      const small = { ...row, fontSize: '17px' };
       box.add(this.add.text(160, y, move.label, { ...small, fontStyle: 'bold' }));
       box.add(this.add.text(versus ? 360 : 380, y, keysOf(move, p1), { ...small, color: CSS.primary }));
       if (versus) box.add(this.add.text(560, y, keysOf(move, p2), { ...small, color: CSS.primary }));
@@ -214,6 +217,9 @@ export class PauseScene extends Phaser.Scene {
         if (combo.note) combos.add(this.add.text(x, y + 52, combo.note, { ...row, fontSize: '14px', color: MUTED_INK }));
       });
     });
+    combos.add(this.add.text(W / 2, 636, 'Consejo: usa Refuerzo para llamar a tu mascota (chocan si ambos lanzan) · Agarre cerca de objetos los lanza', {
+      ...row, fontSize: '15px', fontStyle: 'bold', color: CSS.primary,
+    }).setOrigin(0.5));
     if (!touch) combos.add(this.add.text(W / 2, 668, '← →  Movimientos     Esc o Enter  Volver', { ...row, fontSize: '17px', color: MUTED_INK }).setOrigin(0.5));
     else {
       // Touch: buttons instead of key hints, to flip the page and to close the list.
@@ -267,7 +273,8 @@ export class PauseScene extends Phaser.Scene {
       this.scene.start('LobbyScene', { setup: data.net.setup, rematch: true });
       return;
     }
-    // In the arcade the matchup belongs to the ladder: go back to it instead of the free selection.
+    // In the arcade or tournament, return to the ladder/bracket instead of free selection.
+    if (data.tournament) { this.scene.start('TournamentScene', { tournament: data.tournament }); return; }
     if (data.arcade) { this.scene.start('ArcadeScene', { run: data.arcade }); return; }
     this.scene.start(this.fightKey === 'CaidaLibreScene' ? 'CaidaSelectScene' : 'SelectionScene', data);
   }

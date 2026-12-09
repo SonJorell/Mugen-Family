@@ -5,6 +5,36 @@ import { GAME_CONFIG } from '../config/gameConfig';
 export type MenuTrack = 'cinturao' | 'original';
 /** Which track the fights play: the supplied song or the original synthesized one. */
 export type FightTrack = 'hardline' | 'original';
+/** Per-match Jukebox override chosen on stage selection screens ('auto' follows Configuración). */
+export type JukeboxTrack = 'auto' | 'hardline' | 'original' | 'cinturao' | 'menu-original';
+
+export const JUKEBOX_TRACKS: readonly { id: JukeboxTrack; label: string }[] = [
+  { id: 'auto', label: 'Automática' },
+  { id: 'hardline', label: 'Hardline Beatdown' },
+  { id: 'original', label: 'Combate Retro' },
+  { id: 'cinturao', label: 'Cinturão de Elite' },
+  { id: 'menu-original', label: 'Menú Retro' },
+];
+
+export function normalizeJukeboxTrack(value?: string): JukeboxTrack {
+  return JUKEBOX_TRACKS.some(t => t.id === value) ? (value as JukeboxTrack) : 'auto';
+}
+
+export function jukeboxLabel(track: JukeboxTrack): string {
+  return JUKEBOX_TRACKS.find(t => t.id === track)?.label ?? 'Automática';
+}
+
+const SHORT_LABELS: Record<JukeboxTrack, string> = {
+  auto: 'Auto',
+  hardline: 'Hardline',
+  original: 'Retro',
+  cinturao: 'Cinturão',
+  'menu-original': 'Menú',
+};
+
+export function jukeboxShortLabel(track: JukeboxTrack): string {
+  return SHORT_LABELS[track] ?? 'Auto';
+}
 
 const instances = new WeakMap<Phaser.Game, GameAudio>();
 type MusicSound = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound;
@@ -74,6 +104,21 @@ export class GameAudio {
     if (!song || state === 'failed') { this.start(key); return; }
     if (state === 'ready') { this.start(song.KEY); return; }
     // Not loaded yet: stop the previous music and start the song as soon as it arrives.
+    if (this.music?.key !== song.KEY) this.stop();
+    this.waitingFor = song;
+    this.loadSong(song);
+  }
+
+  /** Plays fight music respecting an optional per-match Jukebox override from stage selection. */
+  playFight(override?: JukeboxTrack): void {
+    if (!override || override === 'auto') { this.play('music-fight'); return; }
+    this.waitingFor = undefined;
+    if (override === 'original') { this.start('music-fight'); return; }
+    if (override === 'menu-original') { this.start('music-menu'); return; }
+    const song = override === 'cinturao' ? GAME_CONFIG.MENU_MUSIC : GAME_CONFIG.FIGHT_MUSIC;
+    const state = this.state(song);
+    if (state === 'failed') { this.start(this.fallbackFor(song)); return; }
+    if (state === 'ready') { this.start(song.KEY); return; }
     if (this.music?.key !== song.KEY) this.stop();
     this.waitingFor = song;
     this.loadSong(song);

@@ -11,6 +11,9 @@ import { FIGHTER_ROSTER } from '../config/roster';
 import { CharacterManifest, isValidManifest, linearFilterKeys, manifestKey, menuArtKey, queueAnimationFrames, UI_SOUNDS } from '../config/characters';
 import { FONT_UI } from '../ui/fonts';
 import { C, CSS, drawGlass } from '../ui/theme';
+import { preloadPetIcons } from '../combat/PetAssists';
+import { CLASSIC_CARD_KEY, LOCURA_CARD_KEY } from '../ui/menu/ModeCardsArt';
+import { ARICA_MAP_KEY } from '../config/arcade';
 
 export class PreloadScene extends Phaser.Scene {
   private manifests: CharacterManifest[] = [];
@@ -55,7 +58,11 @@ export class PreloadScene extends Phaser.Scene {
       this.load.image(stage.textureKey, stage.imagePath);
     });
     for (const part of SCENERY_ASSETS) this.load.image('arica-' + part, '/assets/stages/arica/layers/' + part + '.webp');
+    preloadPetIcons(this);
     this.load.image('menu_arica_coast', '/assets/menu/arica-coast.webp');
+    this.load.image(ARICA_MAP_KEY, '/assets/menu/arica-arcade-map.webp');
+    this.load.image(CLASSIC_CARD_KEY, '/assets/menu/mode-classic.webp');
+    this.load.image(LOCURA_CARD_KEY, '/assets/menu/mode-locura.webp');
     for (const fighter of FIGHTER_ROSTER) this.load.image(menuArtKey(fighter.id), fighter.menuArtPath);
     for (const key of ['hit-light', 'hit-heavy', 'hit-special', 'hit-block', 'voice-canto', 'music-menu', ...UI_SOUNDS, ...ANNOUNCER_LINES.map(announcerKey)]) {
       this.load.audio(key, `/assets/audio/${key}.wav`);
@@ -72,7 +79,7 @@ export class PreloadScene extends Phaser.Scene {
         this.showLoadError();
         return;
       }
-      for (const key of ['menu_arica_coast', ...linearFilterKeys(), ...GAME_CONFIG.STAGES.map(stage => stage.textureKey)]) {
+      for (const key of ['menu_arica_coast', ARICA_MAP_KEY, CLASSIC_CARD_KEY, LOCURA_CARD_KEY, ...linearFilterKeys(), ...GAME_CONFIG.STAGES.map(stage => stage.textureKey)]) {
         if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
       }
       this.scene.start('MenuScene', { manifest: this.manifests[0] });

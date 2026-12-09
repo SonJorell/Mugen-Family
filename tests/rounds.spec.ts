@@ -74,6 +74,7 @@ test('winning two rounds ends the match and returns to the menu', async ({ page 
     return { over: rs.matchOver, winner: rs.matchWinner, wins: rs.wins };
   });
   expect(result).toEqual({ over: true, winner: 'player', wins: { player: 2, opponent: 0 } });
+  await page.waitForFunction(() => !!(window as any).__game.scene.getScene('FightScene').children.getByName('victory-cinematic'), null, { timeout: 5000 });
   await page.waitForFunction(() => (window as any).__game.scene.isActive('MenuScene'), undefined, { timeout: 10000 });
   expect(errors).toEqual([]);
 });

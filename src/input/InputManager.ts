@@ -20,7 +20,14 @@ export interface InputState {
   dash: boolean;
   special: boolean;
   taunt: boolean;
+  assist?: boolean;
   pause: boolean;
+  /**
+   * True while ← and → are both physically held (or were last frame). The newest of the two wins
+   * (see resolveHorizontal); this flag lets the double-tap dash ignore the switch back to the
+   * older direction when the newer one is let go.
+   */
+  bothHorizontal?: boolean;
 }
 
 /**
@@ -29,11 +36,11 @@ export interface InputState {
  */
 export const PAD_BUTTONS = {
   lightPunch: [2], heavyPunch: [3], lightKick: [0], heavyKick: [1],
-  block: [5, 6], special: [7], dash: [4], taunt: [8], pause: [9],
+  block: [5], assist: [6], special: [7], dash: [4], taunt: [8], pause: [9],
 } as const;
 const STICK_DEADZONE = 0.55;
 
-type PressAction = 'jump' | 'lightPunch' | 'heavyPunch' | 'lightKick' | 'heavyKick' | 'special' | 'dash' | 'taunt' | 'pause';
+type PressAction = 'jump' | 'lightPunch' | 'heavyPunch' | 'lightKick' | 'heavyKick' | 'special' | 'dash' | 'taunt' | 'assist' | 'pause';
 
 export class InputManager {
   private keys: Map<string, Phaser.Input.Keyboard.Key> = new Map();
@@ -43,6 +50,10 @@ export class InputManager {
   private readonly padIndex: number | null;
   /** Pad buttons held on the previous poll, so presses fire once like JustDown. */
   private padHeld = new Set<PressAction>();
+
+  /** Which of ← / → was pressed most recently, and what was held last frame. */
+  private lastHorizontal: 'left' | 'right' | null = null;
+  private heldHorizontal = { left: false, right: false };
 
   /** On-screen buttons on touch screens (player 1 only). */
   private readonly touch: TouchControls | null;
@@ -92,7 +103,7 @@ export class InputManager {
       jump: pad.up || stick.y < -STICK_DEADZONE,
       lightPunch: button(PAD_BUTTONS.lightPunch), heavyPunch: button(PAD_BUTTONS.heavyPunch),
       lightKick: button(PAD_BUTTONS.lightKick), heavyKick: button(PAD_BUTTONS.heavyKick),
-      special: button(PAD_BUTTONS.special), dash: button(PAD_BUTTONS.dash), taunt: button(PAD_BUTTONS.taunt), pause: button(PAD_BUTTONS.pause),
+      special: button(PAD_BUTTONS.special), dash: button(PAD_BUTTONS.dash), taunt: button(PAD_BUTTONS.taunt), assist: button(PAD_BUTTONS.assist), pause: button(PAD_BUTTONS.pause),
     };
     const pressed = {} as Record<PressAction, boolean>;
     for (const action of Object.keys(held) as PressAction[]) {
@@ -108,15 +119,33 @@ export class InputManager {
     };
   }
 
+  /**
+   * Holding ← and → together keeps the newest press (instead of stopping dead), so rolling from
+   * one direction to the other on keyboard, pad or touch turns around without a dead frame.
+   */
+  private resolveHorizontal(left: boolean, right: boolean): { moveLeft: boolean; moveRight: boolean; bothHorizontal: boolean } {
+    const wasBoth = this.heldHorizontal.left && this.heldHorizontal.right;
+    if (left && !this.heldHorizontal.left) this.lastHorizontal = 'left';
+    if (right && !this.heldHorizontal.right) this.lastHorizontal = 'right';
+    if (!left && !right) this.lastHorizontal = null;
+    this.heldHorizontal = { left, right };
+    const both = left && right;
+    return {
+      moveLeft: left && (!right || this.lastHorizontal !== 'right'),
+      moveRight: right && (!left || this.lastHorizontal === 'right'),
+      bothHorizontal: both || wasBoth,
+    };
+  }
+
   getState(): InputState {
     const b = this.bindings, pad = { ...this.padState() };
     // Touch buttons merge in like a second gamepad.
     for (const [action, on] of Object.entries(this.touch?.poll() ?? {})) {
       if (on) (pad as Record<string, boolean>)[action] = true;
     }
+    const horizontal = this.resolveHorizontal(this.isDown(b.MOVE_LEFT) || !!pad.moveLeft, this.isDown(b.MOVE_RIGHT) || !!pad.moveRight);
     return {
-      moveLeft:   this.isDown(b.MOVE_LEFT) || !!pad.moveLeft,
-      moveRight:  this.isDown(b.MOVE_RIGHT) || !!pad.moveRight,
+      ...horizontal,
       jump:       this.justDown(b.JUMP) || !!pad.jump,
       crouch:     this.isDown(b.CROUCH) || !!pad.crouch,
       lightPunch: this.justDown(b.LIGHT_PUNCH) || !!pad.lightPunch,
@@ -127,6 +156,7 @@ export class InputManager {
       dash:       this.justDown(b.DASH ?? []) || !!pad.dash,
       special:    this.justDown(b.SPECIAL) || !!pad.special,
       taunt:      this.justDown(b.TAUNT) || !!pad.taunt,
+      assist:     this.justDown(b.ASSIST ?? []) || !!pad.assist,
       pause:      !!pad.pause,
     };
   }

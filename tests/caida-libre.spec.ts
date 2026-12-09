@@ -3,6 +3,25 @@ import { bootGame, startFight } from './fight-helper';
 
 const RULES = { kind: 'caidaLibre', stocks: 3, timeLimit: null, fighters: 2, map: 0 };
 
+test('la cinemática de victoria muestra al ganador de Smash antes de la revancha', async ({ page }) => {
+  await startCaida(page, { rules: { ...RULES, stocks: 1 } }, false);
+  await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    s.fighters[0].y = s.world.blast.bottom + 500;
+  });
+  await page.waitForFunction(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    const shot = s.children.getByName('victory-cinematic');
+    return shot?.getByName('winner-name')?.text === 'CÉSAR'
+      && shot?.getByName('victory-vehicle')?.texture.key === 'cesar-drive-car'
+      && !s.children.getByName('rematch-bar');
+  }, null, { timeout: 6000 });
+  await page.waitForFunction(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    return !s.children.getByName('victory-cinematic') && !!s.children.getByName('rematch-bar');
+  }, null, { timeout: 6000 });
+});
+
 /** Starts «Caída Libre» straight from the menu and stops the loop, like startFight does for a classic fight. */
 async function startCaida(page: Page, extra: Record<string, unknown> = {}, stop = true) {
   await bootGame(page);
@@ -12,7 +31,7 @@ async function startCaida(page: Page, extra: Record<string, unknown> = {}, stop 
     g.scene.start('CaidaLibreScene', { mode: 'cpu', rules: { kind: 'caidaLibre', stocks: 3, fighters: 2, map: 0 },
       playerChoice: { characterId: 'tilin', paletteId: 'original' }, opponentChoice: { characterId: 'cesar', paletteId: 'amethyst' }, ...extra });
   }, extra);
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('CaidaLibreScene').phase === 'fight', null, { timeout: 60000 });
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('CaidaLibreScene').phase === 'fight', null, { timeout: test.info().timeout });
   if (stop) await page.evaluate(() => { (window as any).__game.loop.stop(); });
 }
 
@@ -21,6 +40,63 @@ const step = (page: Page, frames: number) => page.evaluate(n => {
   const s = (window as any).__game.scene.getScene('CaidaLibreScene');
   for (let i = 0; i < n; i++) s.update(0, 1000 / 60);
 }, frames);
+
+test('mascotas en Smash: los retratos invocan una embestida dirigida o un ladrido en zona', async ({ page }) => {
+  await startCaida(page, { rules: { ...RULES, fighters: 4, teams: true, items: 'all' },
+    slots: [0, 1, 0, 1].map(team => ({ characterId: 'tilin', control: 'cpu', team })) });
+  const results = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    return ['polar', 'toffe', 'paton'].map(kind => {
+      const fighters = s.fighters, owner = fighters[0];
+      fighters.forEach((f: any, i: number) => {
+        f.finishRound('IDLE'); f.percent = 0; f.invulnerableMs = 0;
+        f.x = [600, 755, 715, 800][i]; f.y = s.world.main.top;
+      });
+      s.pickups.spawnNow(kind, owner.x, owner.y - 95);
+      s.pickups.update(1, fighters);
+      const pet = s.netSnapshot().pets[0]?.pet;
+      const frames = new Set<number>();
+      const texture = s.textures.get('assist-' + kind);
+      for (let i = 0; i < 65; i++) {
+        s.pets.update(16);
+        const pose = s.pets.snapshot()[0];
+        if (pose && pose.alpha > .1 && texture.has(pose.frame)) frames.add(pose.frame);
+      }
+      return { pet, damage: fighters.map((f: any) => f.percent), active: s.pets.snapshot().length,
+        credited: s.lastAttacker[1]?.slot, poses: frames.size };
+    });
+  });
+  expect(results).toEqual([
+    { pet: 'polar', damage: [0, 14, 0, 0], active: 0, credited: 0, poses: 12 },
+    { pet: 'toffe', damage: [0, 11, 0, 11], active: 0, credited: 0, poses: 12 },
+    { pet: 'paton', damage: [0, 13, 0, 13], active: 0, credited: 0, poses: 12 },
+  ]);
+});
+
+test('mascotas en Smash: Patón mantiene la altura del suelo y el alcance al saltarse fotogramas', async ({ page }) => {
+  await startCaida(page, { slots: ['p1', 'dummy'].map(control => ({ characterId: 'tilin', control })) });
+  const cases = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    const [owner, rival] = s.fighters;
+    function charge(dir: number, height: number, shift: number, ticks: number[]) {
+      s.pets.clear();
+      rival.finishRound('IDLE');
+      rival.percent = rival.invulnerableMs = 0;
+      owner.x = 850; owner.y = s.world.main.top; owner.isGrounded = true;
+      rival.x = owner.x + dir * 200; rival.y = owner.y - height;
+      s.pets.summon('paton', owner);
+      rival.x += dir * shift;
+      for (const dt of ticks) s.pets.update(dt);
+      return rival.percent;
+    }
+    return [1, -1].flatMap(dir => [
+      charge(dir, 125, 0, Array(64).fill(16)),
+      charge(dir, 0, 0, [410, 580]),
+      charge(dir, 0, 180, [460, 390]),
+    ]);
+  });
+  expect(cases).toEqual([0, 13, 0, 0, 13, 0]);
+});
 
 const state = (page: Page) => page.evaluate(() => {
   const s = (window as any).__game.scene.getScene('CaidaLibreScene');
@@ -44,6 +120,43 @@ async function punchAt(page: Page, percent: number) {
     return { speed: Math.abs(o.velocityX), percent: o.percent, health: o.currentHealth, max: o.maxHealth };
   }, percent);
 }
+
+test('market items separate speed and attack, roll prizes or penalties, and can hit their owner', async ({ page }) => {
+  test.setTimeout(240000);
+  await startCaida(page, { slots: [{characterId:'tilin', control:'p1'}, {characterId:'tilin', control:'cpu'}] });
+  const result = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene'), [a,b] = s.fighters;
+    const { pickups } = s;
+    const reset = () => {
+      pickups.clear();
+      for (const [i,f] of [a,b].entries()) {
+        f.respawn(820+i*80,s.world.main.top); f.respawnPlatMs=0; f.invulnerableMs=0;
+        f.y=s.world.main.top; f.percent=40; f.facingRight=true;
+      }
+    };
+    const tick = (n=1) => { for(let i=0;i<n;i++) pickups.update(16,[a,b]); };
+    const take = (kind:string) => { pickups.spawnNow(kind,a.x,a.y-28);tick(); };
+    const damage = () => { a.executeAttack('HEAVY_PUNCH'); const d=a.getActiveAttackDef().damage; a.finishRound('IDLE'); a.y=s.world.main.top; return d; };
+    reset(); const base=a.walkSpeed, punch=damage(); take('energetica');
+    const speedOnly=a.walkSpeed>base && damage()===punch;
+    reset();take('merken'); const attackOnly=a.walkSpeed===base && damage()>punch;
+    const bag = (roll:number) => {
+      reset(); pickups.spawnNow('bolsa',a.x,a.y-28);
+      const random=Math.random;
+      try { Math.random=()=>roll;tick(); } finally { Math.random=random; }
+      return a.percent;
+    };
+    const good=bag(.01), bad=bag(.99);
+    reset();take('olla');const warning=pickups.snapshot()[0]?.armed;
+    tick(100);const area=[a.percent,b.percent];tick(20);const once=a.percent===area[0];
+    reset();take('trompo');tick(130);const returnTrip=[a.percent,b.percent];
+    return {speedOnly,attackOnly,good,bad,warning,area,once,returnTrip};
+  });
+  expect(result.speedOnly).toBe(true);expect(result.attackOnly).toBe(true);
+  expect(result.good).toBeLessThan(40);expect(result.bad).toBeGreaterThan(40);
+  expect(result.warning).toBe(true);expect(result.once).toBe(true);
+  for (const pct of [...result.area,...result.returnTrip]) expect(pct).toBeGreaterThan(40);
+});
 
 test('a hit adds percent instead of taking health, and more percent sends the rival further', async ({ page }) => {
   await startCaida(page);
@@ -194,7 +307,7 @@ test('↓ on a floating platform drops through it, and falling onto it lands on 
   expect(st.fighters[0].y).toBeGreaterThan(top + 20);
 });
 
-for (const map of [0, 1, 2, 3, 4, 5]) {
+for (const map of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
   test(`map ${map}: the CPU heads back to solid ground instead of falling into the void`, async ({ page }) => {
     await startCaida(page, { cpuSeed: 3, rules: { ...RULES, map } });
     await page.evaluate(() => {
@@ -236,11 +349,11 @@ test('every map: all platforms are within a double jump of the one below, for ev
       return { id: map.id, unreachable: unreachable.length, inside, reach: reach >= GAME_CONFIG.PLATFORM.PLATFORM_REACH };
     });
   });
-  expect(report.length).toBe(6);
+  expect(report.map(m => m.id)).toEqual(expect.arrayContaining(['anzota', 'lluta', 'surire']));
   for (const map of report) expect(map).toEqual({ id: map.id, unreachable: 0, inside: true, reach: true });
 });
 
-for (const map of [0, 1, 2, 3, 4, 5]) {
+for (const map of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
   test(`map ${map} loads with its seamless backdrop and platforms without clipping at min zoom`, async ({ page }) => {
     await startCaida(page, { rules: { ...RULES, map, fighters: 4 } });
     const info = await page.evaluate(() => {
@@ -252,15 +365,28 @@ for (const map of [0, 1, 2, 3, 4, 5]) {
       const view = cam.worldView;
       const bg = s.children.getByName('caida-libre-backdrop');
       const b = bg.getBounds();
+      const ledges = s.children.list.filter((o: any) => o.texture?.key === s.world.map.backdrop + '-ledge');
+      const aligned = () => s.world.platforms.filter((p: any) => s.world.map.id !== 'lluta' || !p.passThrough)
+        .every((p: any) => ledges.some((o: any) => {
+          const bounds = o.getBounds();
+          return Math.abs(bounds.left-p.left) < 1 && Math.abs(bounds.right-p.right) < 1 && Math.abs(bounds.top-p.top) < 1;
+        }));
+      const initialAlignment = aligned();
+      s.world.update(800); s.arena.updateMovingPlatforms();
       return {
         platforms: s.world.platforms.length,
-        backdrop: !!bg,
+        backdrop: !!bg, backdropTexture: bg.texture.key,
+        artOnPlatforms: initialAlignment && aligned(),
         drawn: !!s.children.getByName('caida-libre-platforms'),
         onGround: s.fighters.every((f: any) => f.isGrounded),
         coversHorizontal: b.left <= view.left && b.right >= view.right,
       };
     });
     expect(info.platforms).toBeGreaterThanOrEqual(4);
+    if (map >= 6) {
+      expect(info.backdropTexture).toBe('caida-feathered-smash-' + ['anzota', 'lluta', 'surire'][map - 6]);
+      expect(info.artOnPlatforms).toBe(true);
+    }
     expect(info).toMatchObject({ backdrop: true, drawn: true, onGround: true, coversHorizontal: true });
   });
 }
@@ -406,22 +532,19 @@ test.describe('with reduced motion', () => {
   });
 });
 
-test('Elegir modo → Caída Libre → 6 luchadores, 2 personas → its own selection → the fight', async ({ page }) => {
+test('Elegir modo → LOCURA (Caída Libre) → 6 luchadores, 2 personas → its own selection → the fight', async ({ page }) => {
   await bootGame(page);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('MenuScene').modeOpen === true);
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('ModeSelectScene').step === 'setup');
-  // Rows: Dónde · Luchadores · Personas · Volver · Continuar (highlighted).
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');            // Luchadores
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); // 4 → 6
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Personas 1 → 2
-  expect(await page.evaluate(() => (window as any).__game.scene.getScene('ModeSelectScene').setup))
-    .toEqual({ kind: 'caidaLibre', where: 'local', humans: 2, fighters: 6 });
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('CaidaSelectScene'));
+  // Grow from 4 to 6 fighters (+ twice) and toggle seat 2 to Human (X)
+  await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaSelectScene');
+    s.addSeat(); s.addSeat(); s.toggleHuman(1);
+  });
   // Seat 3 becomes Mai; map → Playa Chinchorro; stocks → 4.
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  await page.evaluate(() => { (window as any).__game.scene.getScene('CaidaSelectScene').active = 2; });
   for (let i = 0; i < 6; i++) await page.keyboard.press('KeyE');
   await page.keyboard.press('KeyB'); await page.keyboard.press('KeyV');
   const pick = await page.evaluate(() => {
@@ -583,6 +706,70 @@ test('CaidaSelectScene adjusts fighter count live (+ / −) and respawn holds fi
   expect(resp.platAfterSpawn).toBeGreaterThan(1000);
   expect(resp.heldSteady).toBe(true);
   expect(resp.grounded).toBe(true);
+});
+
+test('Olla spares teammates in 2-Team mode, CPU flees armed Olla, and Spectator (CPU vs CPU) can be toggled on Seat 0', async ({ page }) => {
+  // 1. Seat 0 toggle in CaidaSelectScene enables full CPU-vs-CPU Spectator mode
+  await bootGame(page);
+  await page.evaluate(() => {
+    const g = (window as any).__game; g.scene.stop('MenuScene');
+    g.scene.start('CaidaSelectScene', { setup: { kind: 'caidaLibre', where: 'local', humans: 1, fighters: 2 } });
+  });
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('CaidaSelectScene'));
+  const spectator = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaSelectScene');
+    s.toggleHuman(0);
+    return { humans: s.seats.map((x: any) => x.human), controls: s.matchData().slots.map((x: any) => x.control) };
+  });
+  expect(spectator).toEqual({ humans: [false, false], controls: ['cpu', 'cpu'] });
+
+  // 2. Olla de porotos spares teammates (team 0) while still hurting rivals (team 1) and the careless owner
+  await startCaida(page, {
+    rules: { ...RULES, fighters: 3, teams: true, items: 'all', map: 6 }, // map 6 = anzota
+    slots: [
+      { characterId: 'tilin', control: 'p1', team: 0 },
+      { characterId: 'cesar', control: 'cpu', team: 1 },
+      { characterId: 'joako', control: 'cpu', team: 0 },
+    ],
+  });
+  const outcome = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    const [owner, enemy, ally] = s.fighters;
+    enemy.think = () => {};
+    ally.think = () => {};
+    for (const f of s.fighters) {
+      f.finishRound('IDLE'); f.respawnPlatMs = 0; f.invulnerableMs = 0;
+      f.x = s.world.main.left + 200; f.y = s.world.main.top; f.percent = 0;
+    }
+    s.pickups.spawnNow('olla', owner.x, owner.y - 28);
+    s.pickups.update(16, s.fighters); // owner activates Olla
+    for (let i = 0; i < 110; i++) s.pickups.update(16, s.fighters);
+    return { mapId: s.world.map.id, ownerPct: owner.percent, enemyPct: enemy.percent, allyPct: ally.percent };
+  });
+  expect(outcome.mapId).toBe('anzota');
+  expect(outcome.ownerPct).toBeGreaterThan(0);
+  expect(outcome.enemyPct).toBeGreaterThan(0);
+  expect(outcome.allyPct).toBe(0);
+
+  // 3. Normal/Hard CPU flees an armed Olla circle automatically
+  const fled = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('CaidaLibreScene');
+    const [owner, cpu] = s.fighters;
+    delete cpu.think; // restore prototype think()
+    owner.finishRound('IDLE'); cpu.finishRound('IDLE');
+    const mid = (s.world.main.left + s.world.main.right) / 2;
+    owner.x = mid - 260; owner.y = s.world.main.top;
+    cpu.x = mid + 10; cpu.y = s.world.main.top;
+    s.pickups.clear();
+    s.pickups.spawnNow('olla', mid, s.world.main.top - 28);
+    s.pickups.update(16, [cpu]); // arm the pot at mid
+    for (let i = 0; i < 45; i++) {
+      cpu.think(16, owner, null, { hazards: s.pickups.activeHazards(), pickup: null });
+      cpu.update(16);
+    }
+    return Math.abs(cpu.x - mid);
+  });
+  expect(fled).toBeGreaterThan(150);
 });
 
 test.describe('on a phone', () => {

@@ -39,11 +39,11 @@ export class StatsScene extends Phaser.Scene {
     GameAudio.for(this).play('music-menu');
     drawArcadeBackdrop(this, 0.8);
     // Cohesive Arica dark glass column frames (outside content container so stats queries stay clean).
-    hardShadow(this, 362, 355, 556, 434, 5);
-    this.add.rectangle(362, 355, 556, 434, C.ink, 0.8).setStrokeStyle(1.5, C.gold, 0.45);
+    hardShadow(this, 362, 362, 556, 448, 5);
+    this.add.rectangle(362, 362, 556, 448, C.ink, 0.8).setStrokeStyle(1.5, C.gold, 0.45);
     this.add.rectangle(362, 141, 552, 5, C.primary, 0.95);
-    hardShadow(this, 934, 355, 556, 434, 5);
-    this.add.rectangle(934, 355, 556, 434, C.ink, 0.8).setStrokeStyle(1.5, C.gold, 0.45);
+    hardShadow(this, 934, 362, 556, 448, 5);
+    this.add.rectangle(934, 362, 556, 448, C.ink, 0.8).setStrokeStyle(1.5, C.gold, 0.45);
     this.add.rectangle(934, 141, 552, 5, C.tertiary, 0.95);
     this.add.text(64, 28, 'ESTADÍSTICAS', { fontFamily: FONT_IMPACT, fontSize: '52px', color: INK, stroke: CSS.ink, strokeThickness: 6 });
     this.add.text(68, 92, 'Tus marcas se guardan automáticamente en este navegador.', { fontFamily: FONT_UI, fontSize: '18px', fontStyle: 'bold', color: GOLD });
@@ -105,14 +105,21 @@ export class StatsScene extends Phaser.Scene {
       this.text(leftX + 16, 236 + i * rowStep, `${fighter.name}: ${r.wins} V · ${r.losses} D · ${r.draws} E (${pct(r.wins, n)})`, 17, MUTED);
     });
 
-    const versusY = 236 + FIGHTER_ROSTER.length * rowStep + 18;
+    const versusY = 236 + FIGHTER_ROSTER.length * rowStep + 10;
     this.text(leftX, versusY, 'DOS JUGADORES', 15, GOLD, true);
-    this.text(leftX, versusY + 24, `${count(s.versus.played, 'combate', 'combates')} · J1 ganó ${s.versus.p1} · J2 ganó ${s.versus.p2}`, 18);
+    this.text(leftX, versusY + 22, `${count(s.versus.played, 'combate', 'combates')} · J1 ganó ${s.versus.p1} · J2 ganó ${s.versus.p2}`, 17.5);
 
-    const netY = versusY + 66;
+    const netY = versusY + 56;
     this.text(leftX, netY, 'EN RED (LAN / P2P)', 15, GOLD, true);
-    this.text(leftX, netY + 24, `${count(s.net.played, 'partida', 'partidas')} · ${count(s.net.wins, 'victoria', 'victorias')} (${pct(s.net.wins, s.net.played)})`, 18, s.net.played ? INK : MUTED)
+    this.text(leftX, netY + 22, `${count(s.net.played, 'partida', 'partidas')} · ${count(s.net.wins, 'victoria', 'victorias')} (${pct(s.net.wins, s.net.played)})`, 17.5, s.net.played ? INK : MUTED)
       .setName('stats-net');
+
+    const assistY = netY + 56;
+    this.text(leftX, assistY, 'REFUERZOS (CLÁSICO)', 15, GOLD, true);
+    const a = s.assists;
+    const anyA = a.called + a.clashes + a.bursts > 0;
+    this.text(leftX, assistY + 22, `Invocados: ${a.called} · Choques: ${a.clashes} · Rompe-combo: ${a.bursts}`, 16.5, anyA ? AQUA : MUTED)
+      .setName('stats-assists');
 
     // Right column: Best Combo + Arcade Mode + Caída Libre
     this.text(rightX, 148, 'MEJOR COMBO', 15, GOLD, true);

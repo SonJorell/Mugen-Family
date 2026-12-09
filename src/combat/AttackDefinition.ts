@@ -86,11 +86,6 @@ export const CONTACT_SUPERS: Partial<Record<FighterStats['special'], AttackDefin
   kame: JORELL_STOMACH_ATTACK,
   bike: TATA_SHOVE_ATTACK,
   tank: PAI_SLIDE_ATTACK,
-  broom: {
-    name: 'SPECIAL_ATTACK', label: 'Barrida impecable', startup: 18, active: 6, recovery: 32,
-    damage: 0, hitstun: 0, knockback: 0, causesKnockdown: false, blockstun: 12, blockPushback: 95,
-    hitbox: { x: 30, y: -66, width: 130, height: 60 },
-  },
 };
 
 export const STAGE_THROW: AttackDefinition = {

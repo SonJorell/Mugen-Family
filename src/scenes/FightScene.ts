@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { CpuDifficulty, GAME_CONFIG, GameMode, normalizeDifficulty, normalizeMode } from '../config/gameConfig';
-import { activeKeys, keyNameFromCode, loadBindings, REMAPPABLE } from '../input/Bindings';
+import { activeKeys, keyLabel, keyNameFromCode, loadBindings, REMAPPABLE } from '../input/Bindings';
 import { AnimationRegistry } from '../animation/AnimationRegistry';
 import { SpriteSheetLoader } from '../animation/SpriteSheetLoader';
 import { prepareDriveAtlas } from '../animation/DriveSpriteAtlas';
@@ -19,6 +19,7 @@ import { FighterController, ImpactEvent } from '../systems/FighterController';
 import { ImpactEffects } from '../ui/ImpactEffects';
 import { CombatJuice } from '../ui/CombatJuice';
 import { StageAtmosphere } from '../ui/StageAtmosphere';
+import { ClassicBackdrop } from '../ui/ClassicBackdrop';
 import { StageProps } from '../systems/StageProps';
 import { StageTravel } from '../systems/StageTravel';
 import { HitEffects } from '../systems/HitEffects';
@@ -26,23 +27,27 @@ import { TouchControls, isTouchDevice } from '../ui/TouchControls';
 import { orientationBlocked, toggleFullscreen } from '../systems/MobileShell';
 import { DeviceSettings, loadDeviceSettings, performanceMode, vibrate } from '../systems/DeviceSettings';
 import { ComboTracker } from '../systems/ComboTracker';
+import { normalizePet, petDamage, PetAssists, PetKind, preloadPets } from '../combat/PetAssists';
 import { ComboDisplay } from '../ui/ComboDisplay';
 import { DEFAULT_TRAINING, TrainingOptions, TrainingOverlay } from '../ui/TrainingOverlay';
 import { RoundSystem, RoundWinner, RoundEndReason } from '../systems/RoundSystem';
 import { HUD } from '../ui/HUD';
 import { FightMessages } from '../ui/FightMessages';
 import { isolateSceneKeyboard } from '../input/SceneKeyboard';
-import { GameAudio } from '../systems/GameAudio';
+import { GameAudio, JukeboxTrack, normalizeJukeboxTrack } from '../systems/GameAudio';
 import { FighterChoice, fighterPalette, normalizeChoice, rosterEntry } from '../config/roster';
 import { CharacterManifest, createAliasLoader, createCharacterLoader, getManifest } from '../config/characters';
 import { SuperMove } from '../combat/SuperMove';
 import type { ArcadeRun } from '../config/arcade';
-import { recordCombo, recordMatch, recordNetMatch } from '../systems/Stats';
+import type { TournamentState } from '../config/tournament';
+import { recordAssistEvent, recordCombo, recordMatch, recordNetMatch } from '../systems/Stats';
 import { FONT_UI } from '../ui/fonts';
 import { CHIP_PRIMARY } from '../ui/theme';
 import { preloadFighters } from '../ui/FighterLoading';
 import { BANNER_STYLES, showBanner } from '../ui/EpicBanner';
+import { CLASSIC_VERDICT_MS, showVictoryCinematic, VICTORY_SHOT_MS } from '../ui/VictoryCinematic';
 import { showRematchBar } from '../ui/RematchBar';
+import { KoReplay } from '../ui/KoReplay';
 import { LanClient } from '../net/LanClient';
 import { NetConfig, NetHost, snapFighter } from '../net/NetHost';
 import type { InputManager as InputManagerType } from '../input/InputManager';
@@ -54,6 +59,7 @@ const PLAYER_START_X = GAME_CONFIG.STAGE_WIDTH * 0.35;
 const OPPONENT_START_X = GAME_CONFIG.STAGE_WIDTH * 0.65;
 
 export class FightScene extends Phaser.Scene {
+  private pets!: PetAssists;
   private manifest!: CharacterManifest;
   private playerManifest!: CharacterManifest;
   private opponentManifest!: CharacterManifest;
@@ -75,6 +81,9 @@ export class FightScene extends Phaser.Scene {
   private cpuSeed?: number;
   /** Present when this fight is a step of the arcade ladder. */
   private arcade?: ArcadeRun;
+  /** Present when this fight is a match inside a local bracket tournament. */
+  private tournament?: TournamentState;
+  private tournamentSwapped = false;
   /** Practice-mode tools chosen in the pause (kept across restarts). */
   private training: TrainingOptions = { ...DEFAULT_TRAINING };
   private trainingOverlay: TrainingOverlay | null = null;
@@ -82,6 +91,9 @@ export class FightScene extends Phaser.Scene {
   private seenAttackSerial = 0;
   private playerChoice = normalizeChoice();
   private opponentChoice = normalizeChoice(undefined, 'amethyst');
+  playerAssist: PetKind = 'polar';
+  opponentAssist: PetKind = 'toffe';
+  private musicTrack: JukeboxTrack = 'auto';
   private bodyPhysics = new PhysicsSystem();
 
   private registry2!: AnimationRegistry;
@@ -103,6 +115,7 @@ export class FightScene extends Phaser.Scene {
   private hitstopMs = 0;
   /** Remaining presentation slowdown right after a K.O. (ms). */
   private koSlowMs = 0;
+  koReplay!: KoReplay;
   private roundSystem!: RoundSystem;
   private hud!: HUD;
   private messages!: FightMessages;
@@ -110,7 +123,7 @@ export class FightScene extends Phaser.Scene {
   private debugKey!: Phaser.Input.Keyboard.Key;
   private inputManager!: InputManager;
   private stageIndex: number = 0;
-  private stageBgImage!: Phaser.GameObjects.Image;
+  private stageBgImage?: ClassicBackdrop;
   private fighterShadows: Phaser.GameObjects.Ellipse[] = [];
 
   // Stage graphics
@@ -120,7 +133,7 @@ export class FightScene extends Phaser.Scene {
     super({ key: 'FightScene' });
   }
 
-  init(data: { manifest: CharacterManifest; net?: NetConfig; netNames?: [string, string]; stageIndex?: number; mode?: string; difficulty?: string; cpuSeed?: number; arcade?: ArcadeRun; training?: TrainingOptions; playerChoice?: FighterChoice; opponentChoice?: FighterChoice }): void {
+  init(data: { manifest: CharacterManifest; net?: NetConfig; netNames?: [string, string]; stageIndex?: number; mode?: string; difficulty?: string; cpuSeed?: number; arcade?: ArcadeRun; tournament?: TournamentState; tournamentSwapped?: boolean; training?: TrainingOptions; playerChoice?: FighterChoice; opponentChoice?: FighterChoice; playerAssist?: PetKind; opponentAssist?: PetKind; musicTrack?: JukeboxTrack }): void {
     this.stageIndex = GAME_CONFIG.STAGES[data?.stageIndex ?? 0] ? data?.stageIndex ?? 0 : 0;
     this.mode = data?.arcade ? 'cpu' : normalizeMode(data?.mode);
     this.net = data?.net?.role === 'host' && LanClient.active ? data.net : undefined;
@@ -130,10 +143,15 @@ export class FightScene extends Phaser.Scene {
     this.difficulty = normalizeDifficulty(data?.difficulty);
     this.cpuSeed = data?.cpuSeed;
     this.arcade = data?.arcade;
+    this.tournament = data?.tournament;
+    this.tournamentSwapped = !!data?.tournamentSwapped;
     this.training = { ...DEFAULT_TRAINING, ...(data?.training ?? {}) };
     this.refillTimer = 0;
     this.playerChoice = normalizeChoice(data?.playerChoice);
     this.opponentChoice = normalizeChoice(data?.opponentChoice, 'amethyst');
+    this.playerAssist = normalizePet(data?.playerAssist, 'polar');
+    this.opponentAssist = normalizePet(data?.opponentAssist, this.playerAssist === 'toffe' ? 'polar' : 'toffe');
+    this.musicTrack = normalizeJukeboxTrack(data?.musicTrack);
     this.playerManifest = getManifest(this, this.playerChoice.characterId);
     this.opponentManifest = getManifest(this, this.opponentChoice.characterId);
     // Menu and selection scenes still receive this to return to the same state.
@@ -142,6 +160,7 @@ export class FightScene extends Phaser.Scene {
 
   /** Downloads the chosen fighters the first time they fight (MOB-01); a rematch loads nothing. */
   preload(): void {
+    preloadPets(this);
     if (this.playerManifest && this.opponentManifest) {
       preloadFighters(this, [this.playerManifest.characterId, this.opponentManifest.characterId]);
     }
@@ -151,7 +170,7 @@ export class FightScene extends Phaser.Scene {
     isolateSceneKeyboard(this);
     this.hitstopMs = this.koSlowMs = 0;
     const audio = GameAudio.for(this);
-    audio.play('music-fight');
+    audio.playFight(this.musicTrack);
     this.events.on(Phaser.Scenes.Events.PAUSE, audio.pause, audio);
     this.events.on(Phaser.Scenes.Events.RESUME, audio.resume, audio);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -186,7 +205,7 @@ export class FightScene extends Phaser.Scene {
       GAME_CONFIG.DEBUG_MODE = !GAME_CONFIG.DEBUG_MODE;
       GAME_CONFIG.SHOW_DEBUG_TEXT = GAME_CONFIG.DEBUG_MODE;
     });
-    this.input.keyboard!.on('keydown-F2', () => { if (!this.arcade && !this.travel.active && !this.superMove.active) this.cycleStage(); });
+    this.input.keyboard!.on('keydown-F2', () => { if (!this.arcade && !this.tournament && !this.travel.active && !this.superMove.active) this.cycleStage(); });
     this.input.keyboard!.on('keydown-TAB', (event: KeyboardEvent) => {
       if (this.mode === 'training' && this.training.trials && !event.repeat) {
         event.preventDefault();
@@ -202,10 +221,13 @@ export class FightScene extends Phaser.Scene {
       this.inputManager2?.destroy();
       this.touchControls?.destroy();
       this.touchControls = null;
+      this.koReplay?.destroy();
       this.roundSystem = undefined!;
       this.player = undefined!;
       this.opponent = undefined!;
       this.arcade = undefined;
+      this.tournament = undefined;
+      this.tournamentSwapped = false;
     });
   }
 
@@ -218,10 +240,9 @@ export class FightScene extends Phaser.Scene {
 
     // Background image
     if (this.textures.exists(currentStage.textureKey)) {
-      this.stageBgImage = this.add.image(W / 2 - (W - GAME_CONFIG.WIDTH) * .05, H / 2, currentStage.textureKey)
-        .setDepth(0).setScrollFactor(.90, 1);
-      this.stageBgImage.setDisplaySize(W, H);
+      this.stageBgImage = new ClassicBackdrop(this, currentStage.textureKey);
     } else {
+      this.stageBgImage = undefined;
       this.drawCityBackground(W, H);
     }
 
@@ -247,8 +268,8 @@ export class FightScene extends Phaser.Scene {
     }
 
     // Camera setup
-    // The top 80 px remain covered by the fixed HUD when following a double jump.
-    this.cameras.main.setBounds(0, -80, W, GAME_CONFIG.HEIGHT + 80);
+    const rise = GAME_CONFIG.CLASSIC_CAMERA_RISE;
+    this.cameras.main.setBounds(0, -rise, W, GAME_CONFIG.HEIGHT + rise);
     this.cameras.main.scrollY = 0;
     this.cameras.main.setZoom(GAME_CONFIG.CAMERA_ZOOM);
   }
@@ -261,8 +282,7 @@ export class FightScene extends Phaser.Scene {
     this.stageIndex = index;
     const currentStage = GAME_CONFIG.STAGES[this.stageIndex];
     if (this.stageBgImage && this.textures.exists(currentStage.textureKey)) {
-      this.stageBgImage.setTexture(currentStage.textureKey);
-      this.stageBgImage.setDisplaySize(GAME_CONFIG.STAGE_WIDTH, GAME_CONFIG.STAGE_HEIGHT);
+      this.stageBgImage.setStage(currentStage.textureKey);
     }
     this.atmosphere?.setStage(this.stageIndex);
     this.props.setStage(index);
@@ -270,6 +290,8 @@ export class FightScene extends Phaser.Scene {
 
   private drawCityBackground(W: number, _H: number): void {
     const g = this.add.graphics().setDepth(0);
+    const rise = GAME_CONFIG.CLASSIC_CAMERA_RISE;
+    g.fillStyle(0x181e36).fillRect(0, -rise, W, _H + rise);
 
     // Buildings
     const buildings = [
@@ -346,7 +368,7 @@ export class FightScene extends Phaser.Scene {
       return !name || !p2KeySet.has(name);
     };
     this.device = loadDeviceSettings();
-    this.touchControls = isTouchDevice(this.game) ? new TouchControls(this, hideOnKey, this.device) : null;
+    this.touchControls = isTouchDevice(this.game) ? new TouchControls(this, hideOnKey, this.device, true) : null;
     this.inputManager = new InputManager(this, activeKeys(bindings, 'p1', versus), 0, this.touchControls);
     this.inputManager2 = this.netHost ? this.netHost.inputFor(1) as unknown as InputManagerType
       : versus ? new InputManager(this, activeKeys(bindings, 'p2', true), 1) : null;
@@ -382,7 +404,11 @@ export class FightScene extends Phaser.Scene {
     this.facingSystem.update(this.player, this.opponent);
     // Voice lines (AUD-02): only fighters with recorded lines speak; forward to guests in multiplayer.
     const relayVoice = (slot: number) => (key: string) => this.netHost?.event({ k: 'voice', x: slot, y: 0, s: key });
-    const relaySfx = (key: string) => { if (key === 'voice-canto' || key === 'hit-special') this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: key }); };
+    const relaySfx = (key: string) => {
+      if (key === 'voice-canto' || key === 'hit-special' || key === 'sfx-pan-clang') {
+        this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: key });
+      }
+    };
     this.player.voice = FighterVoice.for(this, this.playerChoice.characterId, relayVoice(0));
     this.opponent.voice = FighterVoice.for(this, this.opponentChoice.characterId, relayVoice(1));
     this.player.onSound = relaySfx;
@@ -398,11 +424,16 @@ export class FightScene extends Phaser.Scene {
     this.travel = new StageTravel(this, index => this.enterStage(index));
     this.player.tryStageProp = () => this.props.reserve(this.player, this.opponent);
     this.opponent.tryStageProp = () => this.props.reserve(this.opponent, this.player);
-    if (this.opponent instanceof ComputerOpponent) this.opponent.nearStageProp = () => !!this.props.nearby(this.opponent, this.player);
+    if (this.opponent instanceof ComputerOpponent) {
+      this.opponent.nearStageProp = () => !!this.props.nearby(this.opponent, this.player);
+      this.opponent.tryAssist = () => this.tryCallAssist(this.opponent, this.opponentAssist);
+      this.opponent.enemyAssistActive = () => this.pets.hasActiveFrom(this.player);
+    }
     this.superMove = new SuperMove(this, fighter =>
       rosterEntry(fighter === this.player ? this.playerChoice.characterId : this.opponentChoice.characterId),
       () => GAME_CONFIG.STAGES[this.stageIndex].textureKey);
     this.fighterController.onSuperHit = (attacker, defender) => {
+      this.pets.clear();
       this.props.endAction();
       this.hitstopMs = 0; this.combos.reset(); this.comboDisplay.clear();
       this.netHost?.event({ k: 'combo-clear', x: 0, y: 0 });
@@ -410,10 +441,36 @@ export class FightScene extends Phaser.Scene {
         this.juice.showCallout(0, '¡RETO COMPLETADO!', '#8ef0b0');
       }
       this.juice.clearFlashes([this.player, this.opponent]);
+      if (attacker.stats.special === 'broom' && this.cache.audio.exists('sfx-pan-clang')) {
+        this.sound.play('sfx-pan-clang', { volume: 0.78 });
+        this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'sfx-pan-clang' });
+      }
       this.superMove.start(attacker, defender);
       this.netHost?.update(0, () => this.netSnapshot(), true);
     };
     this.comboDisplay = new ComboDisplay(this);
+    this.koReplay = new KoReplay(this);
+    this.pets = new PetAssists(this, owner => [owner === this.player ? this.opponent : this.player],
+      (owner, victim, pet, fromRight) => {
+        const { damage, endCombo } = this.scaleComboHit(owner, victim, petDamage[pet].classic);
+        if (damage <= 0) return;
+        const result = victim.receiveHit(damage, 12, 95, endCombo, fromRight, false, 5, 50);
+        if (result === 'ignored') return;
+        if (result === 'hit') this.combos.registerHit(owner, victim, damage);
+        const effect = result === 'hit' ? 'light' : result === 'blocked' ? 'block' : 'parry';
+        this.impacts.spawn(victim.x, victim.y - 65, effect, victim.facingRight, false);
+        this.netHost?.event({ k: 'hit', x: victim.x, y: victim.y - 65, s: effect });
+      });
+    this.pets.onClash = (_aOwner, _bOwner, _aPet, _bPet, cx, cy) => {
+      if (this.cache.audio.exists('hit-special')) this.sound.play('hit-special', { volume: 0.72 });
+      if (this.cache.audio.exists('hit-block')) this.sound.play('hit-block', { volume: 0.75, detune: 450 });
+      this.hitstopMs = Math.max(this.hitstopMs, 95);
+      this.juice.showCallout(0, '¡CHOQUE DE REFUERZOS!', '#ffd84d');
+      this.juice.showCallout(1, '¡ANULADO!', '#7fd4ff');
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.cameras.main.shake(140, 0.006);
+      if (this.mode !== 'training') recordAssistEvent('clashes');
+      this.netHost?.event({ k: 'assist-clash', x: Math.round(cx), y: Math.round(cy) });
+    };
     this.combos = new ComboTracker();
     this.combos.onChange = (attacker, combo) => {
       const side = attacker === this.player ? 0 : 1;
@@ -443,7 +500,7 @@ export class FightScene extends Phaser.Scene {
     this.opponent.onThrowTech = () => this.juice.showCallout(1, '¡AGARRE ROTO!', '#7fd4ff');
     this.fighterController.onImpact = event => this.onImpact(event);
     this.fighterController.scaleHit = (attacker, defender, damage) => this.scaleComboHit(attacker, defender, damage);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.impacts.destroy(); this.juice.destroy(); });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.impacts.destroy(); this.juice.destroy(); this.pets.destroy(); this.props.destroy(); });
     this.roundSystem = new RoundSystem(this);
     this.roundSystem.onRoundEnd = (winner, reason) => this.onRoundEnd(winner, reason);
     // Voiced fighters call the round after the announcer (AUD-02).
@@ -455,6 +512,9 @@ export class FightScene extends Phaser.Scene {
     const opponentName = rosterEntry(this.opponentChoice.characterId).name.toUpperCase();
     const p1Tag = this.netNames?.[0] ? this.netNames[0].toUpperCase() : (this.mode === 'versus' ? 'JUGADOR 1' : 'JUGADOR');
     const p2Tag = this.netNames?.[1] ? this.netNames[1].toUpperCase() : 'JUGADOR 2';
+    const bindings = loadBindings();
+    const p1AssistKey = keyLabel(activeKeys(bindings, 'p1', this.mode === 'versus' && !this.net).ASSIST?.[0] ?? 'H');
+    const p2AssistKey = this.mode === 'versus' && !this.net ? keyLabel(activeKeys(bindings, 'p2', true).ASSIST?.[0] ?? 'NUMPAD_NINE') : '';
     this.hud = new HUD(
       this,
       `${playerName} · ${p1Tag}`,
@@ -464,9 +524,12 @@ export class FightScene extends Phaser.Scene {
       this.opponent.maxHealth,
       [this.playerChoice.characterId, this.opponentChoice.characterId],
       [fighterPalette(this.playerChoice).tint, fighterPalette(this.opponentChoice).tint],
+      [this.playerAssist, this.opponentAssist],
+      [p1AssistKey, p2AssistKey],
     );
     this.messages = new FightMessages(this, this.mode === 'versus');
     this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft);
+    this.updateAssistHud();
 
     this.roundSystem.startRound();
   }
@@ -495,8 +558,9 @@ export class FightScene extends Phaser.Scene {
       targetX,
       0.08
     );
-    const targetY = Phaser.Math.Clamp(Math.min(this.player.y, this.opponent.y) - (GAME_CONFIG.FLOOR_Y - 220), -80, 0);
+    const targetY = Phaser.Math.Clamp(Math.min(this.player.y, this.opponent.y) - (GAME_CONFIG.FLOOR_Y - 220), -GAME_CONFIG.CLASSIC_CAMERA_RISE, 0);
     this.cameras.main.scrollY = Phaser.Math.Linear(this.cameras.main.scrollY, targetY, 0.12);
+    this.stageBgImage?.followCamera(this.cameras.main.scrollY);
   }
 
   // ── Hit feel ──────────────────────────────────────────────
@@ -508,7 +572,9 @@ export class FightScene extends Phaser.Scene {
         : event.attack.causesKnockdown ? 'knockdown'
           : event.attack.feel ?? (event.attack.name.startsWith('HEAVY') ? 'heavy' : 'light');
     this.hitstopMs = Math.max(this.hitstopMs, strength === 'parry' ? GAME_CONFIG.PARRY.HITSTOP_MS : feel.HITSTOP_MS[strength]);
-    if (event.result === 'hit') this.combos.registerHit(event.attacker, event.defender, event.damage);
+    if (event.result === 'hit') {
+      this.combos.registerHit(event.attacker, event.defender, event.damage);
+    }
     if (this.trainingOverlay && event.attacker === this.player) {
       this.trainingOverlay.recordContact(event.attack, Math.floor(event.attacker.combatState.stateTimer * 60 / 1000 + 1e-6));
       if (event.result === 'hit' && this.trainingOverlay.recordTrialAction(event.attack.name)) {
@@ -536,6 +602,7 @@ export class FightScene extends Phaser.Scene {
       this.cameras.main.shake(shake.duration, shake.intensity);
     }
     if (this.roundSystem.phase === 'FIGHT' && this.travel.begin(this.stageIndex, event)) {
+      this.pets.clear();
       this.props.endAction();
       this.hitstopMs = 0;
       this.fighterShadows.forEach(shadow => shadow.setVisible(false));
@@ -592,6 +659,7 @@ export class FightScene extends Phaser.Scene {
   // ── Round callbacks ───────────────────────────────────────
 
   private onRoundEnd(winner: RoundWinner, reason: RoundEndReason): void {
+    this.pets.reset();
     this.props.endAction();
     this.superMove.cancel();
     this.hitstopMs = 0;
@@ -620,26 +688,44 @@ export class FightScene extends Phaser.Scene {
       const matchWinner = this.roundSystem.matchWinner;
       recordMatch(this.mode, this.playerChoice.characterId, matchWinner);
       if (this.net) recordNetMatch(matchWinner === 'player');
-      const winnerChoice = matchWinner === 'player' ? this.playerChoice : matchWinner === 'opponent' ? this.opponentChoice : null;
-      const winnerEntry = winnerChoice ? rosterEntry(winnerChoice.characterId) : null;
-      this.messages.showResult(matchWinner, reason, winnerEntry ? `${winnerEntry.name}: «${winnerEntry.victoryQuote}»` : undefined);
+      this.messages.showResult(matchWinner, reason, () => {
+        this.koReplay.stop();
+        const p1 = matchWinner === 'player';
+        const champion = p1 ? this.player : this.opponent;
+        champion.finishRound('VICTORY');
+        showVictoryCinematic(this, (p1 ? this.playerChoice : this.opponentChoice).characterId, champion.sprite,
+          GAME_CONFIG.STAGES[this.stageIndex].textureKey, this.mode === 'versus' ? (p1 ? 'GANA J1' : 'GANA J2') : (p1 ? 'VICTORIA' : 'GANA EL RIVAL'));
+      });
+      if (reason === 'ko' && this.koReplay.hasClip) {
+        this.time.delayedCall(340, () => {
+          if (this.scene.isActive() && this.roundSystem?.phase === 'END') {
+            this.koReplay.play(this.player, this.opponent, 820, 32);
+          }
+        });
+      }
       this.netHost?.update(0, () => this.netSnapshot(), true);
       const winner = this.roundSystem.matchWinner;
       if (winner !== 'draw') this.time.delayedCall(VOICE_RESULT_DELAY_MS, () => {
         (winner === 'player' ? this.player : this.opponent)?.voice?.say('victory');
         (winner === 'player' ? this.opponent : this.player)?.voice?.say('defeat');
       });
-      if (this.net || this.arcade) {
+      if (this.net || this.arcade || this.tournament) {
         this.time.delayedCall(GAME_CONFIG.MATCH_END_MS, () => this.leaveMatch(winner));
       } else {
         const w = this.roundSystem.wins;
-        this.time.delayedCall(1100, () => showRematchBar(this, {
-          summary: `${w.player} – ${w.opponent}`,
-          autoMenuMs: 4200,
-          onRematch: () => this.scene.start('FightScene', this.getMatchData()),
-          onSelect: () => this.scene.start('SelectionScene', { ...this.getMatchData(), selectionPhase: 'fighters' }),
-          onMenu: () => this.leaveMatch(winner),
-        }));
+        this.time.delayedCall(winner === 'draw' ? 1100 : CLASSIC_VERDICT_MS + VICTORY_SHOT_MS, () => {
+          this.koReplay.stop();
+          showRematchBar(this, {
+            summary: `${w.player} – ${w.opponent}`,
+            autoMenuMs: 4200,
+            ...(reason === 'ko' && this.koReplay.hasClip
+              ? { onReplay: (resume: () => void) => { if (!this.koReplay.play(this.player, this.opponent, 1650, 56, resume)) resume(); } }
+              : {}),
+            onRematch: () => this.scene.start('FightScene', this.getMatchData()),
+            onSelect: () => this.scene.start('SelectionScene', { ...this.getMatchData(), selectionPhase: 'fighters' }),
+            onMenu: () => this.leaveMatch(winner),
+          });
+        });
       }
       return;
     }
@@ -649,11 +735,16 @@ export class FightScene extends Phaser.Scene {
     this.time.delayedCall(GAME_CONFIG.ROUND_TRANSITION_MS, () => this.startNextRound());
   }
 
-  /** After the deciding round: back to the arcade ladder, or to the menu for a free match. */
+  /** After the deciding round: back to the arcade ladder, tournament bracket, or to the menu for a free match. */
   leaveMatch(winner: RoundWinner): void {
     if (this.net) {
       LanClient.active?.send({ t: 'end' });
       this.scene.start('LobbyScene', { setup: this.net.setup, rematch: true });
+      return;
+    }
+    if (this.tournament) {
+      const mapped: RoundWinner = winner === 'draw' ? 'draw' : this.tournamentSwapped ? (winner === 'player' ? 'opponent' : 'player') : winner;
+      this.scene.start('TournamentScene', { tournament: this.tournament, result: mapped });
       return;
     }
     if (this.arcade) this.scene.start('ArcadeScene', { run: this.arcade, result: winner });
@@ -662,6 +753,7 @@ export class FightScene extends Phaser.Scene {
 
   /** Puts both fighters back on their marks with full health and plays the next round's intro. */
   private startNextRound(): void {
+    this.koReplay.reset();
     this.props.resetRound(this.stageIndex);
     this.player.resetForRound(PLAYER_START_X);
     this.opponent.resetForRound(OPPONENT_START_X);
@@ -672,6 +764,8 @@ export class FightScene extends Phaser.Scene {
 
   /** Resets both fighters and round counters in place so practice mode continues indefinitely. */
   private resetPracticeRound(): void {
+    this.koReplay.reset();
+    this.pets.reset();
     this.props.resetRound(this.stageIndex);
     this.player.resetForRound(PLAYER_START_X);
     this.opponent.resetForRound(OPPONENT_START_X);
@@ -683,16 +777,60 @@ export class FightScene extends Phaser.Scene {
 
   // ── Network (NET-LAN) ─────────────────────────────────────
 
+  /** Calls `owner`'s chosen Refuerzo (offensive call or defensive Burst if trapped in a combo). */
+  tryCallAssist(owner: Fighter, pet: PetKind): boolean {
+    if (this.roundSystem?.phase !== 'FIGHT' || this.superMove?.active || this.travel?.active) return false;
+    const trapped = ['HIT', 'STUNNED', 'JUGGLED', 'BLOCKSTUN'].includes(owner.combatState.state);
+    if (trapped) {
+      if (!this.pets.burst(owner, pet)) return false;
+      this.combos.reset();
+      this.comboDisplay.clear();
+      this.netHost?.event({ k: 'combo-clear', x: 0, y: 0 });
+      if (this.cache.audio.exists('hit-special')) this.sound.play('hit-special', { volume: 0.72, detune: 280 });
+      this.hitstopMs = Math.max(this.hitstopMs, 90);
+      const side: 0 | 1 = owner === this.player ? 0 : 1;
+      this.juice.showCallout(side, '¡ROMPE-COMBO!', '#ffd84d');
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.cameras.main.shake(150, 0.007);
+      if (owner === this.player && this.mode !== 'training') recordAssistEvent('bursts');
+      this.updateAssistHud();
+      this.netHost?.event({ k: 'assist-burst', x: Math.round(owner.x), y: Math.round(owner.y - 95), s: pet });
+      return true;
+    }
+    if (!this.pets.call(owner, pet)) return false;
+    if (owner === this.player && this.mode !== 'training') recordAssistEvent('called');
+    this.updateAssistHud();
+    this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'sfx-pet-bark' });
+    return true;
+  }
+
+  private updateAssistHud(): void {
+    if (!this.hud || !this.pets) return;
+    const p1 = this.pets.cooldownState(this.player, this.playerAssist);
+    const p2 = this.pets.cooldownState(this.opponent, this.opponentAssist);
+    const isTrapped = (f: Fighter) => ['HIT', 'STUNNED', 'JUGGLED', 'BLOCKSTUN'].includes(f.combatState.state);
+    this.hud.updateAssists([p1, p2], [isTrapped(this.player), isTrapped(this.opponent)]);
+    this.touchControls?.setAssistReady(p1.ready);
+  }
+
   /** What the guest draws: both fighters, the clock, the camera and the result. */
   private netSnapshot() {
     const cam = this.cameras.main, phase = this.roundSystem.phase, over = phase === 'END' && this.roundSystem.matchOver;
     const winner = this.roundSystem.matchWinner;
+    const a1 = this.pets?.cooldownState(this.player, this.playerAssist);
+    const a2 = this.pets?.cooldownState(this.opponent, this.opponentAssist);
     return {
       kind: 'classic' as const, phase, time: this.roundSystem.timeLeft, cam: { x: cam.scrollX, y: cam.scrollY, zoom: cam.zoom },
+      pets: this.pets?.snapshot(),
+      assists: a1 && a2 ? [
+        { pet: a1.pet, cd: Math.round(a1.remainingMs), max: a1.totalMs, active: a1.active },
+        { pet: a2.pet, cd: Math.round(a2.remainingMs), max: a2.totalMs, active: a2.active },
+      ] as [{ pet: PetKind; cd: number; max: number; active: boolean }, { pet: PetKind; cd: number; max: number; active: boolean }] : undefined,
+      props: this.props?.snapshot(),
       stage: this.stageIndex, round: this.roundSystem.round, wins: [this.roundSystem.wins.player, this.roundSystem.wins.opponent] as [number, number],
       f: [snapFighter(this.player), snapFighter(this.opponent)], super: this.superMove?.active ?? false,
       superInfo: this.superMove?.syncState(f => f === this.player ? 0 : f === this.opponent ? 1 : -1) ?? null,
       winner: over ? (winner === 'draw' ? null : winner === 'player' ? 'J1' : 'J2') : undefined,
+      winnerSlot: over && winner !== 'draw' ? (winner === 'player' ? 0 : 1) : undefined,
     };
   }
 
@@ -715,8 +853,11 @@ export class FightScene extends Phaser.Scene {
 
   getMatchData() {
     return { manifest: this.manifest, net: this.net, stageIndex: this.stageIndex, mode: this.mode, difficulty: this.difficulty, arcade: this.arcade,
+      ...(this.tournament ? { tournament: this.tournament, tournamentSwapped: this.tournamentSwapped } : {}),
       training: { ...this.training },
-      playerChoice: { ...this.playerChoice }, opponentChoice: { ...this.opponentChoice } };
+      playerChoice: { ...this.playerChoice }, opponentChoice: { ...this.opponentChoice },
+      playerAssist: this.playerAssist, opponentAssist: this.opponentAssist,
+      ...(this.musicTrack !== 'auto' ? { musicTrack: this.musicTrack } : {}) };
   }
 
   // ── Update ────────────────────────────────────────────────
@@ -749,6 +890,12 @@ export class FightScene extends Phaser.Scene {
 
     // During round end, keep advancing animations so VICTORY and DEFEAT play out completely
     if (this.roundSystem.phase === 'END') {
+      if (this.koReplay?.active) {
+        this.koReplay.update(delta);
+        this.atmosphere?.update(delta * 0.25);
+        this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft);
+        return;
+      }
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let animDelta = delta;
       if (this.koSlowMs > 0) {
@@ -803,6 +950,11 @@ export class FightScene extends Phaser.Scene {
     if (!this.superMove.active && !this.travel.active) this.fighterController.checkCollisions(this.opponent, this.player);
     if (this.superMove.active || this.travel.active) { this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft); return; }
     this.props.update(delta, this.player, this.opponent);
+    if (this.player.lastInput?.assist) this.tryCallAssist(this.player, this.playerAssist);
+    if (this.opponent instanceof PlayerFighter && this.opponent.lastInput?.assist) {
+      this.tryCallAssist(this.opponent, this.opponentAssist);
+    }
+    this.pets.update(delta);
     this.combos.update();
     this.updateTraining(delta);
 
@@ -812,12 +964,16 @@ export class FightScene extends Phaser.Scene {
       return;
     }
 
+    // Record pose frame for slow-motion K.O. replay before round end triggers
+    this.koReplay.capture(this.player, this.opponent);
+
     // Round logic
     this.roundSystem.update(delta, this.healthPct(this.player), this.healthPct(this.opponent));
 
     // HUD
     this.touchControls?.setSuperReady(this.player.superReady);
     this.hud.update(this.player, this.opponent, this.roundSystem.timeLeft);
+    this.updateAssistHud();
 
     // Camera
     this.updateCamera();

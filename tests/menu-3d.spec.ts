@@ -56,7 +56,7 @@ test('reduced motion shows the finished menu at once and navigates without a tra
   const s = await state(page);
   expect(s.introDone).toBe(true);
   expect(s.titleScale).toEqual([1, 1]);
-  expect(s.rowScaleY).toEqual([1, 1, 1, 1, 1]);
+  expect(s.rowScaleY).toEqual([1, 1, 1, 1]);
   expect(s.zoom).toBe(1);
   expect(s.embers).toEqual([false, false]);
   await page.keyboard.press('Enter');
@@ -69,14 +69,15 @@ test('confirming twice during the exit transition opens the next screen only onc
   await page.evaluate(() => {
     const game = (window as any).__game;
     (window as any).__starts = 0;
-    game.scene.getScene('ModeSelectScene').events.on('create', () => { (window as any).__starts++; });
+    game.scene.getScene('SelectionScene').events.on('create', () => { (window as any).__starts++; });
     const s = game.scene.getScene('MenuScene');
+    s.setModeOpen(true);
     s.options[0].action(); s.options[1].action();
   });
-  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
+  await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   await page.waitForTimeout(600);
-  expect(await page.evaluate(() => ({ starts: (window as any).__starts, gallery: (window as any).__game.scene.isActive('CharacterTestScene') })))
-    .toEqual({ starts: 1, gallery: false });
+  expect(await page.evaluate(() => ({ starts: (window as any).__starts, arcade: (window as any).__game.scene.isActive('ArcadeScene') })))
+    .toEqual({ starts: 1, arcade: false });
 });
 
 test('the title screen starts on a roster fighter and rotates through the rest', async ({ page }) => {

@@ -133,18 +133,19 @@ export class ControlsScene extends Phaser.Scene {
       this.text(x + 24, 160, slot === 'p1' ? 'JUGADOR 1' : 'JUGADOR 2', 19, active ? CSS.white : MUTED, true);
     });
     const keys = this.bindings[this.slot];
+    const rowStep = 31;
     REMAPPABLE.forEach((action, i) => {
-      const y = 212 + i * 34, selected = i === this.selectedIndex;
-      const bg = this.add.rectangle(96, y, 640, 30, C.ink, selected ? 0.96 : 0.72).setOrigin(0, 0.5).setName('controls-key-row')
+      const y = 204 + i * rowStep, selected = i === this.selectedIndex;
+      const bg = this.add.rectangle(96, y, 640, 27, C.ink, selected ? 0.96 : 0.72).setOrigin(0, 0.5).setName('controls-key-row')
         .setStrokeStyle(selected ? 2 : 1, selected ? C.gold : C.ivory, selected ? 1 : 0.18)
         .setInteractive({ useHandCursor: true });
       bg.on('pointerdown', () => { this.selectedIndex = i; this.activate(); });
       this.content.add(bg);
-      this.text(116, y, ACTION_LABELS[action], 18, selected ? GOLD : INK, true);
+      this.text(116, y, ACTION_LABELS[action], 17, selected ? GOLD : INK, true);
       const listening = selected && this.listening;
-      this.text(400, y, listening ? 'Pulsa una tecla…' : keys[action].map(keyLabel).join(' / '), 18, listening ? AQUA : GOLD, true);
+      this.text(400, y, listening ? 'Pulsa una tecla…' : keys[action].map(keyLabel).join(' / '), 17, listening ? AQUA : GOLD, true);
     });
-    const extraY = 212 + REMAPPABLE.length * 34 + 14;
+    const extraY = 204 + REMAPPABLE.length * rowStep + 18;
     ['Restaurar valores', 'Volver'].forEach((label, j) => {
       const i = REMAPPABLE.length + j, selected = i === this.selectedIndex;
       const x = touch ? 790 : 96 + j * 276, y = touch ? 516 + j * 86 : extraY;
@@ -165,7 +166,7 @@ export class ControlsScene extends Phaser.Scene {
     this.content.add(this.add.rectangle(984, 200, 420, 4, C.tertiary, 0.9));
     this.text(792, 224, 'MANDO (1 → J1, 2 → J2)', 16, GOLD, true);
     ['Cruceta o stick: moverse y saltar', 'X / Y: puño suave / fuerte', 'A / B: patada suave / fuerte',
-      'RB o LT: bloquear (toque = Parry)', 'RT: súper   LB: dash   Back: provocar', 'Start: pausa'].forEach((line, i) => this.text(792, 256 + i * 28, line, 15.5, MUTED));
+      'RB: bloquear (Parry)   LT: refuerzo', 'RT: súper   LB: dash   Back: provocar', 'Start: pausa'].forEach((line, i) => this.text(792, 256 + i * 28, line, 15.5, MUTED));
     this.text(792, 434, 'Teclas reservadas: Esc, F1, F2, F11, M, Enter, Tab, , y .', 13.5, '#b8b2ac');
     if (touch) this.text(792, 464, 'Los botones táctiles se ajustan en Configuración.', 14, AQUA);
 

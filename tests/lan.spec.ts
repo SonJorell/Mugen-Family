@@ -81,9 +81,11 @@ test.describe('on the local network', () => {
     const x0 = await host.evaluate(() => (window as any).__game.scene.getScene('FightScene').opponent.x);
     await guest.keyboard.down('KeyA'); await guest.waitForTimeout(800); await guest.keyboard.up('KeyA');
     await expect.poll(() => host.evaluate(() => (window as any).__game.scene.getScene('FightScene').opponent.x)).toBeLessThan(x0 - 20);
-    // The guest draws both fighters where the host has them.
+    // The guest draws both fighters AND the interactive stage props where the host has them.
     const view = await guest.evaluate(() => (window as any).__game.scene.getScene('NetViewScene').last.f.map((f: any) => f.k.split('_')[0]));
     expect(view).toEqual(['tilin', 'cesar']);
+    const guestPropsCount = await guest.evaluate(() => (window as any).__game.scene.getScene('NetViewScene').last.props?.length ?? 0);
+    expect(guestPropsCount).toBeGreaterThan(0);
     // Live latency ping indicator updates on the guest.
     await expect.poll(() => guest.evaluate(() => (window as any).__game.scene.getScene('NetViewScene').pingMs), { timeout: 5000 }).toBeGreaterThanOrEqual(1);
     // Trigger Tilin's Super on the host: the guest plays BOTH the full cinematic AND character voice/super audio!
@@ -150,6 +152,8 @@ test.describe('on the local network', () => {
     await host.waitForFunction(() => Object.values((window as any).__game.scene.getScene('LobbyScene').names).includes('Koku'), null, { timeout: 10000 });
     await host.waitForFunction(() => Object.values((window as any).__game.scene.getScene('LobbyScene').ready).includes(true), null, { timeout: 10000 });
     await guest.waitForFunction(() => (window as any).__game.scene.getScene('LobbyScene').setup.kind === 'caidaLibre', null, { timeout: 10000 });
+    await L(host, 's.toggleTeams()');
+    await guest.waitForFunction(() => (window as any).__game.scene.getScene('LobbyScene').teams === true, null, { timeout: 10000 });
     await guestCtx.close();
     await host.context().close();
   });

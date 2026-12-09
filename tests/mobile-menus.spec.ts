@@ -47,19 +47,15 @@ test('menu → selection → fight → pause → rematch using only taps', async
   await bootGame(page);
   await waitMenu(page);
   // The first touch unlocks the audio (iOS needs it inside a touch).
-  await tap(page, 320, 356);                                         // Elegir modo
-  await page.waitForFunction(() => (window as any).__game.scene.isActive('ModeSelectScene'));
-  await tapNamed(page, 'ModeSelectScene', 'mode-card-classic');      // Combate clásico
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('ModeSelectScene').step === 'setup');
-  await tapNamed(page, 'ModeSelectScene', 'mode-continue');          // Local, 1 jugador → Continuar
+  await tapNamed(page, 'MenuScene', 'menu-row-0');                   // Elegir modo → abre desplegable
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('MenuScene').modeOpen === true);
+  await page.waitForTimeout(300);
+  await tapNamed(page, 'MenuScene', 'menu-mode-classic');            // CLÁSICO → Selección unificada
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   expect(await game(page, `(window.__game.sound.context?.state ?? 'running')`)).toBe('running');
   expect(await game(page, 'window.__game.sound.locked')).toBe(false);
   await page.waitForTimeout(900);                                    // the entrance animation
-  await tap(page, 640 + 116, 586);                                   // Continuar
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');
-  await page.waitForTimeout(600);
-  await tap(page, 1072, 618);                                        // ¡A pelear!
+  await tapNamed(page, 'SelectionScene', 'selection-fight');         // ¡A PELEAR! directo
   await page.waitForFunction(() => (window as any).__game.scene.getScene('FightScene').roundSystem?.phase === 'FIGHT', null, { timeout: 30000 });
   await tapNamed(page, 'FightScene', 'fight-pause');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('PauseScene'));
@@ -72,6 +68,9 @@ test('menu → selection → fight → pause → rematch using only taps', async
 test('every menu target is at least TOUCH.MIN_TARGET on a touch screen', async ({ page }) => {
   await bootGame(page);
   await waitMenu(page);
+  expect(await smallTargets(page, 'MenuScene')).toEqual([]);
+  await page.evaluate(() => (window as any).__game.scene.getScene('MenuScene').setModeOpen(true));
+  await page.waitForTimeout(300);
   expect(await smallTargets(page, 'MenuScene')).toEqual([]);
   // Fullscreen button exists on phones.
   expect(await game(page, `!!window.__game.scene.getScene('MenuScene').children.getByName('menu-fullscreen')`)).toBe(true);
@@ -86,6 +85,8 @@ test('every menu target is at least TOUCH.MIN_TARGET on a touch screen', async (
     await page.waitForTimeout(1200);
   };
   await open('SelectionScene');
+  expect(await smallTargets(page, 'SelectionScene')).toEqual([]);
+  await open('SelectionScene', { selectionPhase: 'assist' });
   expect(await smallTargets(page, 'SelectionScene')).toEqual([]);
   await open('SelectionScene', { selectionPhase: 'stage' });
   expect(await smallTargets(page, 'SelectionScene')).toEqual([]);
@@ -108,6 +109,12 @@ test('every menu target is at least TOUCH.MIN_TARGET on a touch screen', async (
   expect(await smallTargets(page, 'StatsScene')).toEqual([]);
   await open('ArcadeScene');
   expect(await smallTargets(page, 'ArcadeScene')).toEqual([]);
+  await open('TournamentScene');
+  expect(await smallTargets(page, 'TournamentScene')).toEqual([]);
+  await page.evaluate(() => (window as any).__game.scene.getScene('TournamentScene').startTournament());
+  await page.waitForTimeout(200);
+  expect(await smallTargets(page, 'TournamentScene')).toEqual([]);
+  await open('ArcadeScene');
   // The arcade can be left with a tap.
   await tapNamed(page, 'ArcadeScene', 'arcade-back');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('MenuScene'));

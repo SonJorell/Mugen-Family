@@ -21,6 +21,8 @@ export class PlayerFighter extends Fighter {
   private wasHeld = { forward: false, back: false };
   /** When light punch and light kick were last pressed, for the throw and breaking a throw. */
   private lastLight = { punch: -Infinity, kick: -Infinity };
+  /** Time (ms) since a jump press that could not come out yet, or null when none is waiting. */
+  private bufferedJumpAge: number | null = null;
   /** Dash asked for this frame by a double tap or the dash key: 'forward', 'back' or null. */
   private dashRequest: 'forward' | 'back' | null = null;
 
@@ -38,11 +40,20 @@ export class PlayerFighter extends Fighter {
     if (this.combatState.state === 'DEFEAT' || this.combatState.state === 'VICTORY') {
       this.velocityX = 0;
       this.bufferedAttack = null;
+      this.bufferedJumpAge = null;
       return;
     }
     const state = this.input.getState();
     this.lastInput = state;
+    // Jump buffer: a press during recovery, a dash or the last moment of a fall still jumps as
+    // soon as the fighter can, instead of being lost.
+    if (state.jump) this.bufferedJumpAge = 0;
+    else if (this.bufferedJumpAge !== null) {
+      this.bufferedJumpAge += delta;
+      if (this.bufferedJumpAge > GAME_CONFIG.JUMP_BUFFER_MS) this.bufferedJumpAge = null;
+    }
     if (this.onLedge) {
+      this.bufferedJumpAge = null;
       const inward = this.ledgeSide < 0 ? !!state.moveRight : !!state.moveLeft;
       const attack = !!(state.lightPunch || state.heavyPunch || state.lightKick || state.heavyKick || state.special);
       if (state.crouch) this.climbLedge(false);
@@ -84,7 +95,8 @@ export class PlayerFighter extends Fighter {
       this.playAnimation('IDLE');
     }
 
-    if (state.jump) {
+    if (this.bufferedJumpAge !== null && this.jumpCount < GAME_CONFIG.MAX_JUMPS) {
+      this.bufferedJumpAge = null;
       this.hurtbox.rect = this.standingHurtbox;
       this.velocityX = (Number(!!state.moveRight) - Number(!!state.moveLeft)) * this.walkSpeed;
       this.jump();
@@ -203,7 +215,8 @@ export class PlayerFighter extends Fighter {
     const back = !!(this.facingRight ? state.moveLeft : state.moveRight);
     for (const [dir, held] of [['forward', forward], ['back', back]] as const) {
       if (held && !this.wasHeld[dir]) {
-        if (state.crouch) this.lastTap[dir] = -Infinity;
+        // Letting go of the newer of ← / → hands control back to the older one: not a tap.
+        if (state.crouch || state.bothHorizontal) this.lastTap[dir] = -Infinity;
         else if (this.motionClock - this.lastTap[dir] <= GAME_CONFIG.DASH.DOUBLE_TAP_MS) {
           this.dashRequest = dir;
           this.lastTap[dir] = -Infinity;

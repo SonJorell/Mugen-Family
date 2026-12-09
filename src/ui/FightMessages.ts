@@ -5,31 +5,23 @@
 import Phaser from 'phaser';
 import { BANNER_STYLES, showBanner } from './EpicBanner';
 import { announce } from '../systems/Announcer';
+import { CLASSIC_VERDICT_MS } from './VictoryCinematic';
 
 export class FightMessages {
   /** In a two-player match the verdict names J1 or J2 instead of victory or defeat. */
   constructor(private readonly scene: Phaser.Scene, private readonly versus = false) {}
 
-  /** The reason lands first (K.O. or time), then the verdict takes over the screen. */
-  /**
-   * The match verdict. `quote` is the winner's victory line («Nombre: frase»), shown as the
-   * caption when a fighter wins.
-   */
-  showResult(winner: 'player' | 'opponent' | 'draw', reason: 'ko' | 'timeout', quote?: string): void {
+  /** Let the K.O. or timer announcement finish before cutting to the winner. */
+  showResult(winner: 'player' | 'opponent' | 'draw', reason: 'ko' | 'timeout', celebrate: () => void): void {
     this.showReason(reason);
-    this.scene.time.delayedCall(1250, () => {
-      if (this.versus && winner !== 'draw') {
-        announce(this.scene, winner === 'player' ? 'p1-wins' : 'p2-wins');
-        showBanner(this.scene, winner === 'player' ? '¡GANA J1!' : '¡GANA J2!', { ...BANNER_STYLES.victory, caption: quote ?? (winner === 'player' ? 'Jugador 1 se lleva el combate' : 'Jugador 2 se lleva el combate'), hold: 2300 });
-      } else if (winner === 'draw') {
+    this.scene.time.delayedCall(CLASSIC_VERDICT_MS, () => {
+      if (winner === 'draw') {
         announce(this.scene, 'draw');
         showBanner(this.scene, 'EMPATE', { ...BANNER_STYLES.draw, caption: 'Nadie cede terreno', hold: 2300 });
-      } else if (winner === 'player') {
-        announce(this.scene, 'victory');
-        showBanner(this.scene, '¡VICTORIA!', { ...BANNER_STYLES.victory, caption: quote ?? '¡Ganaste el combate!', hold: 2300 });
       } else {
-        announce(this.scene, 'defeat');
-        showBanner(this.scene, 'DERROTA', { ...BANNER_STYLES.defeat, caption: quote ?? 'Gana el rival', hold: 2300 });
+        const won = winner === 'player';
+        announce(this.scene, this.versus ? (won ? 'p1-wins' : 'p2-wins') : (won ? 'victory' : 'defeat'));
+        celebrate();
       }
     });
   }

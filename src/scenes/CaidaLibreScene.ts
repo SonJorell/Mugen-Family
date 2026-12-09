@@ -18,7 +18,7 @@ import { FighterController, ImpactEvent } from '../systems/FighterController';
 import { PhysicsSystem } from '../systems/PhysicsSystem';
 import { ComboTracker } from '../systems/ComboTracker';
 import { FighterVoice } from '../systems/FighterVoice';
-import { GameAudio } from '../systems/GameAudio';
+import { GameAudio, JukeboxTrack, normalizeJukeboxTrack } from '../systems/GameAudio';
 import { announce } from '../systems/Announcer';
 import { recordCaidaMatch } from '../systems/Stats';
 import { orientationBlocked, toggleFullscreen } from '../systems/MobileShell';
@@ -29,9 +29,10 @@ import { HitEffects } from '../systems/HitEffects';
 import { ImpactEffects } from '../ui/ImpactEffects';
 import { CombatJuice } from '../ui/CombatJuice';
 import { ComboDisplay } from '../ui/ComboDisplay';
-import { ArenaSlot, PlatformArena, showArenaToast } from '../ui/PlatformArena';
+import { ArenaSlot, PlatformArena, platformBackdropKey, preloadPlatformBackdrop, showArenaToast } from '../ui/PlatformArena';
 import { TouchControls, isTouchDevice } from '../ui/TouchControls';
 import { BANNER_STYLES, showBanner } from '../ui/EpicBanner';
+import { showVictoryCinematic, VICTORY_SHOT_MS } from '../ui/VictoryCinematic';
 import { showRematchBar } from '../ui/RematchBar';
 import { preloadFighters } from '../ui/FighterLoading';
 import { DEFAULT_TRAINING, TrainingOptions } from '../ui/TrainingOverlay';
@@ -42,7 +43,8 @@ import { LanClient } from '../net/LanClient';
 import { NetConfig, NetHost, snapFighter } from '../net/NetHost';
 import { platformBot } from '../net/RemoteInput';
 import { CompletoItem } from '../combat/CompletoItem';
-import { ArenaPickups } from '../combat/ArenaPickups';
+import { ArenaPickups, MARKET_ITEMS, preloadPickupTextures, showSteam } from '../combat/ArenaPickups';
+import { isPetKind, petDamage, PetAssists, preloadPets } from '../combat/PetAssists';
 import { SuperMove } from '../combat/SuperMove';
 
 /** Who drives a slot: keyboard (and pad and touch) of J1 or J2, an extra gamepad, the CPU, or a practice dummy. */
@@ -63,6 +65,7 @@ export interface CaidaLibreData {
   /** Network match (NET-LAN): this browser is the host; 'remote' seats are guests' buttons. */
   net?: NetConfig;
   stageIndex?: number;
+  musicTrack?: JukeboxTrack;
   manifest?: unknown;
 }
 
@@ -97,9 +100,11 @@ export function buildSlots(rules: MatchRules, mode: GameMode, player: FighterCho
 const NO_KEYS = Object.fromEntries(REMAPPABLE.map(action => [action, []])) as unknown as KeyBindings;
 
 export class CaidaLibreScene extends Phaser.Scene {
+  private pets!: PetAssists;
   private rules: MatchRules = normalizeRules({ kind: 'caidaLibre' });
   private mode: GameMode = 'cpu';
   private difficulty: CpuDifficulty = 'normal';
+  private musicTrack: JukeboxTrack = 'auto';
   private cpuSeed?: number;
   private playerChoice = normalizeChoice();
   private opponentChoice = normalizeChoice(undefined, 'amethyst');
@@ -147,6 +152,7 @@ export class CaidaLibreScene extends Phaser.Scene {
     this.rules = normalizeRules({ ...(data?.rules ?? {}), kind: 'caidaLibre' });
     this.mode = normalizeMode(data?.mode);
     this.difficulty = normalizeDifficulty(data?.difficulty);
+    this.musicTrack = normalizeJukeboxTrack(data?.musicTrack);
     this.cpuSeed = data?.cpuSeed;
     this.playerChoice = normalizeChoice(data?.playerChoice);
     this.opponentChoice = normalizeChoice(data?.opponentChoice, 'amethyst');
@@ -168,13 +174,16 @@ export class CaidaLibreScene extends Phaser.Scene {
 
   /** Every fighter of the match downloads before the fight starts, behind the loading screen (MOB-01). */
   preload(): void {
+    if (effectiveItemMode(this.rules) === 'all') preloadPets(this);
+    if (effectiveItemMode(this.rules) === 'all') preloadPickupTextures(this);
+    preloadPlatformBackdrop(this, platformMap(this.rules.map));
     preloadFighters(this, this.setups.map(s => s.characterId));
   }
 
   create(): void {
     isolateSceneKeyboard(this);
     const audio = GameAudio.for(this);
-    audio.play('music-fight');
+    audio.playFight(this.musicTrack);
     this.events.on(Phaser.Scenes.Events.PAUSE, audio.pause, audio);
     this.events.on(Phaser.Scenes.Events.RESUME, audio.resume, audio);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -187,7 +196,7 @@ export class CaidaLibreScene extends Phaser.Scene {
 
     if (this.net && LanClient.active) this.netHost = new NetHost(this, LanClient.active, this.net.seats, slot => this.onNetLeft(slot));
     this.world = new PlatformWorld(platformMap(this.rules.map));
-    this.backdropKey = (GAME_CONFIG.STAGES.find(stage => stage.id === this.world.map.backdrop) ?? GAME_CONFIG.STAGES[0]).textureKey;
+    this.backdropKey = platformBackdropKey(this.world.map);
     this.arena = new PlatformArena(this, this.world);
     this.createFighters();
     this.createSystems();
@@ -206,7 +215,8 @@ export class CaidaLibreScene extends Phaser.Scene {
       const name = keyNameFromCode(event.keyCode, Phaser.Input.Keyboard.KeyCodes as unknown as Record<string, number>);
       return !name || !p2Keys.has(name);
     };
-    this.touchControls = isTouchDevice(this.game) ? new TouchControls(this, hideOnKey, this.device) : null;
+    const hasLocalP1 = this.setups.some(s => s.control === 'p1');
+    this.touchControls = isTouchDevice(this.game) && hasLocalP1 ? new TouchControls(this, hideOnKey, this.device) : null;
     // Each fighter's art is processed once; every seat gets its own alias, so two seats can be the same fighter.
     for (const id of new Set(this.setups.map(s => s.characterId))) createCharacterLoader(this, getManifest(this, id));
 
@@ -261,13 +271,18 @@ export class CaidaLibreScene extends Phaser.Scene {
     this.juice = new CombatJuice(this);
     this.fighters.forEach(f => this.juice.register(f));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.impacts.destroy(); this.juice.destroy(); this.comboDisplay?.destroy(); this.completo?.destroy(); this.pickups?.destroy();
+      this.impacts.destroy(); this.juice.destroy(); this.comboDisplay?.destroy(); this.completo?.destroy(); this.pickups?.destroy(); this.pets?.destroy();
     });
     this.superMove = new SuperMove(this, f => rosterEntry(f.characterId), () => this.backdropKey);
     this.controller.onSuperHit = (attacker, defender) => {
+      this.pets.clear();
       if (this.phase !== 'fight') return;
       this.combos.reset(); this.comboDisplay.clear();
       this.netHost?.event({ k: 'combo-clear', x: 0, y: 0 });
+      if (attacker.stats.special === 'broom' && this.cache.audio.exists('sfx-pan-clang')) {
+        this.sound.play('sfx-pan-clang', { volume: 0.78 });
+        this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'sfx-pan-clang' });
+      }
       this.superMove.start(attacker, defender);
       this.netHost?.update(0, () => this.netSnapshot(), true);
     };
@@ -299,19 +314,52 @@ export class CaidaLibreScene extends Phaser.Scene {
       showArenaToast(this, `¡COMPLETO DE ${name}!`, 'Pulsa O / SP en tierra', C.primary);
     };
     this.pickups = new ArenaPickups(this, this.world, itemsMode === 'all');
-    this.pickups.onCollect = (fighter, kind, x, y) => {
-      this.impacts.spawn(x, y, kind === 'empanada' ? 'block' : 'parry', true, false);
-      if (kind === 'empanada') {
+    this.pickups.canHit = (owner, victim) => owner === victim || !this.sameTeam(owner, victim);
+    this.pets = new PetAssists(this, owner => this.alive().filter(f => f !== owner && !this.sameTeam(f, owner)),
+      (owner, victim, pet, fromRight) => {
+        const result = victim.receiveHit(petDamage[pet].smash, 12, 0, false, fromRight);
+        if (result === 'hit') this.pickups.onHazardHit?.(owner, victim);
+        if (result === 'ignored') return;
+        const effect = result === 'hit' ? 'heavy' : result === 'blocked' ? 'block' : 'parry';
+        this.impacts.spawn(victim.x, victim.y - 65, effect, victim.facingRight, false);
+        this.netHost?.event({ k: 'hit', x: victim.x, y: victim.y - 65, s: effect });
+      });
+    this.pets.onClash = (_aOwner, _bOwner, _aPet, _bPet, cx, cy) => {
+      if (this.cache.audio.exists('hit-special')) this.sound.play('hit-special', { volume: 0.72 });
+      if (this.cache.audio.exists('hit-block')) this.sound.play('hit-block', { volume: 0.75, detune: 450 });
+      this.netHost?.event({ k: 'assist-clash', x: Math.round(cx), y: Math.round(cy) });
+      showArenaToast(this, '¡CHOQUE DE REFUERZOS!', 'Se anularon mutuamente', C.gold, 1100);
+    };
+    this.pickups.onHazardHit = (owner, victim) => {
+      const victimSlot = this.fighters.indexOf(victim), slot = this.fighters.indexOf(owner);
+      this.lastAttacker[victimSlot] = owner === victim || this.sameTeam(owner, victim) ? null : {slot, ageMs: 0};
+    };
+    this.pickups.onSteam = (x, y) => {
+      showSteam(this, x, y);
+      if (this.cache.audio.exists('sfx-olla-steam')) this.sound.play('sfx-olla-steam', { volume: 0.78 });
+      this.netHost?.event({ k: 'steam', x, y });
+    };
+    this.pickups.onCollect = (fighter, kind, x, y, caption) => {
+      if (isPetKind(kind)) {
+        this.pets.summon(kind, fighter);
+        this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'sfx-pet-bark' });
+      } else if (kind === 'trompo') {
+        if (this.cache.audio.exists('sfx-trompo-whir')) this.sound.play('sfx-trompo-whir', { volume: 0.76 });
+        this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'sfx-trompo-whir' });
+      } else if (kind === 'olla') {
+        if (this.cache.audio.exists('sfx-olla-steam')) this.sound.play('sfx-olla-steam', { volume: 0.45, detune: 350 });
+        this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'sfx-olla-steam' });
+      } else if (kind === 'empanada') {
         if (this.cache.audio.exists('menu-move')) this.sound.play('menu-move', { volume: 0.85, detune: 550 });
         this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'menu-move' });
       } else {
         if (this.cache.audio.exists('hit-special')) this.sound.play('hit-special', { volume: 0.55, detune: 520 });
         this.netHost?.event({ k: 'sfx', x: 0, y: 0, s: 'hit-special' });
       }
+      this.impacts.spawn(x, y, kind === 'empanada' ? 'block' : 'parry', true, false);
       const name = rosterEntry(fighter.characterId).name.toUpperCase();
-      const title = kind === 'empanada' ? `EMPANADA · ${name}` : `ENERGÉTICA · ${name}`;
-      const caption = kind === 'empanada' ? '−25% daño' : '+25% vel y daño (8 s)';
-      const accent = kind === 'empanada' ? 0x6ef293 : 0x45e8ff;
+      const title = MARKET_ITEMS[kind].name.toUpperCase() + ' · ' + name;
+      const accent = MARKET_ITEMS[kind].color;
       this.netHost?.event({ k: 'toast', x: accent, y: 0, s: title, c: caption });
       showArenaToast(this, title, caption, accent, 1250);
     };
@@ -481,35 +529,32 @@ export class CaidaLibreScene extends Phaser.Scene {
     this.completo?.hide();
     this.pickups?.clear();
     this.phase = 'end';
+    this.pets.clear();
     this.winner = winner;
     this.hitstopMs = 0;
     this.combos.reset();
     this.comboDisplay.end(0); this.comboDisplay.end(1);
-    if (this.mode !== 'training') {
+    const anyHuman = this.slots.some(s => s.control !== 'cpu' && s.control !== 'dummy');
+    if (this.mode !== 'training' && anyHuman) {
       const p1Won = this.rules.teams
         ? (this.winnerTeam !== null && this.slots[0]?.team === this.winnerTeam)
         : winner === 0;
       recordCaidaMatch(p1Won, this.kos[0] ?? 0, this.completosBroken[0] ?? 0, Boolean(this.net));
     }
     if (timeout) announce(this, 'time');
-    this.time.delayedCall(timeout ? 1000 : 300, () => {
+    const verdictDelay = timeout ? 1000 : 300;
+    this.time.delayedCall(verdictDelay, () => {
       if (winner === null) {
         announce(this, 'draw');
         showBanner(this, 'EMPATE', { ...BANNER_STYLES.draw, caption: 'Nadie cae', hold: 2300 });
         return;
       }
-      if (this.rules.teams && this.winnerTeam !== null) {
-        const teamName = this.winnerTeam === 0 ? 'EQUIPO AZUL' : 'EQUIPO ROJO';
-        const p1Team = this.slots[0]?.team;
-        announce(this, p1Team === this.winnerTeam ? 'victory' : 'defeat');
-        showBanner(this, `¡GANA ${teamName}!`, { ...BANNER_STYLES.victory, hold: 2300 });
-        this.time.delayedCall(VOICE_RESULT_DELAY_MS, () => this.slots[winner].fighter.voice?.say('victory'));
-        return;
-      }
-      const slot = this.slots[winner], entry = rosterEntry(slot.characterId);
-      const humanWon = slot.control !== 'cpu' && slot.control !== 'dummy';
+      const slot = this.slots[winner], team = this.winnerTeam;
+      const humanWon = !anyHuman ? true : (team === null ? slot.control !== 'cpu' && slot.control !== 'dummy' : this.slots[0].team === team);
       announce(this, humanWon ? 'victory' : 'defeat');
-      showBanner(this, `¡GANA ${entry.name.toUpperCase()}!`, { ...BANNER_STYLES.victory, caption: `${slot.tag} · ${entry.name}: «${entry.victoryQuote}»`, hold: 2300 });
+      showVictoryCinematic(this, slot.characterId, slot.fighter.sprite, this.backdropKey,
+        team === null ? 'VICTORIA · ' + slot.tag : (team === 0 ? 'GANA EQUIPO AZUL' : 'GANA EQUIPO ROJO'),
+        team === null ? C.gold : (team === 0 ? 0x38b6ff : 0xff4d4d));
       this.time.delayedCall(VOICE_RESULT_DELAY_MS, () => slot.fighter.voice?.say('victory'));
     });
     this.fighters.forEach((f, i) => { if (this.match.stocks[i] > 0) f.finishRound(i === winner ? 'VICTORY' : 'IDLE'); });
@@ -523,8 +568,10 @@ export class CaidaLibreScene extends Phaser.Scene {
       });
     } else {
       const p1Kos = this.kos[0] ?? 0, p1Comp = this.completosBroken[0] ?? 0;
-      const summary = `J1: ${p1Kos} K.O.${p1Comp ? ` · ${p1Comp} Completo${p1Comp === 1 ? '' : 's'}` : ''}`;
-      this.time.delayedCall(1100, () => showRematchBar(this, {
+      const summary = anyHuman
+        ? `J1: ${p1Kos} K.O.${p1Comp ? ` · ${p1Comp} Completo${p1Comp === 1 ? '' : 's'}` : ''}`
+        : 'Exhibición CPU vs CPU';
+      this.time.delayedCall(winner === null ? 1100 : verdictDelay + VICTORY_SHOT_MS, () => showRematchBar(this, {
         summary,
         autoMenuMs: 4200,
         onRematch: () => this.scene.start('CaidaLibreScene', this.getMatchData()),
@@ -547,9 +594,12 @@ export class CaidaLibreScene extends Phaser.Scene {
       superInfo: this.superMove?.syncState(f => this.fighters.indexOf(f)) ?? null,
       item: this.completo?.snapshot() ?? null,
       pickups: this.pickups?.snapshot() ?? [],
+      pets: this.pets?.snapshot(),
       worldTime: Number(this.world.time.toFixed(3)),
       kos: [...this.kos],
       winner: this.phase === 'end' ? (this.winner === null ? null : this.slots[this.winner].tag) : undefined,
+      winnerSlot: this.phase === 'end' ? this.winner ?? undefined : undefined,
+      winnerTeam: this.phase === 'end' ? this.winnerTeam ?? undefined : undefined,
     };
   }
 
@@ -613,10 +663,14 @@ export class CaidaLibreScene extends Phaser.Scene {
     this.arena.updateMovingPlatforms();
     this.faceNearest();
     const completoTarget = this.completo.active ? { x: this.completo.x, y: this.completo.y } : null;
+    const hazards = this.pickups.activeHazards();
     for (const fighter of alive) {
       if (fighter instanceof ComputerOpponent) {
         const target = this.targetFor(fighter);
-        if (target) fighter.think(delta, target, completoTarget);
+        if (target) {
+          const pickup = this.pickups.bestPickupFor(fighter.x, fighter.y, fighter.percent);
+          fighter.think(delta, target, completoTarget, { hazards, pickup });
+        }
       }
       fighter.update(delta);
     }
@@ -628,6 +682,7 @@ export class CaidaLibreScene extends Phaser.Scene {
     if (!this.superMove.active) {
       this.completo.update(delta, alive);
       this.pickups.update(delta, alive);
+      this.pets.update(delta);
     }
     this.match.update();
     this.combos.update();

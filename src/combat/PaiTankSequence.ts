@@ -12,7 +12,7 @@ export const PAI_TANK_BEATS = [
 
 const span = (t: number, a: number, b: number) => Phaser.Math.Clamp((t - a) / (b - a), 0, 1);
 const mix = Phaser.Math.Linear;
-const ease = Phaser.Math.Easing.Cubic.Out;
+const smooth = Phaser.Math.Easing.Sine.InOut;
 
 /** Barrida confirmada, llegada del tanque, disparo y explosión sobre un único reloj de combate. */
 export class PaiTankSequence implements SuperSequence {
@@ -110,10 +110,11 @@ export class PaiTankSequence implements SuperSequence {
   }
 
   render(t: number, damage: number, reduced: boolean): void {
-    const slide = span(t, 720, 1280), approach = span(t, 1650, 2630);
+    const slide = span(t, 720, 1280), approach = span(t, 1940, 2630);
     const exit = span(t, 4070, 5030), shell = span(t, 2850, 3230);
     const blast = span(t, 3230, 4030), intro = 1 - span(t, 440, 720);
-    const startX = 245, targetX = 990, slideX = mix(startX, targetX - 98, ease(slide));
+    const startX = 245, targetX = 990;
+    const slideX = mix(startX, targetX - 98, smooth(slide));
     this.progress.setDisplaySize(720 * t / PAI_TANK_DURATION, 4);
     const hits = PAI_TANK_BEATS.filter(b => b.at <= t).length;
     this.counter.setText(hits + (hits === 1 ? ' impacto' : ' impactos') + ' · ' + damage + ' de daño');
@@ -123,44 +124,47 @@ export class PaiTankSequence implements SuperSequence {
     this.portrait.setVisible(intro > 0).setAlpha(intro);
     this.title.setVisible(intro > 0).setAlpha(intro);
 
-    const casterVisible = t >= 700 && t < 1940 || t >= 5150;
-    this.caster.setVisible(casterVisible).setAlpha(t >= 5150 ? span(t, 5150, 5310) : 1);
+    const casterVisible = t < 2010 || t >= 4960;
+    this.caster.setVisible(casterVisible).setAlpha(1);
     if (t < 1280) {
-      this.pose(this.caster, 'pai', 'SUPER_SLIDE', slide);
-      this.caster.setPosition(this.x(slideX), this.floor - Math.sin(slide * Math.PI) * 10).setFlipX(this.ctx.fromRight);
-    } else if (t < 1940) {
-      const retreat = span(t,1440,1940);
-      this.pose(this.caster, 'pai', retreat ? 'DASH' : 'LANDING', retreat || span(t,1280,1440));
-      this.caster.setPosition(this.x(mix(slideX,-140,retreat**1.4)), this.floor).setFlipX(retreat ? !this.ctx.fromRight : this.ctx.fromRight);
-    } else if (t >= 5150) {
-      this.pose(this.caster, 'pai', 'CELEBRATE', span(t, 5150, 6199));
-      this.caster.setPosition(this.x(startX), this.floor).setFlipX(this.ctx.fromRight);
+      this.pose(this.caster, 'pai', t < 650 ? 'CROUCH' : 'SUPER_SLIDE', t < 650 ? span(t,340,650)*.6 : slide);
+      this.caster.setPosition(this.x(slideX), this.floor - Math.sin(slide * Math.PI) * 8).setFlipX(this.ctx.fromRight);
+    } else if (t < 2010) {
+      const retreat = span(t,1480,2010);
+      this.pose(this.caster, 'pai', retreat ? 'DASH' : 'LANDING', retreat ? (retreat*2.6)%1 : span(t,1280,1480));
+      this.caster.setPosition(this.x(mix(slideX,-130,smooth(retreat))), this.floor-4*Math.sin(retreat*5*Math.PI)**2)
+        .setFlipX(retreat ? !this.ctx.fromRight : this.ctx.fromRight);
+    } else if (t >= 4960) {
+      const entry = span(t,4960,5520);
+      this.pose(this.caster, 'pai', entry < 1 ? 'WALK_FORWARD' : 'CELEBRATE', entry < 1 ? (entry*2)%1 : span(t,5520,6120));
+      this.caster.setPosition(this.x(mix(-100,startX,smooth(entry))),this.floor).setFlipX(this.ctx.fromRight);
     }
 
-    const tankX = mix(-360, 608, Phaser.Math.Easing.Sine.InOut(approach));
-    const recoil = span(t,2850,3090), kick = Math.sin(Math.PI*recoil**.52)*(1-recoil);
-    const tankPosition = (t < 4070 ? tankX : mix(608, 1600, exit**1.4)) - kick*30;
+    const brake = span(t,2460,2730);
+    const tankX = mix(-360, 608, smooth(approach)) + 9*Math.sin(Math.PI*brake);
+    const recoil = span(t,2850,3170), kick = Math.sin(2.2*Math.PI*recoil)*Math.exp(-4*recoil);
+    const tankPosition = (t < 4070 ? tankX : mix(608, -370, smooth(exit))) - kick*30;
     const vibration = Math.sin(approach*Math.PI) + Math.sin(exit*Math.PI);
-    this.tank.setVisible(t >= 1550 && t < 5200).setAlpha(t >= 4070 ? 1 - span(t, 4800, 5190) : 1)
+    this.tank.setVisible(t >= 2010 && t < 5030).setAlpha(1)
       .setPosition(this.x(tankPosition), this.floor - (reduced ? 0 : vibration*Math.abs(Math.sin(t/51))*5))
       .setAngle(this.direction*(reduced ? 0 : -3*kick + vibration*Math.sin(t/67)*.8))
       .setFlipX(this.ctx.fromRight);
-    const trip = span(t,1070,1500), flight = span(t,3230,3980), bounce = span(t,3980,4280);
-    const victimX = targetX + 119*flight + 16*bounce;
+    const trip = span(t,1180,1530), flight = span(t,3230,3980), bounce = span(t,3980,4280);
+    const victimX = targetX + 119*(1-(1-flight)**1.4) + 16*smooth(bounce);
     const victimY = this.floor - Math.sin(trip*Math.PI)*52 - Math.sin(flight*Math.PI)*166 - Math.sin(bounce*Math.PI)*26;
     this.victim.setPosition(this.x(victimX), victimY).setFlipX(!this.ctx.fromRight)
       .setAngle(this.direction*(Math.sin(trip*Math.PI)*14+Math.sin(flight*Math.PI)*24));
-    if (t < 1080) this.pose(this.victim, this.ctx.defenderId, 'HIT_REACTION', span(t, 0, 1080));
+    if (t < 1180) this.pose(this.victim, this.ctx.defenderId, 'HIT_REACTION', span(t, 0, 1180));
     else if (t < 3230) this.pose(this.victim, this.ctx.defenderId, 'KNOCKDOWN', trip);
-    else if (t < 3880) this.pose(this.victim, this.ctx.defenderId, 'HIT_REACTION', span(t, 3230, 3880));
-    else if (t < 5350) this.pose(this.victim, this.ctx.defenderId, 'KNOCKDOWN', 1);
+    else if (t < 3490) this.pose(this.victim, this.ctx.defenderId, 'HIT_REACTION', span(t, 3230, 3490));
+    else if (t < 5350) this.pose(this.victim, this.ctx.defenderId, 'KNOCKDOWN', span(t,3490,3980));
     else this.pose(this.victim, this.ctx.defenderId,
       this.ctx.defender.currentHealth <= 0 ? 'DEFEAT' : 'GET_UP', span(t, 5350, 6199));
 
     this.world.setPosition(0, reduced ? 0 : blast > 0 && blast < 1 ? Math.sin(t / 13) * (1 - blast) * 9 : 0);
     this.shadows.clear().fillStyle(0x050b10, 0.32).fillEllipse(this.x(victimX), this.floor, 165, 21);
     if (casterVisible) this.shadows.fillEllipse(this.caster.x, this.floor, 150, 22);
-    if (t >= 1550 && t < 5200) this.shadows.fillStyle(0x050b10, 0.32)
+    if (this.tank.visible) this.shadows.fillStyle(0x050b10, 0.32)
       .fillEllipse(this.x(tankPosition), this.floor + 3, 560, 26);
 
     const g = this.effects.clear();
@@ -176,7 +180,7 @@ export class PaiTankSequence implements SuperSequence {
         .setScale((reduced ? .75 : .96)+.12*span(t,3230,4300));
     });
     if (t > 800 && t < 1360) {
-      const impact = Math.max(0, 1 - Math.abs(t - 1080) / 280);
+      const impact = Math.max(0, 1 - Math.abs(t - 1180) / 180);
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI / 4, r = 45 + (1 - impact) * 70;
         g.lineStyle(3, i % 2 ? 0xbfe9ff : 0xffffff, impact)
@@ -217,7 +221,7 @@ export class PaiTankSequence implements SuperSequence {
       }
     }
     // Green victory can appears in Pai's hand at the end of the sequence.
-    if (t >= 5480) {
+    if (t >= 5740) {
       const x = this.x(startX + this.direction * 50), y = this.floor - 180;
       g.fillStyle(0x78d844).fillRoundedRect(x - 9, y - 19, 19, 35, 4);
       g.fillStyle(0x192c20).fillRect(x - 9, y - 12, 19, 6);

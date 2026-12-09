@@ -14,6 +14,8 @@ export interface RematchActions {
   onRematch: () => void;
   onSelect: () => void;
   onMenu: () => void;
+  /** Optional slow-motion K.O. replay callback; pauses auto-menu timer until `resume()` fires. */
+  onReplay?: (resume: () => void) => void;
   /** Optional short summary line shown above the buttons (e.g. «2 – 0 · K.O.»). */
   summary?: string;
   /** Auto-return delay (ms) if the player presses nothing (keeps arcade/test flow brisk). */
@@ -30,6 +32,7 @@ export function showRematchBar(scene: Phaser.Scene, actions: RematchActions): { 
   const autoMs = actions.autoMenuMs ?? 4200;
   const container = scene.add.container(0, 0).setScrollFactor(0).setDepth(240).setName('rematch-bar');
   let done = false;
+  let paused = false;
   let remainingMs = autoMs;
 
   const finish = (cb: () => void) => {
@@ -42,7 +45,8 @@ export function showRematchBar(scene: Phaser.Scene, actions: RematchActions): { 
 
   const panelH = touch ? 132 : 112;
   const panelY = GAME_CONFIG.HEIGHT - panelH / 2 - 14;
-  const panelW = touch ? 1020 : 880;
+  const hasReplay = !!actions.onReplay;
+  const panelW = touch ? (hasReplay ? 1140 : 1020) : (hasReplay ? 1020 : 880);
   hardShadow(scene, W / 2, panelY, panelW, panelH, 6).forEach(s => container.add(s));
   container.add(scene.add.rectangle(W / 2, panelY, panelW, panelH, C.ink, 0.92).setStrokeStyle(2, C.gold, 0.9));
   container.add(scene.add.rectangle(W / 2, panelY - panelH / 2 + 3, panelW - 4, 5, C.primary, 1));
@@ -60,10 +64,24 @@ export function showRematchBar(scene: Phaser.Scene, actions: RematchActions): { 
 
   const btnH = touch ? GAME_CONFIG.TOUCH.MIN_TARGET : 50;
   const btnY = panelY + (touch ? 14 : 16);
+  const triggerReplay = () => {
+    if (done || paused || !actions.onReplay) return;
+    paused = true;
+    container.setVisible(false);
+    playUiSound(scene, 'menu-whoosh', 0.45);
+    actions.onReplay(() => {
+      if (done) return;
+      paused = false;
+      remainingMs = Math.max(remainingMs, 3500);
+      refreshCountdown();
+      container.setVisible(true);
+    });
+  };
   const defs: { w: number; label: string; name: string; primary?: boolean; action: () => void }[] = [
-    { w: touch ? 310 : 260, label: 'REVANCHA (Enter)', name: 'rematch-again', primary: true, action: () => finish(actions.onRematch) },
-    { w: touch ? 340 : 280, label: 'Cambiar luchadores', name: 'rematch-select', action: () => finish(actions.onSelect) },
-    { w: touch ? 240 : 200, label: 'Menú (Esc)', name: 'rematch-menu', action: () => finish(actions.onMenu) },
+    { w: touch ? 280 : 244, label: 'REVANCHA (Enter)', name: 'rematch-again', primary: true, action: () => finish(actions.onRematch) },
+    ...(actions.onReplay ? [{ w: touch ? 236 : 210, label: '↻ Repetir K.O. (R)', name: 'rematch-replay', action: triggerReplay }] : []),
+    { w: touch ? 290 : 254, label: 'Cambiar luchadores', name: 'rematch-select', action: () => finish(actions.onSelect) },
+    { w: touch ? 210 : 186, label: 'Menú (Esc)', name: 'rematch-menu', action: () => finish(actions.onMenu) },
   ];
   const gap = 18;
   const totalW = defs.reduce((s, d) => s + d.w, 0) + gap * (defs.length - 1);
@@ -88,8 +106,9 @@ export function showRematchBar(scene: Phaser.Scene, actions: RematchActions): { 
 
   // Keyboard shortcuts while the rematch bar is open
   const onKey = (event: KeyboardEvent) => {
-    if (done || event.repeat) return;
+    if (done || paused || event.repeat) return;
     if (event.code === 'Enter' || event.code === 'Space') { event.preventDefault(); finish(actions.onRematch); }
+    else if (event.code === 'KeyR' && actions.onReplay) { event.preventDefault(); triggerReplay(); }
     else if (event.code === 'Escape') { event.preventDefault(); finish(actions.onMenu); }
   };
   scene.input.keyboard?.on('keydown', onKey);
@@ -104,6 +123,7 @@ export function showRematchBar(scene: Phaser.Scene, actions: RematchActions): { 
     delay: 250,
     loop: true,
     callback: () => {
+      if (paused) return;
       remainingMs -= 250;
       if (remainingMs <= 0) { finish(actions.onMenu); return; }
       refreshCountdown();

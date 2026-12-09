@@ -95,23 +95,32 @@ test('arcade: pick a fighter, climb a ladder of rising difficulty, continue afte
   await page.waitForFunction(() => (window as any).__game.scene.isActive('MenuScene'));
 });
 
-test('arcade keeps all fighter cards and the ladder start button within the playable screen', async ({ page }) => {
+test('arcade keeps all fighter cards, Arica route map and the ladder start button within the playable screen', async ({ page }) => {
   await openArcade(page);
   const bounds = () => page.evaluate(() => (window as any).__game.scene.getScene('ArcadeScene').content.list
-    // Fighter cards only (the «Menú» and «Cambiar color» buttons are named arcade-…).
+    // Fighter tiles only (the buttons and map are named arcade-…).
     .filter((c: any) => c.input?.enabled && !c.name?.startsWith('arcade-')).map((c: any) => {
       const b = c.getBounds(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
     }));
   const cards = await bounds(); expect(cards).toHaveLength(7);
   for (const b of cards) { expect(b.left).toBeGreaterThanOrEqual(24); expect(b.right).toBeLessThanOrEqual(1256); }
-  // Portraits and power descriptions stay inside their own fighter cards without overlapping neighbours.
-  const pickFit = await page.evaluate(() => {
-    const list = (window as any).__game.scene.getScene('ArcadeScene').content.list;
-    const rects = list.filter((c: any) => c.input?.enabled).map((c: any) => c.getBounds());
-    const portraits = list.filter((c: any) => c.type === 'Image').map((c: any) => c.getBounds());
-    return portraits.every((p: any, i: number) => p.left >= rects[i].left - 2 && p.right <= rects[i].right + 2);
+  // The illustrated Arica map is visible in the right panel and updates the route dynamically per fighter.
+  const routeCheck = await page.evaluate(() => {
+    const s = (window as any).__game.scene.getScene('ArcadeScene');
+    const map = s.content.getByName('arcade-map');
+    const mb = map ? map.getBounds() : null;
+    const tilinRoute = s.getPreviewLadder().map((st: any) => `${st.opponent.characterId}@${st.stageIndex}`);
+    return { hasMap: !!mb && mb.width >= 600 && mb.height >= 400, tilinRoute };
   });
-  expect(pickFit).toBe(true);
+  expect(routeCheck.hasMap).toBe(true);
+  await page.keyboard.press('ArrowRight'); // César
+  const cesarRoute = await page.evaluate(() =>
+    (window as any).__game.scene.getScene('ArcadeScene').getPreviewLadder().map((st: any) => `${st.opponent.characterId}@${st.stageIndex}`),
+  );
+  expect(cesarRoute).not.toEqual(routeCheck.tilinRoute);
+  expect(cesarRoute[0]).toMatch(/^tilin@/);
+  expect(cesarRoute[cesarRoute.length - 1]).toBe('tilin@0'); // Final boss crowns El Morro (stage 0)
+  await page.keyboard.press('ArrowLeft'); // Back to Tilin
   await page.keyboard.press('Enter');
   const fight = await page.evaluate(() => {
     const b = (window as any).__game.scene.getScene('ArcadeScene').content.getByName('arcade-fight').getBounds();
@@ -154,4 +163,21 @@ test('arcade: a real best-of-3 knockout returns to the ladder, and the pause kee
   }
   await page.waitForFunction(() => (window as any).__game.scene.isActive('ArcadeScene'), null, { timeout: 15000 });
   expect(await arcade(page)).toMatchObject({ view: 'ladder', run: { step: 1 } });
+});
+
+test('survival mode: M switches Arcade into endless streak mode and saves best streak on loss', async ({ page }) => {
+  await openArcade(page);
+  await page.evaluate(() => localStorage.removeItem('fighter-stats'));
+  await page.keyboard.press('KeyM');
+  expect(await page.evaluate(() => (window as any).__game.scene.getScene('ArcadeScene').survival)).toBe(true);
+  await page.keyboard.press('Enter');
+  expect(await arcade(page)).toMatchObject({ view: 'ladder', run: { step: 0, survival: true } });
+  await page.keyboard.press('Enter');
+  await finishFight(page, 'player');
+  expect(await arcade(page)).toMatchObject({ view: 'ladder', run: { step: 1, survival: true } });
+  await page.keyboard.press('Enter');
+  await finishFight(page, 'opponent');
+  expect(await arcade(page)).toMatchObject({ view: 'continue', run: { step: 1, survival: true } });
+  const best = await page.evaluate(() => JSON.parse(localStorage.getItem('fighter-stats') ?? '{}').survivalBest);
+  expect(best).toEqual({ streak: 1, fighter: 'tilin' });
 });

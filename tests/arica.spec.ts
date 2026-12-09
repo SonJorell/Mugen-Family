@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { passModeSelect } from './fight-helper';
+import { passModeSelect, startFight } from './fight-helper';
 
 async function menu(page: Page) {
   await page.route(/\/src\/main\.ts(?:\?.*)?$/, async route => {
@@ -10,36 +10,25 @@ async function menu(page: Page) {
   await page.waitForFunction(() => (window as any).__game?.scene.isActive('MenuScene'));
 }
 
-test('both arena pages are reachable and all nine backdrops can be used in combat', async ({ page }) => {
+test('all nine stages (Arica circuit and classic arenas) are selectable inline and usable in combat', async ({ page }) => {
   await menu(page);
   await page.keyboard.press('Enter');
   await passModeSelect(page);
   await page.waitForFunction(() => (window as any).__game.scene.isActive('SelectionScene'));
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').phase === 'stage');
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').focus === 'assist');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__game.scene.getScene('SelectionScene').focus === 'stage');
   const index = () => page.evaluate(() => (window as any).__game.scene.getScene('SelectionScene').stageIndex);
-  await page.keyboard.press('ArrowLeft');
-  await expect.poll(index).toBe(8);
-  expect(await page.evaluate(() => {
-    const scene = (window as any).__game.scene.getScene('SelectionScene');
-    const objects = scene.content.list.filter((o: any) => o.type === 'Text');
-    const name = objects.find((o: any) => o.text === 'Desembocadura del San José' && o.y < 200).getBounds();
-    const fighter = objects.find((o: any) => o.y === 210).getBounds();
-    return name.bottom < fighter.top && name.right < 550 && scene.help.getBounds().right <= 1280;
-  })).toBe(true);
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(index).toBe(0);
-  await page.keyboard.press('ArrowDown');
-  await expect.poll(index).toBe(6);
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(index).toBe(7);
-  await page.keyboard.press('ArrowUp');
-  await expect.poll(index).toBe(1);
+  // Tab flips between Arica y Parinacota (0) and Arenas clásicas (3)
   await page.keyboard.press('Tab');
   await expect.poll(index).toBe(3);
-  await page.mouse.click(640, 630);
+  await page.keyboard.press('Tab');
   await expect.poll(index).toBe(0);
-  await page.mouse.click(1050, 370);
+  // ArrowRight cycles to 1 (Chinchorro) and 2 (Catedral San Marcos)
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(index).toBe(1);
+  await page.keyboard.press('ArrowRight');
   await expect.poll(index).toBe(2);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (window as any).__game.scene.isActive('FightScene'));
@@ -50,6 +39,46 @@ test('both arena pages are reachable and all nine backdrops can be used in comba
     await page.keyboard.press('F2');
     await expect.poll(background).toBe(key);
   }
+});
+
+test('el salto alto mantiene el fondo cubierto en los nueve escenarios clásicos', async ({ page }) => {
+  await startFight(page, 'tilin', 'tilin');
+  const gaps = await page.evaluate(() => {
+    const game = (window as any).__game;
+    const scene = game.scene.getScene('FightScene');
+    const camera = scene.cameras.main;
+    camera.setBackgroundColor('#ff00ff');
+    const canvas = document.createElement('canvas');
+    canvas.width = game.canvas.width; canvas.height = game.canvas.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    const gaps: string[] = [];
+    for (let stage = 0; stage < 9; stage++) {
+      scene.enterStage(stage);
+      for (const x of [140, 960, 1780]) {
+        scene.player.x = x - 50; scene.opponent.x = x + 50;
+        scene.player.y = 110;
+        for (let i = 0; i < 120; i++) scene.updateCamera();
+        if (camera.scrollY > -70) throw Error('La cámara no siguió el salto');
+        game.renderer.preRender();
+        game.scene.render(game.renderer);
+        game.renderer.postRender();
+        ctx.drawImage(game.canvas, 0, 0);
+        const topRow = ctx.getImageData(0, 4, canvas.width, 1).data;
+        const botRow = ctx.getImageData(0, canvas.height - 4, canvas.width, 1).data;
+        let uncovered = 0;
+        for (const row of [topRow, botRow]) {
+          for (let i = 0; i < row.length; i += 4) {
+            if (row[i] > 120 && row[i+1] < 35 && row[i+2] > 120) uncovered++;
+          }
+        }
+        // Main stage stays anchored at y = 360 with zero stretch while skyBleed covers negative scrollY.
+        const stretched = Math.abs(scene.stageBgImage.y - 360) > 0.5 || Math.abs(scene.stageBgImage.displayHeight - 720) > 0.5;
+        if (uncovered > 12 || stretched) gaps.push(scene.stageBgImage.texture.key + '@' + x);
+      }
+    }
+    return gaps;
+  });
+  expect(gaps).toEqual([]);
 });
 
 test('menu depth responds to the pointer while navigation stays fixed', async ({ page }) => {

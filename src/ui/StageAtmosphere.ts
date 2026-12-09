@@ -60,7 +60,8 @@ export class StageAtmosphere {
   constructor(private readonly scene: Phaser.Scene, stageIndex: number, private readonly lite = false) {
     this.scenery = new AricaScenery(scene, lite);
     const W = GAME_CONFIG.STAGE_WIDTH, H = GAME_CONFIG.STAGE_HEIGHT;
-    this.tint = scene.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0).setDepth(0.4);
+    const rise = GAME_CONFIG.CLASSIC_CAMERA_RISE;
+    this.tint = scene.add.rectangle(W / 2, (H - rise) / 2, W + 96, H + rise + 96, 0x000000, 0).setDepth(0.4);
     this.prepareShading();
     const floorStart = GAME_CONFIG.FLOOR_Y - 30;
     this.floorShade = scene.add.image(0, floorStart, 'stage-floor-gradient').setOrigin(0)

@@ -143,7 +143,7 @@ export const FIGHTER_ROSTER: readonly RosterEntry[] = [
   },
   {
     id: 'mai', name: 'Mai', heightCm: FIGHTER_HEIGHT_CM.mai, power: 'Barrida impecable',
-    description: 'Acierta el primer escobazo.\nO · Energía al máximo',
+    description: 'Lanza el sartén para iniciar el súper.\nO · Energía al máximo',
     manifestPath: '/assets/characters/mai/manifest.json',
     superPortraitPath: '/assets/characters/mai-unified/super-cutin.webp',
     menuArtPath: '/assets/characters/mai-unified/portrait.webp',

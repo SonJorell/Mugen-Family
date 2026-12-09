@@ -23,9 +23,11 @@ function precacheList(): Plugin {
       const shell = all.filter(path =>
         path === 'index.html' || path === 'manifest.webmanifest' || path.startsWith('icons/')
         || /^assets\/[^/]+\.(js|css)$/.test(path)
-        || path.startsWith('assets/fonts/') || path.startsWith('assets/stages/')
+        || path.startsWith('assets/fonts/')
+        || (path.startsWith('assets/stages/') && !path.startsWith('assets/stages/smash/'))
         || /^assets\/menu\/[^/]+\.webp$/.test(path)
-        || /^assets\/audio\/(?!super-)[^/]+\.wav$/.test(path)
+        || /^assets\/assists\/[^/]+-icon\.webp$/.test(path)
+        || /^assets\/audio\/(?!super-|sfx-)[^/]+\.wav$/.test(path)
         || /^assets\/characters\/[^/]+\/manifest\.json$/.test(path));
       // The menu art of every fighter (paths in roster.ts).
       const roster = readFileSync('src/config/roster.ts', 'utf8');

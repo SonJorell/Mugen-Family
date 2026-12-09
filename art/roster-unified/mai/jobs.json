@@ -100,7 +100,7 @@
     {
       "key": "broom-sweep",
       "names": [
-        "SPECIAL_ATTACK",
+        "BROOM_SWEEP",
         "BROOM_SPIN"
       ],
       "rows": 4,
@@ -260,6 +260,97 @@
       "prop": true,
       "portrait": true,
       "act": "Create ONE premium hand-painted arcade cut-in for Mai, from upper thigh to top of ponytail, facing RIGHT. Wide 3:2 canvas. Sweep the modern green synthetic floor broom dynamically diagonally across the image, gripping the wooden shaft with two hands. Clearly visible straight black rectangular head and flared GREEN bristles at the right of the image. Relaxed but determined, smiling. Motion in her ponytail, earrings and shoulder bow. Saturated teal reflected light on cream cloth, warm highlights on her cheek. Keep both eyes and both hands clearly visible. Entire broom head inside safe margin at right, transparent surroundings. The waist is continuous cream cloth. No background, text, particles or frame."
+    },
+    {
+      "key": "pan-throw",
+      "names": [
+        "SPECIAL_ATTACK"
+      ],
+      "columns": 4,
+      "rows": 2,
+      "reference": 0,
+      "bodyHeight": 448,
+      "roots": [
+        [
+          185,
+          468
+        ],
+        [
+          586,
+          468
+        ],
+        [
+          970,
+          468
+        ],
+        [
+          1346,
+          468
+        ],
+        [
+          183,
+          979
+        ],
+        [
+          575,
+          979
+        ],
+        [
+          967,
+          979
+        ],
+        [
+          1340,
+          979
+        ]
+      ],
+      "prop": true
+    },
+    {
+      "key": "spoon-slam",
+      "names": [
+        "SPOON_SLAM"
+      ],
+      "columns": 2,
+      "rows": 4,
+      "reference": 0,
+      "bodyHeight": 450,
+      "roots": [
+        [
+          275,
+          507
+        ],
+        [
+          1195,
+          507
+        ],
+        [
+          275,
+          1047
+        ],
+        [
+          1195,
+          1047
+        ],
+        [
+          275,
+          1587
+        ],
+        [
+          1195,
+          1587
+        ],
+        [
+          275,
+          2127
+        ],
+        [
+          1195,
+          2127
+        ]
+      ],
+      "prop": true,
+      "canvasWidth": 960
     }
   ],
   "timing": {
@@ -399,6 +490,16 @@
     },
     "BROOM_RETURN": {
       "frameRate": 16,
+      "repeat": 0
+    },
+    "BROOM_SWEEP": {
+      "frameRate": 15,
+      "repeat": 0,
+      "impactStart": 4,
+      "impactEnd": 6
+    },
+    "SPOON_SLAM": {
+      "frameRate": 12,
       "repeat": 0
     }
   }

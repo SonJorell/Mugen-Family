@@ -121,7 +121,7 @@ try {
           sourceBodyHeight: authored ? sheet.bodyHeight ?? result.cells[sheet.reference].height
             : motion ? result.cells[0].height : sheet.sheet === 'idle' ? cells[0].height : sheet.sourceBodyHeight * calibration,
           groundY: Math.max(sheet.groundY ?? 0, ...cells.map(c => c.bottom + 1)), alignFeet: sheet.roots ? false : grounded,
-          ...(sheet.prop ? { canvasWidth: 768, canvasHeight: 550 } : {}),
+          ...(sheet.prop ? { canvasWidth: sheet.canvasWidth ?? 768, canvasHeight: 550 } : {}),
           ...(['tilin', 'cesar'].includes(id) ? { sourceAnchorX: (reference.left + reference.right) / 2 } : {}),
           ...result.layouts?.[i] };
       }
@@ -131,7 +131,7 @@ try {
     manifest.animations = urls; manifest.spriteSheet = newLayout;
     pending.push({ path: `public/assets/characters/${id}/manifest.json`, bytes: JSON.stringify(manifest, null, 2) + '\n' });
     const illustrations = [['portrait', 'portrait'], ['cutin', 'super-cutin']];
-    if (id === 'mai') illustrations.push(['spoon', 'spoon']);
+    if (id === 'mai') illustrations.push(['spoon', 'spoon'], ['pan', 'pan']);
     if (id === 'pai') illustrations.push(['tank', 'tank'], ['blast', 'blast']);
     if (!motionOnly && ['jorell', 'tata', 'pai', 'mai'].includes(id)) for (const [file, name] of illustrations) {
       try {

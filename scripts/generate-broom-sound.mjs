@@ -15,6 +15,12 @@ for (let i = 0; i < count; i++) {
   const noise = seed / 2147483648 - 1;
   slow += .095 * (noise - slow); fast += .62 * (noise - fast);
   let v = 0;
+  const clang = t - .825;
+  if (clang >= 0) {
+    v += .36*Math.exp(-clang*7)*Math.sin(tau*430*clang) +
+      .22*Math.exp(-clang*11)*Math.sin(tau*981*clang) +
+      .14*Math.exp(-clang*18)*Math.sin(tau*1645*clang);
+  }
   if (t >= 2.37 && t < 2.99) {
     const p = (t - 2.37) / .62;
     v += Math.sin(Math.PI*p)*(.13*Math.sin(tau*(178*p+96*p*p))+.22*(fast-slow)*p);
@@ -24,10 +30,10 @@ for (let i = 0; i < count; i++) {
     v += .72*Math.exp(-dt*10)*Math.sin(tau*(54*dt+1.8*(1-Math.exp(-22*dt)))) +
       .45*Math.exp(-dt*19)*Math.sin(tau*189*dt) + .60*Math.exp(-dt*7)*slow;
   }
-  for (const hit of [0, 1.43, 2.18, 2.99, 3.79]) {
+  for (const hit of [1.72, 2.99]) {
     const age = t - hit, brush = Math.max(0, 1 - Math.abs(age + .06) / .22);
-    v += (fast - slow) * brush * brush * (hit === 3.79 ? .38 : .82);
-    if (age >= 0 && hit !== 3.79) v += Math.exp(-age * 21) * (.45 * Math.sin(tau * 103 * age) +
+    v += (fast - slow) * brush * brush * .82;
+    if (age >= 0) v += Math.exp(-age * 21) * (.45 * Math.sin(tau * 103 * age) +
       .19 * Math.sin(tau * 343 * age) + .28 * slow) * (hit === 2.99 ? 1.25 : .76);
   }
   for (const [at, hz] of [[3.91, 880], [4.04, 1320]]) if (t >= at)
